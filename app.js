@@ -249,11 +249,8 @@
     window.location.href = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent('Upgrade ke Pro - YSTD StockTracker')}&body=${encodeURIComponent(msg)}`;
   }
 
-  function setSyncBadge(status, titleText = 'Tersinkronisasi ke cloud') {
-    const badge = $('#syncBadge');
-    badge.className = 'sync-badge' + (status ? ' ' + status : '');
-    badge.title = titleText;
-    badge.setAttribute('aria-label', titleText);
+  function setSyncBadge() {
+    // Cloud indicator removed per user preference
   }
 
   function setAuthNotice(msg, isSuccess = false) {

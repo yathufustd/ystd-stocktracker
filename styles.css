@@ -1894,41 +1894,6 @@ html[data-theme="light"] .toast button {
   background: var(--border-strong);
 }
 
-.sync-badge {
-  width: 36px;
-  height: 36px;
-  display: inline-grid;
-  place-items: center;
-  border-radius: 11px;
-  background: color-mix(in srgb, var(--accent-green) 18%, transparent);
-  color: var(--accent-green);
-  border: 1px solid color-mix(in srgb, var(--accent-green) 38%, transparent);
-  flex-shrink: 0;
-  transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
-}
-
-html[data-theme="light"] .sync-badge {
-  color: #128231;
-}
-
-.sync-badge.error {
-  background: color-mix(in srgb, var(--accent-coral) 20%, transparent);
-  color: var(--accent-coral);
-  border-color: color-mix(in srgb, var(--accent-coral) 45%, transparent);
-}
-
-.sync-badge.syncing {
-  background: color-mix(in srgb, var(--accent-teal) 22%, transparent);
-  color: var(--accent-teal);
-  border-color: color-mix(in srgb, var(--accent-teal) 45%, transparent);
-  animation: cloudPulse 1s ease-in-out infinite;
-}
-
-@keyframes cloudPulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.45; }
-}
-
 .hero-add-btn {
   white-space: nowrap;
   flex-shrink: 0;
