@@ -113,6 +113,28 @@ CREATE POLICY "tenants_delete_owner" ON public.tenants
   FOR DELETE TO authenticated
   USING (owner_id = (select auth.uid()));
 
+-- Helper function in non-exposed private schema to prevent mutual RLS recursion
+-- between tenants and tenant_members while keeping strict auth.uid() ownership check
+CREATE SCHEMA IF NOT EXISTS private;
+REVOKE ALL ON SCHEMA private FROM PUBLIC;
+GRANT USAGE ON SCHEMA private TO authenticated;
+
+CREATE OR REPLACE FUNCTION private.is_tenant_owner(p_tenant_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.tenants
+    WHERE id = p_tenant_id AND owner_id = (select auth.uid())
+  );
+$$;
+
+REVOKE ALL ON FUNCTION private.is_tenant_owner(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION private.is_tenant_owner(uuid) TO authenticated;
+
 -- ---------- POLICIES: tenant_members ----------
 DROP POLICY IF EXISTS "tenant_members_select_own" ON public.tenant_members;
 CREATE POLICY "tenant_members_select_own" ON public.tenant_members
@@ -122,22 +144,12 @@ CREATE POLICY "tenant_members_select_own" ON public.tenant_members
 DROP POLICY IF EXISTS "tenant_members_insert_owner" ON public.tenant_members;
 CREATE POLICY "tenant_members_insert_owner" ON public.tenant_members
   FOR INSERT TO authenticated
-  WITH CHECK (
-    EXISTS (
-      SELECT 1 FROM public.tenants t
-      WHERE t.id = tenant_members.tenant_id AND t.owner_id = (select auth.uid())
-    )
-  );
+  WITH CHECK (private.is_tenant_owner(tenant_id));
 
 DROP POLICY IF EXISTS "tenant_members_delete_owner" ON public.tenant_members;
 CREATE POLICY "tenant_members_delete_owner" ON public.tenant_members
   FOR DELETE TO authenticated
-  USING (
-    EXISTS (
-      SELECT 1 FROM public.tenants t
-      WHERE t.id = tenant_members.tenant_id AND t.owner_id = (select auth.uid())
-    )
-  );
+  USING (private.is_tenant_owner(tenant_id));
 
 -- ---------- POLICIES: months ----------
 DROP POLICY IF EXISTS "months_select_member" ON public.months;
