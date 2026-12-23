@@ -2066,10 +2066,18 @@
     }
   }
 
+  function requestLogout() {
+    closeModal('accountModal');
+    $('#logoutEmailPreview').textContent = currentUser?.email || 'Anda';
+    openModal('confirmLogoutModal');
+    setTimeout(() => $('#btnConfirmLogoutOk').focus(), 30);
+  }
+
   async function handleLogout() {
+    closeModal('confirmLogoutModal');
+    closeModal('accountModal');
     flushPendingSoldUpdates();
     clearWorkspaceCache();
-    closeModal('accountModal');
     if (sb) {
       await sb.auth.signOut();
     }
@@ -2391,7 +2399,7 @@
     {
       selector: '#btnAccountMenu',
       title: '5. Pengaturan Toko & Akun',
-      desc: 'Klik ikon ini kapan saja untuk mengganti nama toko, mengelola Multi Kasir, mengecek status paket, atau mengulang panduan ini.'
+      desc: 'Klik ikon ini kapan saja untuk mengganti nama toko, mengelola Multi Kasir, mengecek status paket, atau mengulang Tutorial ini.'
     }
   ];
 
@@ -2413,10 +2421,7 @@
 
   function maybeStartFirstTimeTour() {
     if (!currentUser || !state || tourActive || hasCompletedTour()) return;
-    const md = getActiveMonthData();
-    if (md && md.products.length === 0) {
-      setTimeout(() => startInteractiveTour(false), 380);
-    }
+    setTimeout(() => startInteractiveTour(false), 320);
   }
 
   function startInteractiveTour(force = false) {
@@ -2610,7 +2615,7 @@
       if (!name) return;
       bootstrapNewTenant(name);
     });
-    $('#btnOnboardLogout').addEventListener('click', handleLogout);
+    $('#btnOnboardLogout').addEventListener('click', requestLogout);
 
     // Account modal
     $('#btnAccountMenu').addEventListener('click', openAccountModal);
@@ -2646,7 +2651,8 @@
       switchTab('superadmin');
     });
     $('#btnTopSuperadmin').addEventListener('click', () => switchTab('superadmin'));
-    $('#btnLogout').addEventListener('click', handleLogout);
+    $('#btnLogout').addEventListener('click', requestLogout);
+    $('#btnConfirmLogoutOk').addEventListener('click', handleLogout);
 
     // Super Admin controls & modals
     $('#btnAdminRefresh').addEventListener('click', loadSuperadminData);
@@ -2742,7 +2748,7 @@
     $('#btnUpgradeFromAcc').addEventListener('click', () => { closeModal('accountModal'); openUpgradeModal(); });
     $('#btnUpgradeFromStaff').addEventListener('click', () => { closeModal('accountModal'); openUpgradeModal('Multi kasir hingga 3 user (1 pemilik + 2 kasir) tersedia di Paket Pro.'); });
     $('#btnExpiredUpgrade').addEventListener('click', () => openUpgradeModal());
-    $('#btnExpiredLogout').addEventListener('click', handleLogout);
+    $('#btnExpiredLogout').addEventListener('click', requestLogout);
     $('#btnExpiredSuperadmin').addEventListener('click', () => {
       showScreen('appShell');
       switchTab('superadmin');
