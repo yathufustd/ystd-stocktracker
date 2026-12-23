@@ -89,6 +89,24 @@
     </div>
   </section>
 
+  <!-- ================= SCREEN 2B: TRIAL / SUBSCRIPTION EXPIRED ================= -->
+  <section id="expiredScreen" class="auth-screen hidden" aria-label="Masa Trial atau Langganan Berakhir">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <div class="brand-mark lg" style="background:var(--accent-coral)" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        </div>
+        <h1 id="expiredTitle">Masa Trial 60 Hari Berakhir</h1>
+        <p id="expiredDesc">Seluruh data produk, arus kas, dan rekap bulanan toko Anda tetap tersimpan aman. Upgrade ke Paket Pro untuk melanjutkan akses tanpa batas.</p>
+      </div>
+      <div class="modal-form">
+        <button type="button" class="btn-primary full-width" id="btnExpiredUpgrade">Upgrade ke Pro</button>
+        <button type="button" class="btn-secondary full-width superadmin-only hidden" id="btnExpiredSuperadmin">Buka Panel Super Admin</button>
+        <button type="button" class="btn-danger-ghost full-width" id="btnExpiredLogout">Keluar Akun</button>
+      </div>
+    </div>
+  </section>
+
   <!-- ================= SCREEN 3: MAIN APPLICATION SHELL ================= -->
   <div id="appShell" class="app-shell hidden">
     <!-- Desktop Sidebar -->
@@ -131,6 +149,10 @@
       </nav>
 
       <div class="sidebar-footer">
+        <button class="btn-upgrade full-width free-only hidden" id="btnUpgradeSidebar" type="button">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          <span>Upgrade ke Pro</span>
+        </button>
         <button class="pill-btn full-width" id="btnNewMonthSidebar" type="button">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M12 14v4M10 16h4"/></svg>
           <span>Mulai Bulan Baru</span>
@@ -164,6 +186,10 @@
         </div>
 
         <div class="topbar-right">
+          <button class="btn-upgrade-chip free-only hidden" id="btnUpgradeTop" type="button" title="Upgrade ke Paket Pro">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+            <span>Upgrade ke Pro</span>
+          </button>
           <button class="icon-chip superadmin-only hidden" id="btnTopSuperadmin" data-tab="superadmin" type="button" title="Buka Super Admin Console" aria-label="Buka Super Admin Console">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
           </button>
@@ -251,6 +277,9 @@
               </div>
             </article>
           </div>
+
+          <!-- Trial / Plan Banner -->
+          <div id="trialBanner" class="trial-strip hidden"></div>
 
           <!-- Low Stock Alert Strip -->
           <div id="lowStockBanner" class="alert-strip hidden"></div>
@@ -411,8 +440,14 @@
               <p class="section-desc">Laporan lengkap per bulan, perbandingan tren, ekspor Excel/CSV, dan tutup buku.</p>
             </div>
             <div class="action-row">
-              <button class="btn-secondary" id="btnExportCsv" type="button">Unduh Excel</button>
-              <button class="btn-secondary" id="btnPrintRecap" type="button">Unduh PDF</button>
+              <button class="btn-secondary" id="btnExportCsv" type="button">
+                <span class="pro-lock-icon hidden" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+                <span>Unduh Excel</span>
+              </button>
+              <button class="btn-secondary" id="btnPrintRecap" type="button">
+                <span class="pro-lock-icon hidden" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+                <span>Unduh PDF</span>
+              </button>
               <button class="btn-primary" id="btnStartNewMonth" type="button">Mulai Bulan Baru</button>
             </div>
           </div>
@@ -638,7 +673,26 @@
         </div>
         <button type="submit" class="btn-primary full-width">Simpan Nama Toko</button>
       </form>
+
+      <!-- Multi-Kasir / Anggota Toko Section -->
+      <div class="staff-section" id="staffSection">
+        <div class="staff-head">
+          <strong>Multi Kasir &amp; Anggota</strong>
+          <span class="sa-badge free" id="staffQuotaBadge">1 / 1 user</span>
+        </div>
+        <div id="staffList" class="staff-list"></div>
+        <form id="addStaffForm" class="staff-add-row hidden">
+          <input type="email" id="staffEmailInput" placeholder="Email kasir yang sudah terdaftar" required />
+          <button type="submit" class="btn-secondary small" id="btnAddStaffSubmit">+ Tambah</button>
+        </form>
+        <div id="staffUpgradeHint" class="staff-locked-box hidden">
+          <span>Paket Gratis hanya 1 pemilik saja. Upgrade ke Pro untuk multi kasir hingga 3 user.</span>
+          <button type="button" class="text-link-btn" id="btnUpgradeFromStaff">Upgrade ke Pro &rarr;</button>
+        </div>
+      </div>
+
       <div class="modal-footer-stack">
+        <button type="button" class="btn-upgrade full-width free-only hidden" id="btnUpgradeFromAcc">Upgrade ke Pro</button>
         <button type="button" class="btn-primary full-width superadmin-only hidden" id="btnOpenSuperadminFromAcc">Buka Panel Super Admin</button>
         <button type="button" class="btn-secondary full-width" id="btnOpenHelpFromAcc">Panduan Cara Pakai</button>
         <button type="button" class="btn-danger-ghost full-width" id="btnLogout">Keluar / Ganti Akun</button>
@@ -881,6 +935,11 @@
         <div class="field">
           <label for="saEditExpires">Jatuh Tempo Langganan (Opsional)</label>
           <input type="date" id="saEditExpires" />
+          <div class="quick-date-row">
+            <button type="button" class="btn-secondary small" data-sa-extend="30">+30 Hari (Pro Bln)</button>
+            <button type="button" class="btn-secondary small" data-sa-extend="365">+1 Tahun (Pro Thn)</button>
+            <button type="button" class="btn-secondary small" data-sa-extend="60">+60 Hari (Trial)</button>
+          </div>
         </div>
         <div class="field">
           <label for="saEditNotes">Catatan Admin (Hanya Terlihat Super Admin)</label>
@@ -928,6 +987,77 @@
       <div class="modal-actions" style="margin-top:16px">
         <button type="button" class="btn-secondary" data-close-modal="adminDetailTenantModal">Tutup</button>
         <button type="button" class="btn-primary" id="btnSaDetailToEdit">Kelola Tenant</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Upgrade ke Pro Modal -->
+  <div class="modal-backdrop hidden" id="upgradeModal" role="dialog" aria-modal="true" aria-labelledby="upgradeModalTitle">
+    <div class="modal-sheet upgrade-sheet">
+      <div class="modal-head">
+        <h2 id="upgradeModalTitle">Upgrade ke Paket Pro</h2>
+        <button type="button" class="icon-close" data-close-modal="upgradeModal" aria-label="Tutup">&times;</button>
+      </div>
+      <p id="upgradeReasonBox" class="helper-box hidden" style="margin-bottom:14px"></p>
+
+      <!-- Billing Cycle Selector -->
+      <div class="plan-cycle-grid">
+        <label class="plan-cycle-card">
+          <input type="radio" name="upgradeCycle" value="monthly" />
+          <div class="plan-cycle-inner">
+            <span class="plan-cycle-name">Pro Bulanan</span>
+            <strong class="plan-cycle-price" id="priceMonthlyLabel">Rp 29.000</strong>
+            <span class="plan-cycle-sub">per bulan</span>
+          </div>
+        </label>
+        <label class="plan-cycle-card">
+          <input type="radio" name="upgradeCycle" value="yearly" checked />
+          <div class="plan-cycle-inner">
+            <span class="plan-save-tag">Hemat 28%</span>
+            <span class="plan-cycle-name">Pro Tahunan</span>
+            <strong class="plan-cycle-price" id="priceYearlyLabel">Rp 249.000</strong>
+            <span class="plan-cycle-sub">per tahun</span>
+          </div>
+        </label>
+      </div>
+
+      <!-- Free vs Pro Feature Comparison -->
+      <div class="plan-compare-box">
+        <div class="plan-compare-row head">
+          <span>Fitur</span>
+          <span>Free (Trial 60 hr)</span>
+          <span class="pro-col">Pro</span>
+        </div>
+        <div class="plan-compare-row">
+          <span>Jumlah Produk</span>
+          <span>Maks. 10</span>
+          <span class="pro-col">Unlimited</span>
+        </div>
+        <div class="plan-compare-row">
+          <span>Arsip Rekap Bulanan</span>
+          <span>Maks. 2 bulan</span>
+          <span class="pro-col">Unlimited</span>
+        </div>
+        <div class="plan-compare-row">
+          <span>Unduh Excel &amp; PDF</span>
+          <span>Terkunci</span>
+          <span class="pro-col">Aktif</span>
+        </div>
+        <div class="plan-compare-row">
+          <span>Multi Kasir</span>
+          <span>1 pemilik</span>
+          <span class="pro-col">3 user</span>
+        </div>
+        <div class="plan-compare-row">
+          <span>Masa Aktif</span>
+          <span>Trial 60 hari</span>
+          <span class="pro-col">Bulanan / Tahunan</span>
+        </div>
+      </div>
+
+      <div class="modal-form" style="margin-top:14px">
+        <button type="button" class="btn-upgrade full-width" id="btnProceedUpgrade">Upgrade ke Pro Sekarang</button>
+        <button type="button" class="btn-secondary full-width" id="btnCopyUpgradeMsg">Salin Detail Permintaan Upgrade</button>
       </div>
     </div>
   </div>

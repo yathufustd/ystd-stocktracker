@@ -13,10 +13,18 @@
     'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
   ];
 
+  // Batas Paket Free vs Pro
+  const PLAN_LIMITS = {
+    free: { maxProducts: 10, maxMonths: 2, maxUsers: 1, trialDays: 60 },
+    pro:  { maxProducts: Infinity, maxMonths: Infinity, maxUsers: 3 }
+  };
+
   // Runtime State
   let sb = null;                  // Supabase client
   let currentUser = null;         // Supabase auth user
-  let activeTenant = null;        // { id, name, plan, is_active }
+  let activeTenant = null;        // { id, name, plan, is_active, plan_expires_at, created_at }
+  let activeRole = 'owner';       // 'owner' | 'staff'
+  let tenantMembers = [];
   let state = null;               // { storeName, activeMonth, months: { 'YYYY-MM': { id, products, cashflows, storPaid, storPaidAt } } }
   let activeTab = 'dashboard';
   let stockViewMode = 'cards';
@@ -109,7 +117,97 @@
   function showScreen(screenId) {
     $('#authScreen').classList.toggle('hidden', screenId !== 'authScreen');
     $('#onboardingScreen').classList.toggle('hidden', screenId !== 'onboardingScreen');
+    $('#expiredScreen').classList.toggle('hidden', screenId !== 'expiredScreen');
     $('#appShell').classList.toggle('hidden', screenId !== 'appShell');
+  }
+
+  function isProPlan() {
+    return activeTenant?.plan === 'pro' && !isActiveTenantExpired();
+  }
+
+  function getEffectiveExpiryDate() {
+    if (!activeTenant) return null;
+    if (activeTenant.plan_expires_at) return activeTenant.plan_expires_at;
+    if (activeTenant.plan === 'free' && activeTenant.created_at) {
+      const d = new Date(activeTenant.created_at);
+      if (!isNaN(d.getTime())) {
+        d.setDate(d.getDate() + PLAN_LIMITS.free.trialDays);
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      }
+    }
+    return null;
+  }
+
+  function getDaysRemaining() {
+    const exp = getEffectiveExpiryDate();
+    if (!exp) return null;
+    const today = new Date(todayISO() + 'T00:00:00');
+    const expDate = new Date(exp + 'T00:00:00');
+    return Math.ceil((expDate - today) / (1000 * 60 * 60 * 24));
+  }
+
+  function isActiveTenantExpired() {
+    const days = getDaysRemaining();
+    return days !== null && days < 0;
+  }
+
+  function updatePlanVisibility() {
+    const pro = isProPlan();
+    $$('.free-only').forEach((el) => el.classList.toggle('hidden', pro));
+    $$('.pro-lock-icon').forEach((el) => el.classList.toggle('hidden', pro));
+  }
+
+  function openUpgradeModal(reason = '') {
+    const cfg = window.YSTD_CONFIG || {};
+    const monthly = cfg.PRICING?.monthly || 29000;
+    const yearly = cfg.PRICING?.yearly || 249000;
+    $('#priceMonthlyLabel').textContent = formatRp(monthly);
+    $('#priceYearlyLabel').textContent = formatRp(yearly);
+
+    const box = $('#upgradeReasonBox');
+    if (reason) {
+      box.textContent = reason;
+      box.classList.remove('hidden');
+    } else {
+      box.classList.add('hidden');
+    }
+    openModal('upgradeModal');
+  }
+
+  function buildUpgradeMessage() {
+    const cycle = document.querySelector('input[name="upgradeCycle"]:checked')?.value || 'yearly';
+    const cfg = window.YSTD_CONFIG || {};
+    const monthly = cfg.PRICING?.monthly || 29000;
+    const yearly = cfg.PRICING?.yearly || 249000;
+    const planText = cycle === 'yearly'
+      ? `Pro Tahunan (${formatRp(yearly)}/tahun)`
+      : `Pro Bulanan (${formatRp(monthly)}/bulan)`;
+    const store = activeTenant?.name || state?.storeName || '-';
+    const email = currentUser?.email || '-';
+    const tid = activeTenant?.id || '-';
+    return `Halo Admin YSTD StockTracker, saya ingin Upgrade ke Paket ${planText}.\nNama Toko: ${store}\nEmail Akun: ${email}\nID Tenant: ${tid}`;
+  }
+
+  function proceedUpgradeRequest() {
+    const cfg = window.YSTD_CONFIG || {};
+    const msg = buildUpgradeMessage();
+    const wa = String(cfg.UPGRADE_WHATSAPP || '').replace(/\D/g, '');
+    if (wa) {
+      window.open(`https://wa.me/${wa}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
+      return;
+    }
+    const email = cfg.UPGRADE_EMAIL || 'yathufustd@gmail.com';
+    window.location.href = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent('Upgrade ke Pro - YSTD StockTracker')}&body=${encodeURIComponent(msg)}`;
+  }
+
+  async function copyUpgradeRequest() {
+    const msg = buildUpgradeMessage();
+    try {
+      await navigator.clipboard.writeText(msg);
+      showToast('Detail permintaan upgrade disalin ke clipboard.');
+    } catch {
+      showToast('Kirim permintaan upgrade ke yathufustd@gmail.com.');
+    }
   }
 
   function setSyncBadge(status, titleText = 'Tersinkronisasi ke cloud') {
@@ -134,10 +232,10 @@
   async function loadCloudWorkspace() {
     setLoading(true, 'Mengambil data toko Anda...');
 
-    // 1. Check user's tenant membership
+    // 1. Check user's tenant membership (including plan expiry & created_at for 60-day trial)
     const { data: memberships, error: memErr } = await sb
       .from('tenant_members')
-      .select('role, tenant:tenants(id, name, plan, is_active)')
+      .select('role, tenant:tenants(id, name, plan, is_active, plan_expires_at, created_at)')
       .eq('user_id', currentUser.id)
       .limit(1);
 
@@ -147,6 +245,16 @@
       setAuthNotice('Gagal membaca data toko: ' + memErr.message);
       return;
     }
+
+    // Check Super Admin privilege early so Super Admin is never locked out
+    isSuperadmin = false;
+    try {
+      const { data: saOk, error: saErr } = await sb.rpc('admin_check');
+      if (!saErr && saOk === true) isSuperadmin = true;
+    } catch {
+      isSuperadmin = false;
+    }
+    updateSuperadminVisibility();
 
     if (!memberships || memberships.length === 0 || !memberships[0].tenant) {
       setLoading(false);
@@ -159,10 +267,22 @@
     }
 
     activeTenant = memberships[0].tenant;
+    activeRole = memberships[0].role || 'owner';
     if (activeTenant.is_active === false) {
       setLoading(false);
       showScreen('authScreen');
       setAuthNotice('Akses toko Anda sedang nonaktif. Hubungi admin YSTD StockTracker.');
+      return;
+    }
+
+    // Check 60-day trial / subscription expiry
+    if (isActiveTenantExpired()) {
+      setLoading(false);
+      $('#expiredTitle').textContent = activeTenant.plan === 'pro'
+        ? 'Masa Langganan Pro Berakhir'
+        : 'Masa Trial 60 Hari Berakhir';
+      $('#expiredDesc').textContent = `Toko "${activeTenant.name}" melewati masa berlaku (${formatDateID(getEffectiveExpiryDate())}). Semua data tetap aman. Upgrade ke Paket Pro untuk melanjutkan akses penuh.`;
+      showScreen('expiredScreen');
       return;
     }
 
@@ -231,22 +351,20 @@
     }
 
     const sortedKeys = Object.keys(monthsMap).sort();
+    // Free plan: limit archive view to latest 2 months
+    const visibleKeys = activeTenant.plan === 'pro'
+      ? sortedKeys
+      : sortedKeys.slice(-PLAN_LIMITS.free.maxMonths);
+    const trimmedMonths = {};
+    for (const k of visibleKeys) trimmedMonths[k] = monthsMap[k];
+
     state = {
       storeName: activeTenant.name,
-      activeMonth: sortedKeys[sortedKeys.length - 1] || currentMonthKey(),
-      months: monthsMap
+      activeMonth: visibleKeys[visibleKeys.length - 1] || currentMonthKey(),
+      months: trimmedMonths
     };
 
-    // Check Super Admin privilege cleanly via server-side RPC
-    isSuperadmin = false;
-    try {
-      const { data: saOk, error: saErr } = await sb.rpc('admin_check');
-      if (!saErr && saOk === true) isSuperadmin = true;
-    } catch {
-      isSuperadmin = false;
-    }
-    updateSuperadminVisibility();
-
+    updatePlanVisibility();
     setSyncBadge('', 'Tersinkronisasi ke cloud');
     showScreen('appShell');
     setLoading(false);
@@ -389,16 +507,70 @@
   function openModal(id) { $(`#${id}`).classList.remove('hidden'); }
   function closeModal(id) { $(`#${id}`).classList.add('hidden'); }
 
-  function openAccountModal() {
+  async function openAccountModal() {
     $('#accEmailLabel').textContent = currentUser ? currentUser.email : '-';
-    const planLabel = activeTenant?.plan === 'pro' ? 'Pro' : 'Gratis';
-    $('#accPlanLabel').textContent = `Paket: ${planLabel}`;
+    const pro = isProPlan();
+    const days = getDaysRemaining();
+    const planLabel = pro ? 'Pro' : 'Gratis (Trial 60 Hari)';
+    const expText = days !== null ? ` | Sisa ${Math.max(0, days)} hari` : '';
+    $('#accPlanLabel').textContent = `Paket: ${planLabel}${expText}`;
     $('#settingStoreName').value = state?.storeName || 'Toko Saya';
+    $('#settingStoreName').disabled = activeRole !== 'owner';
     $('#btnLogout').textContent = 'Keluar Akun (Logout)';
     openModal('accountModal');
+    await loadTenantMembers();
+  }
+
+  async function loadTenantMembers() {
+    if (!sb || !activeTenant) return;
+    const pro = isProPlan();
+    const maxUsers = pro ? PLAN_LIMITS.pro.maxUsers : PLAN_LIMITS.free.maxUsers;
+    const listEl = $('#staffList');
+    listEl.innerHTML = `<div class="muted-text" style="font-size:0.8rem">Memuat anggota...</div>`;
+
+    const { data, error } = await sb.rpc('tenant_list_members', { p_tenant_id: activeTenant.id });
+    if (error) {
+      // Fallback if plans_and_staff.sql hasn't been executed yet
+      tenantMembers = [{ user_id: currentUser?.id, email: currentUser?.email, full_name: currentUser?.email, role: activeRole }];
+    } else {
+      tenantMembers = data || [];
+    }
+
+    const count = tenantMembers.length;
+    const badge = $('#staffQuotaBadge');
+    badge.textContent = `${count} / ${maxUsers} user`;
+    badge.className = `sa-badge ${pro ? 'pro' : 'free'}`;
+
+    listEl.innerHTML = tenantMembers.map((m) => {
+      const isOwner = m.role === 'owner';
+      const canRemove = activeRole === 'owner' && !isOwner;
+      return `
+        <div class="staff-row">
+          <div>
+            <strong>${escHtml(m.full_name || m.email || '-')}</strong>
+            <div class="muted-text" style="font-size:0.74rem">${escHtml(m.email || '')}</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px">
+            <span class="sa-badge ${isOwner ? 'active' : 'free'}">${isOwner ? 'Pemilik' : 'Kasir'}</span>
+            ${canRemove ? `<button type="button" class="mini-icon-btn danger" data-remove-staff="${m.user_id}" title="Hapus kasir">&times;</button>` : ''}
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    const canAdd = activeRole === 'owner' && pro && count < maxUsers;
+    $('#addStaffForm').classList.toggle('hidden', !canAdd);
+    $('#staffUpgradeHint').classList.toggle('hidden', pro || activeRole !== 'owner');
   }
 
   function openProductModal(product = null) {
+    if (!product && !isProPlan()) {
+      const md = getActiveMonthData();
+      if (md.products.length >= PLAN_LIMITS.free.maxProducts) {
+        openUpgradeModal(`Paket Gratis terbatas maksimal ${PLAN_LIMITS.free.maxProducts} produk. Upgrade ke Pro untuk menambah produk tanpa batas.`);
+        return;
+      }
+    }
     $('#productModalTitle').textContent = product ? 'Ubah Data Produk' : 'Tambah Produk Baru';
     $('#prodId').value = product ? product.id : '';
     $('#prodName').value = product ? product.name : '';
@@ -425,6 +597,10 @@
   }
 
   function openNewMonthModal() {
+    if (!isProPlan() && Object.keys(state.months).length >= PLAN_LIMITS.free.maxMonths) {
+      openUpgradeModal(`Paket Gratis terbatas maksimal ${PLAN_LIMITS.free.maxMonths} bulan arsip rekap. Upgrade ke Pro untuk arsip bulanan unlimited.`);
+      return;
+    }
     const [y, m] = state.activeMonth.split('-').map(Number);
     const nextDate = new Date(y, m, 1);
     const nextKey = `${nextDate.getFullYear()}-${String(nextDate.getMonth() + 1).padStart(2, '0')}`;
@@ -776,6 +952,23 @@
 
     $('#kpiTotalStor').textContent = formatRpCompact(stats.totalStor);
     $('#kpiKasSaldo').textContent = md.storPaid ? 'Sudah disetor' : 'Total modal';
+
+    // Trial / Plan Banner on Dashboard
+    const trialBanner = $('#trialBanner');
+    if (!isProPlan() && activeTenant) {
+      const days = getDaysRemaining();
+      const daysText = days !== null ? `Sisa <strong>${Math.max(0, days)} hari</strong> trial` : 'Trial 60 hari';
+      const prodUsed = md.products.length;
+      trialBanner.className = 'trial-strip' + (days !== null && days <= 7 ? ' warning' : '');
+      trialBanner.innerHTML = `
+        <span><strong>Paket Gratis</strong> | ${daysText} | Produk ${prodUsed}/${PLAN_LIMITS.free.maxProducts} | Rekap maks. ${PLAN_LIMITS.free.maxMonths} bln</span>
+        <button type="button" class="text-link-btn" id="btnTrialUpgrade">Upgrade ke Pro &rarr;</button>
+      `;
+      trialBanner.classList.remove('hidden');
+      $('#btnTrialUpgrade').addEventListener('click', () => openUpgradeModal());
+    } else {
+      trialBanner.classList.add('hidden');
+    }
 
     const banner = $('#lowStockBanner');
     if (stats.emptyCount > 0 || stats.lowCount > 0) {
@@ -1164,6 +1357,10 @@
 
   // ================= EXPORT EXCEL (.xlsx) WITH APP THEME =================
   async function exportExcel() {
+    if (!isProPlan()) {
+      openUpgradeModal('Fitur Unduh Excel (.xlsx) khusus untuk Paket Pro. Upgrade sekarang untuk ekspor laporan bulanan rapi ke Excel.');
+      return;
+    }
     const btn = $('#btnExportCsv');
     const origText = btn.textContent;
     btn.disabled = true;
@@ -1435,6 +1632,10 @@
 
   // ================= EXPORT PDF (.pdf) WITH APP THEME =================
   async function exportPDF() {
+    if (!isProPlan()) {
+      openUpgradeModal('Fitur Unduh PDF khusus untuk Paket Pro. Upgrade sekarang untuk mengunduh laporan PDF berdesain profesional.');
+      return;
+    }
     const btn = $('#btnPrintRecap');
     const origText = btn.textContent;
     btn.disabled = true;
@@ -2079,6 +2280,31 @@
       const saAddFor = e.target.closest('[data-sa-add-for]');
       if (saAddFor) { openAdminAddModal(saAddFor.dataset.saAddFor); return; }
 
+      const saExtend = e.target.closest('[data-sa-extend]');
+      if (saExtend) {
+        const days = Number(saExtend.dataset.saExtend) || 30;
+        const baseStr = $('#saEditExpires').value && $('#saEditExpires').value >= todayISO()
+          ? $('#saEditExpires').value
+          : todayISO();
+        const d = new Date(baseStr + 'T00:00:00');
+        d.setDate(d.getDate() + days);
+        $('#saEditExpires').value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        if (days === 30 || days === 365) $('#saEditPlan').value = 'pro';
+        $('#saEditStatus').value = 'true';
+        return;
+      }
+
+      const removeStaff = e.target.closest('[data-remove-staff]');
+      if (removeStaff) {
+        if (!confirm('Hapus akses kasir ini dari toko?')) return;
+        sb.rpc('tenant_remove_staff', { p_tenant_id: activeTenant.id, p_user_id: removeStaff.dataset.removeStaff })
+          .then(({ error }) => {
+            if (error) showToast('Gagal menghapus kasir: ' + error.message);
+            else { showToast('Kasir dihapus.'); loadTenantMembers(); }
+          });
+        return;
+      }
+
       const closeBtn = e.target.closest('[data-close-modal]');
       if (closeBtn) { closeModal(closeBtn.dataset.closeModal); return; }
 
@@ -2204,6 +2430,37 @@
       const tid = saDetailTenantId;
       closeModal('adminDetailTenantModal');
       if (tid) openAdminEditModal(tid);
+    });
+
+    // Upgrade ke Pro & Multi-Kasir events
+    $('#btnUpgradeSidebar').addEventListener('click', () => openUpgradeModal());
+    $('#btnUpgradeTop').addEventListener('click', () => openUpgradeModal());
+    $('#btnUpgradeFromAcc').addEventListener('click', () => { closeModal('accountModal'); openUpgradeModal(); });
+    $('#btnUpgradeFromStaff').addEventListener('click', () => { closeModal('accountModal'); openUpgradeModal('Multi kasir hingga 3 user (1 pemilik + 2 kasir) tersedia di Paket Pro.'); });
+    $('#btnExpiredUpgrade').addEventListener('click', () => openUpgradeModal());
+    $('#btnExpiredLogout').addEventListener('click', handleLogout);
+    $('#btnExpiredSuperadmin').addEventListener('click', () => {
+      showScreen('appShell');
+      switchTab('superadmin');
+    });
+    $('#btnProceedUpgrade').addEventListener('click', proceedUpgradeRequest);
+    $('#btnCopyUpgradeMsg').addEventListener('click', copyUpgradeRequest);
+
+    $('#addStaffForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = $('#staffEmailInput').value.trim();
+      if (!email) return;
+      const btn = $('#btnAddStaffSubmit');
+      btn.disabled = true;
+      const { error } = await sb.rpc('tenant_add_staff', { p_tenant_id: activeTenant.id, p_email: email });
+      btn.disabled = false;
+      if (error) {
+        showToast(error.message);
+        return;
+      }
+      $('#staffEmailInput').value = '';
+      showToast('Kasir berhasil ditambahkan!');
+      await loadTenantMembers();
     });
 
     // Month dropdown
