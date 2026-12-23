@@ -7,7 +7,9 @@
   <title>YSTD StockTracker</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;0,9..40,800;1,9..40,400&display=swap" rel="stylesheet" />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="preconnect" href="https://yerfedvcymqjhywrxcbc.supabase.co" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700;9..40,800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" defer></script>
   <script src="config.js" defer></script>
@@ -671,7 +673,7 @@
           <label for="settingStoreName">Nama Toko</label>
           <input type="text" id="settingStoreName" maxlength="80" required />
         </div>
-        <button type="submit" class="btn-primary full-width">Simpan Nama Toko</button>
+        <button type="submit" class="btn-primary full-width" id="btnSaveStoreName">Simpan Nama Toko</button>
       </form>
 
       <!-- Multi-Kasir / Anggota Toko Section -->

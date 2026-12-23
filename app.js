@@ -36,7 +36,66 @@
   let saDetailTenantId = null;
   let toastTimer = null;
   let lastDeletedProduct = null;
+  let workspaceLoadInFlight = false;
   const soldSyncTimers = new Map();
+  const pendingSoldUpdates = new Map();
+  const CACHE_PREFIX = 'ystd_ws_cache_v1_';
+
+  function addDaysISO(baseIso, days) {
+    const d = new Date(baseIso + 'T00:00:00');
+    d.setDate(d.getDate() + days);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  function debounce(fn, wait = 90) {
+    let t = null;
+    return (...args) => {
+      clearTimeout(t);
+      t = setTimeout(() => fn(...args), wait);
+    };
+  }
+
+  function saveWorkspaceCache() {
+    if (!currentUser || !activeTenant || !state) return;
+    try {
+      sessionStorage.setItem(CACHE_PREFIX + currentUser.id, JSON.stringify({
+        activeTenant,
+        activeRole,
+        isSuperadmin,
+        state
+      }));
+    } catch { /* ignore quota errors */ }
+  }
+
+  function readWorkspaceCache(userId) {
+    try {
+      const raw = sessionStorage.getItem(CACHE_PREFIX + userId);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function clearWorkspaceCache() {
+    try {
+      if (currentUser) sessionStorage.removeItem(CACHE_PREFIX + currentUser.id);
+    } catch { /* ignore */ }
+  }
+
+  function flushPendingSoldUpdates() {
+    if (!sb || !activeTenant || pendingSoldUpdates.size === 0) return;
+    const entries = [...pendingSoldUpdates.entries()];
+    pendingSoldUpdates.clear();
+    for (const [productId, lakuVal] of entries) {
+      clearTimeout(soldSyncTimers.get(productId));
+      soldSyncTimers.delete(productId);
+      sb.from('products')
+        .update({ barang_laku: lakuVal, updated_at: new Date().toISOString() })
+        .eq('id', productId)
+        .eq('tenant_id', activeTenant.id)
+        .then(() => {});
+    }
+  }
 
   // ================= UTILITIES =================
   const $ = (sel) => document.querySelector(sel);
@@ -210,154 +269,188 @@
 
   // ================= CLOUD DATA LAYER (SUPABASE) =================
   async function loadCloudWorkspace() {
-    setLoading(true, 'Mengambil data toko Anda...');
+    if (workspaceLoadInFlight || !currentUser) return;
+    workspaceLoadInFlight = true;
 
-    // 1. Check user's tenant membership (including plan expiry & created_at for 60-day trial)
-    const { data: memberships, error: memErr } = await sb
-      .from('tenant_members')
-      .select('role, tenant:tenants(id, name, plan, is_active, plan_expires_at, created_at)')
-      .eq('user_id', currentUser.id)
-      .limit(1);
-
-    if (memErr) {
-      setLoading(false);
-      showScreen('authScreen');
-      setAuthNotice('Gagal membaca data toko: ' + memErr.message);
-      return;
+    // Instant warm paint from sessionStorage cache (Stale-While-Revalidate)
+    const cached = readWorkspaceCache(currentUser.id);
+    let hydratedFromCache = false;
+    if (cached && cached.activeTenant && cached.state && !state) {
+      activeTenant = cached.activeTenant;
+      activeRole = cached.activeRole || 'owner';
+      isSuperadmin = Boolean(cached.isSuperadmin);
+      state = cached.state;
+      updateSuperadminVisibility();
+      updatePlanVisibility();
+      if (!isActiveTenantExpired()) {
+        showScreen('appShell');
+        setLoading(false);
+        setSyncBadge('syncing', 'Menyinkronkan...');
+        renderAll(true);
+        hydratedFromCache = true;
+      }
     }
 
-    // Check Super Admin privilege early so Super Admin is never locked out
-    isSuperadmin = false;
+    if (!hydratedFromCache) {
+      setLoading(true, 'Mengambil data toko Anda...');
+    }
+
     try {
-      const { data: saOk, error: saErr } = await sb.rpc('admin_check');
-      if (!saErr && saOk === true) isSuperadmin = true;
-    } catch {
-      isSuperadmin = false;
-    }
-    updateSuperadminVisibility();
+      // 1. Fetch tenant membership & Super Admin check in PARALLEL (saves 1 full round-trip!)
+      const [memRes, saRes] = await Promise.all([
+        sb.from('tenant_members')
+          .select('role, tenant:tenants(id, name, plan, is_active, plan_expires_at, created_at)')
+          .eq('user_id', currentUser.id)
+          .limit(1),
+        sb.rpc('admin_check').then((r) => r, () => ({ data: false, error: true }))
+      ]);
 
-    if (!memberships || memberships.length === 0 || !memberships[0].tenant) {
-      setLoading(false);
-      const suggested = currentUser.user_metadata?.full_name
-        ? `Toko ${currentUser.user_metadata.full_name.split(' ')[0]}`
-        : '';
-      $('#onboardStoreName').value = suggested;
-      showScreen('onboardingScreen');
-      return;
-    }
+      const { data: memberships, error: memErr } = memRes;
+      isSuperadmin = Boolean(!saRes.error && saRes.data === true);
+      updateSuperadminVisibility();
 
-    activeTenant = memberships[0].tenant;
-    activeRole = memberships[0].role || 'owner';
-    if (activeTenant.is_active === false) {
-      setLoading(false);
-      showScreen('authScreen');
-      setAuthNotice('Akses toko Anda sedang nonaktif. Hubungi admin YSTD StockTracker.');
-      return;
-    }
+      if (memErr) {
+        setLoading(false);
+        showScreen('authScreen');
+        setAuthNotice('Gagal membaca data toko: ' + memErr.message);
+        return;
+      }
 
-    // Check 60-day trial / subscription expiry
-    if (isActiveTenantExpired()) {
-      setLoading(false);
-      $('#expiredTitle').textContent = activeTenant.plan === 'pro'
-        ? 'Masa Langganan Pro Berakhir'
-        : 'Masa Trial 60 Hari Berakhir';
-      $('#expiredDesc').textContent = `Toko "${activeTenant.name}" melewati masa berlaku (${formatDateID(getEffectiveExpiryDate())}). Semua data tetap aman. Upgrade ke Paket Pro untuk melanjutkan akses penuh.`;
-      showScreen('expiredScreen');
-      return;
-    }
+      if (!memberships || memberships.length === 0 || !memberships[0].tenant) {
+        clearWorkspaceCache();
+        state = null;
+        setLoading(false);
+        const suggested = currentUser.user_metadata?.full_name
+          ? `Toko ${currentUser.user_metadata.full_name.split(' ')[0]}`
+          : '';
+        $('#onboardStoreName').value = suggested;
+        showScreen('onboardingScreen');
+        return;
+      }
 
-    // 2. Load months, products, and cashflows for this tenant
-    const [monthsRes, productsRes, cashRes] = await Promise.all([
-      sb.from('months').select('*').eq('tenant_id', activeTenant.id).order('month_key', { ascending: true }),
-      sb.from('products').select('*').eq('tenant_id', activeTenant.id).order('sort_order', { ascending: true }).order('created_at', { ascending: true }),
-      sb.from('cashflows').select('*').eq('tenant_id', activeTenant.id).order('tx_date', { ascending: false })
-    ]);
+      activeTenant = memberships[0].tenant;
+      activeRole = memberships[0].role || 'owner';
+      if (activeTenant.is_active === false) {
+        clearWorkspaceCache();
+        setLoading(false);
+        showScreen('authScreen');
+        setAuthNotice('Akses toko Anda sedang nonaktif. Hubungi admin YSTD StockTracker.');
+        return;
+      }
 
-    if (monthsRes.error || productsRes.error || cashRes.error) {
-      setLoading(false);
-      showToast('Sebagian data gagal dimuat. Coba refresh halaman.');
-    }
+      // Check 60-day trial / subscription expiry
+      if (isActiveTenantExpired()) {
+        clearWorkspaceCache();
+        state = null;
+        setLoading(false);
+        $('#expiredTitle').textContent = activeTenant.plan === 'pro'
+          ? 'Masa Langganan Pro Berakhir'
+          : 'Masa Trial 60 Hari Berakhir';
+        $('#expiredDesc').textContent = `Toko "${activeTenant.name}" melewati masa berlaku (${formatDateID(getEffectiveExpiryDate())}). Semua data tetap aman. Upgrade ke Paket Pro untuk melanjutkan akses penuh.`;
+        showScreen('expiredScreen');
+        return;
+      }
 
-    let monthRows = monthsRes.data || [];
-    if (monthRows.length === 0) {
-      // Ensure at least current month exists
-      const mk = currentMonthKey();
-      const { data: created } = await sb
-        .from('months')
-        .insert({ tenant_id: activeTenant.id, month_key: mk })
-        .select()
-        .single();
-      if (created) monthRows = [created];
-    }
+      // 2. Load months, products, and cashflows in parallel (narrow columns for faster mobile payload)
+      const [monthsRes, productsRes, cashRes] = await Promise.all([
+        sb.from('months').select('id, month_key, stor_paid, stor_paid_at').eq('tenant_id', activeTenant.id).order('month_key', { ascending: true }),
+        sb.from('products').select('id, month_id, name, category, harga_stor, harga_jual, stok_awal, barang_laku, sort_order').eq('tenant_id', activeTenant.id).order('sort_order', { ascending: true }).order('created_at', { ascending: true }),
+        sb.from('cashflows').select('id, month_id, type, amount, description, tx_date').eq('tenant_id', activeTenant.id).order('tx_date', { ascending: false })
+      ]);
 
-    const monthsMap = {};
-    const idToKey = {};
-    for (const m of monthRows) {
-      idToKey[m.id] = m.month_key;
-      monthsMap[m.month_key] = {
-        id: m.id,
-        products: [],
-        cashflows: [],
-        storPaid: Boolean(m.stor_paid),
-        storPaidAt: m.stor_paid_at
+      if (monthsRes.error || productsRes.error || cashRes.error) {
+        setLoading(false);
+        showToast('Sebagian data gagal dimuat. Coba refresh halaman.');
+      }
+
+      let monthRows = monthsRes.data || [];
+      if (monthRows.length === 0) {
+        const mk = currentMonthKey();
+        const { data: created } = await sb
+          .from('months')
+          .insert({ tenant_id: activeTenant.id, month_key: mk })
+          .select('id, month_key, stor_paid, stor_paid_at')
+          .single();
+        if (created) monthRows = [created];
+      }
+
+      const monthsMap = {};
+      const idToKey = {};
+      for (const m of monthRows) {
+        idToKey[m.id] = m.month_key;
+        monthsMap[m.month_key] = {
+          id: m.id,
+          products: [],
+          cashflows: [],
+          storPaid: Boolean(m.stor_paid),
+          storPaidAt: m.stor_paid_at
+        };
+      }
+
+      for (const p of (productsRes.data || [])) {
+        const mk = idToKey[p.month_id];
+        if (!mk) continue;
+        monthsMap[mk].products.push({
+          id: p.id,
+          name: p.name,
+          category: p.category || 'Umum',
+          stor: p.harga_stor,
+          jual: p.harga_jual,
+          stokAwal: p.stok_awal,
+          laku: p.barang_laku,
+          sortOrder: p.sort_order || 0
+        });
+      }
+
+      for (const c of (cashRes.data || [])) {
+        const mk = idToKey[c.month_id];
+        if (!mk) continue;
+        monthsMap[mk].cashflows.push({
+          id: c.id,
+          type: c.type,
+          amount: c.amount,
+          desc: c.description,
+          date: c.tx_date
+        });
+      }
+
+      const sortedKeys = Object.keys(monthsMap).sort();
+      const visibleKeys = activeTenant.plan === 'pro'
+        ? sortedKeys
+        : sortedKeys.slice(-PLAN_LIMITS.free.maxMonths);
+      const trimmedMonths = {};
+      for (const k of visibleKeys) trimmedMonths[k] = monthsMap[k];
+
+      const prevMonth = state?.activeMonth;
+      state = {
+        storeName: activeTenant.name,
+        activeMonth: (prevMonth && trimmedMonths[prevMonth]) ? prevMonth : (visibleKeys[visibleKeys.length - 1] || currentMonthKey()),
+        months: trimmedMonths
       };
+
+      updatePlanVisibility();
+      saveWorkspaceCache();
+      setSyncBadge('', 'Tersinkronisasi ke cloud');
+      showScreen('appShell');
+      setLoading(false);
+      renderAll(true);
+    } finally {
+      workspaceLoadInFlight = false;
     }
-
-    for (const p of (productsRes.data || [])) {
-      const mk = idToKey[p.month_id];
-      if (!mk) continue;
-      monthsMap[mk].products.push({
-        id: p.id,
-        name: p.name,
-        category: p.category || 'Umum',
-        stor: p.harga_stor,
-        jual: p.harga_jual,
-        stokAwal: p.stok_awal,
-        laku: p.barang_laku,
-        sortOrder: p.sort_order || 0
-      });
-    }
-
-    for (const c of (cashRes.data || [])) {
-      const mk = idToKey[c.month_id];
-      if (!mk) continue;
-      monthsMap[mk].cashflows.push({
-        id: c.id,
-        type: c.type,
-        amount: c.amount,
-        desc: c.description,
-        date: c.tx_date
-      });
-    }
-
-    const sortedKeys = Object.keys(monthsMap).sort();
-    // Free plan: limit archive view to latest 2 months
-    const visibleKeys = activeTenant.plan === 'pro'
-      ? sortedKeys
-      : sortedKeys.slice(-PLAN_LIMITS.free.maxMonths);
-    const trimmedMonths = {};
-    for (const k of visibleKeys) trimmedMonths[k] = monthsMap[k];
-
-    state = {
-      storeName: activeTenant.name,
-      activeMonth: visibleKeys[visibleKeys.length - 1] || currentMonthKey(),
-      months: trimmedMonths
-    };
-
-    updatePlanVisibility();
-    setSyncBadge('', 'Tersinkronisasi ke cloud');
-    showScreen('appShell');
-    setLoading(false);
-    renderAll();
   }
 
   async function bootstrapNewTenant(storeName) {
     setLoading(true, 'Menyiapkan ruang toko Anda...');
     try {
-      // 1. Insert tenant
+      // 1. Insert tenant with explicit 60-day trial expiry
       const { data: tenant, error: tErr } = await sb
         .from('tenants')
-        .insert({ owner_id: currentUser.id, name: storeName })
+        .insert({
+          owner_id: currentUser.id,
+          name: storeName,
+          plan: 'free',
+          plan_expires_at: addDaysISO(todayISO(), PLAN_LIMITS.free.trialDays)
+        })
         .select()
         .single();
       if (tErr) throw tErr;
@@ -386,7 +479,8 @@
   }
 
   function getActiveMonthData() {
-    return state.months[state.activeMonth];
+    if (!state || !state.months) return null;
+    return state.months[state.activeMonth] || null;
   }
 
   function computeMonthStats(monthData) {
@@ -454,10 +548,14 @@
       showToast('Akses ditolak: khusus Super Admin.');
       return;
     }
+    if (tabName !== 'superadmin' && (isActiveTenantExpired() || !state)) {
+      showScreen('expiredScreen');
+      return;
+    }
     activeTab = tabName;
     $$('.tab-panel').forEach((p) => p.classList.toggle('active', p.id === `tab-${tabName}`));
     $$('.nav-btn, .bnav-btn').forEach((btn) => btn.classList.toggle('active', btn.dataset.tab === tabName));
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo(0, 0);
     if (tabName === 'superadmin') {
       loadSuperadminData();
     } else {
@@ -496,6 +594,7 @@
     $('#accPlanLabel').textContent = `Paket: ${planLabel}${expText}`;
     $('#settingStoreName').value = state?.storeName || 'Toko Saya';
     $('#settingStoreName').disabled = activeRole !== 'owner';
+    $('#btnSaveStoreName').classList.toggle('hidden', activeRole !== 'owner');
     $('#btnLogout').textContent = 'Keluar Akun (Logout)';
     openModal('accountModal');
     await loadTenantMembers();
@@ -603,12 +702,15 @@
     }
 
     p.laku = nextLaku;
+    saveWorkspaceCache();
     renderAll();
 
-    // Debounced cloud sync per product so rapid taps send 1 clean UPDATE
+    // Debounced cloud sync per product (200ms) + safe flush on tab hide/close
     setSyncBadge('syncing', 'Menyimpan ke cloud...');
+    pendingSoldUpdates.set(productId, p.laku);
     clearTimeout(soldSyncTimers.get(productId));
     soldSyncTimers.set(productId, setTimeout(async () => {
+      pendingSoldUpdates.delete(productId);
       const { error } = await sb
         .from('products')
         .update({ barang_laku: p.laku, updated_at: new Date().toISOString() })
@@ -620,7 +722,7 @@
       } else {
         setSyncBadge('', 'Tersinkronisasi ke cloud');
       }
-    }, 350));
+    }, 200));
   }
 
   async function saveProductFromForm() {
@@ -668,8 +770,13 @@
         .select()
         .single();
       if (error) {
-        showToast('Gagal menambah produk: ' + error.message);
-        setSyncBadge('error', 'Gagal sinkronisasi');
+        setSyncBadge('', 'Tersinkronisasi ke cloud');
+        if (/Upgrade ke Pro/i.test(error.message || '')) {
+          closeModal('productModal');
+          openUpgradeModal(error.message);
+        } else {
+          showToast('Gagal menambah produk: ' + error.message);
+        }
         return;
       }
       md.products.push({ id: data.id, name, category, stor, jual, stokAwal, laku, sortOrder: data.sort_order });
@@ -823,7 +930,12 @@
       .single();
     if (mErr) {
       setSyncBadge('', 'Tersinkronisasi ke cloud');
-      showToast('Gagal membuat bulan baru: ' + mErr.message);
+      if (/Upgrade ke Pro/i.test(mErr.message || '')) {
+        closeModal('newMonthModal');
+        openUpgradeModal(mErr.message);
+      } else {
+        showToast('Gagal membuat bulan baru: ' + mErr.message);
+      }
       return;
     }
 
@@ -869,7 +981,7 @@
     state.activeMonth = key;
     setSyncBadge('', 'Tersinkronisasi ke cloud');
     closeModal('newMonthModal');
-    renderAll();
+    renderAll(true);
     showToast(`Bulan baru ${formatMonthLabel(key)} siap digunakan!`);
   }
 
@@ -891,7 +1003,7 @@
       activeTenant.name = clean;
     }
     closeModal('accountModal');
-    renderAll();
+    renderAll(true);
     showToast('Nama toko diperbarui.');
   }
 
@@ -942,10 +1054,9 @@
       trialBanner.className = 'trial-strip' + (days !== null && days <= 7 ? ' warning' : '');
       trialBanner.innerHTML = `
         <span><strong>Paket Gratis</strong> | ${daysText} | Produk ${prodUsed}/${PLAN_LIMITS.free.maxProducts} | Rekap maks. ${PLAN_LIMITS.free.maxMonths} bln</span>
-        <button type="button" class="text-link-btn" id="btnTrialUpgrade">Upgrade ke Pro &rarr;</button>
+        <button type="button" class="text-link-btn" data-open-upgrade="1">Upgrade ke Pro &rarr;</button>
       `;
       trialBanner.classList.remove('hidden');
-      $('#btnTrialUpgrade').addEventListener('click', () => openUpgradeModal());
     } else {
       trialBanner.classList.add('hidden');
     }
@@ -957,13 +1068,9 @@
       if (stats.lowCount > 0) parts.push(`<strong>${stats.lowCount} produk tersisa 1 pcs</strong>`);
       banner.innerHTML = `
         <span>Perhatian Stok: ${parts.join(', ')}</span>
-        <button type="button" class="text-link-btn" id="btnFilterLowStock">Lihat Stok Tipis &rarr;</button>
+        <button type="button" class="text-link-btn" data-filter-low="1">Lihat Stok Tipis &rarr;</button>
       `;
       banner.classList.remove('hidden');
-      $('#btnFilterLowStock').addEventListener('click', () => {
-        $('#statusFilter').value = 'low';
-        switchTab('stock');
-      });
     } else {
       banner.classList.add('hidden');
     }
@@ -1299,14 +1406,17 @@
     }
   }
 
-  function renderAll() {
-    if (!state) return;
-    renderBrandAndAccount();
-    renderMonthSelector();
-    renderDashboard();
-    renderStock();
-    renderCashflow();
-    renderRecap();
+  function renderAll(includeShell = false) {
+    if (!state || !getActiveMonthData()) return;
+    if (includeShell) {
+      renderBrandAndAccount();
+      renderMonthSelector();
+    }
+    saveWorkspaceCache();
+    if (activeTab === 'dashboard') renderDashboard();
+    else if (activeTab === 'stock') renderStock();
+    else if (activeTab === 'cashflow') renderCashflow();
+    else if (activeTab === 'recap') renderRecap();
   }
 
   // ================= LAZY CDN LOADER FOR EXCEL & PDF =================
@@ -1850,8 +1960,12 @@
   }
 
   async function resetAllStockToZero() {
-    if (!confirm('Reset semua stok awal dan barang laku di bulan ini menjadi 0?')) return;
     const md = getActiveMonthData();
+    if (!md || md.products.length === 0) {
+      showToast('Belum ada produk di bulan ini untuk di-reset.');
+      return;
+    }
+    if (!confirm('Reset semua stok awal dan barang laku di bulan ini menjadi 0?')) return;
     for (const p of md.products) {
       p.stokAwal = 0;
       p.laku = 0;
@@ -1914,6 +2028,8 @@
   }
 
   async function handleLogout() {
+    flushPendingSoldUpdates();
+    clearWorkspaceCache();
     closeModal('accountModal');
     if (sb) {
       await sb.auth.signOut();
@@ -2221,6 +2337,14 @@
       const goto = e.target.closest('[data-goto]');
       if (goto) { switchTab(goto.dataset.goto); return; }
 
+      if (e.target.closest('[data-open-upgrade]')) { openUpgradeModal(); return; }
+
+      if (e.target.closest('[data-filter-low]')) {
+        $('#statusFilter').value = 'low';
+        switchTab('stock');
+        return;
+      }
+
       const stepBtn = e.target.closest('[data-step]');
       if (stepBtn) { adjustSold(stepBtn.dataset.id, Number(stepBtn.dataset.step)); return; }
 
@@ -2240,7 +2364,7 @@
       const pickMonth = e.target.closest('[data-pick-month]');
       if (pickMonth) {
         state.activeMonth = pickMonth.dataset.pickMonth;
-        renderAll();
+        renderAll(true);
         return;
       }
 
@@ -2328,7 +2452,7 @@
     $('#btnAdminRefresh').addEventListener('click', loadSuperadminData);
     $('#btnAdminExportCsv').addEventListener('click', exportSuperadminCsv);
     $('#btnAdminAddTenant').addEventListener('click', () => openAdminAddModal(''));
-    $('#saSearch').addEventListener('input', renderSuperadmin);
+    $('#saSearch').addEventListener('input', debounce(renderSuperadmin, 90));
     $('#saFilter').addEventListener('change', renderSuperadmin);
     $$('[data-saview]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -2448,11 +2572,17 @@
       renderAll();
     });
 
-    // Search & Filters
-    $('#dashboardSearch').addEventListener('input', renderDashboard);
-    $('#stockSearch').addEventListener('input', renderStock);
+    // Search & Filters (debounced for silky mobile typing)
+    $('#dashboardSearch').addEventListener('input', debounce(renderDashboard, 90));
+    $('#stockSearch').addEventListener('input', debounce(renderStock, 90));
     $('#categoryFilter').addEventListener('change', renderStock);
     $('#statusFilter').addEventListener('change', renderStock);
+
+    // Flush any pending optimistic sales updates if user switches tab/closes app
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') flushPendingSoldUpdates();
+    });
+    window.addEventListener('pagehide', flushPendingSoldUpdates);
 
     $$('[data-view]').forEach((btn) => {
       btn.addEventListener('click', () => {
