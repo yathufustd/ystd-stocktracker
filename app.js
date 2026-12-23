@@ -58,6 +58,11 @@
   let stockViewMode = 'cards';
   let cashFilter = 'all';
   let authMode = 'signin';        // 'signin' | 'signup'
+  let isSuperadmin = false;
+  let saTenants = [];
+  let saUsers = [];
+  let saViewMode = 'tenants';     // 'tenants' | 'users'
+  let saDetailTenantId = null;
   let toastTimer = null;
   let lastDeletedProduct = null;
   const soldSyncTimers = new Map();
@@ -314,6 +319,16 @@
       months: monthsMap
     };
 
+    // Check Super Admin privilege cleanly via server-side RPC
+    isSuperadmin = false;
+    try {
+      const { data: saOk, error: saErr } = await sb.rpc('admin_check');
+      if (!saErr && saOk === true) isSuperadmin = true;
+    } catch {
+      isSuperadmin = false;
+    }
+    updateSuperadminVisibility();
+
     setSyncBadge('', 'Cloud ✓');
     showScreen('appShell');
     setLoading(false);
@@ -375,6 +390,10 @@
     mode = 'demo';
     currentUser = null;
     activeTenant = null;
+    isSuperadmin = false;
+    saTenants = [];
+    saUsers = [];
+    updateSuperadminVisibility();
     state = loadDemoState();
     saveDemoState();
     setSyncBadge('demo', 'Mode Demo');
@@ -448,11 +467,19 @@
 
   // ================= NAVIGATION & TOAST =================
   function switchTab(tabName) {
+    if (tabName === 'superadmin' && !isSuperadmin) {
+      showToast('Akses ditolak: khusus Super Admin.');
+      return;
+    }
     activeTab = tabName;
     $$('.tab-panel').forEach((p) => p.classList.toggle('active', p.id === `tab-${tabName}`));
     $$('.nav-btn, .bnav-btn').forEach((btn) => btn.classList.toggle('active', btn.dataset.tab === tabName));
     window.scrollTo({ top: 0, behavior: 'smooth' });
-    renderAll();
+    if (tabName === 'superadmin') {
+      loadSuperadminData();
+    } else {
+      renderAll();
+    }
   }
 
   function showToast(msg, actionLabel, actionCb) {
@@ -1481,8 +1508,295 @@
     }
     currentUser = null;
     activeTenant = null;
+    isSuperadmin = false;
+    saTenants = [];
+    saUsers = [];
+    updateSuperadminVisibility();
     state = null;
     showScreen('authScreen');
+  }
+
+  // ================= SUPER ADMIN CONSOLE =================
+  function updateSuperadminVisibility() {
+    $$('.superadmin-only').forEach((el) => el.classList.toggle('hidden', !isSuperadmin));
+  }
+
+  function formatDateID(iso) {
+    if (!iso) return '-';
+    try {
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return String(iso);
+      return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+    } catch {
+      return String(iso);
+    }
+  }
+
+  function formatDateTimeID(iso) {
+    if (!iso) return 'Belum pernah';
+    try {
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return String(iso);
+      return d.toLocaleString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    } catch {
+      return String(iso);
+    }
+  }
+
+  function isTenantExpired(t) {
+    if (!t.plan_expires_at) return false;
+    return t.plan_expires_at < todayISO();
+  }
+
+  async function loadSuperadminData() {
+    if (!sb || !isSuperadmin) return;
+    setSyncBadge('syncing', 'Memuat Admin...');
+    const [tenantsRes, usersRes] = await Promise.all([
+      sb.rpc('admin_list_tenants'),
+      sb.rpc('admin_list_users')
+    ]);
+    setSyncBadge('', 'Cloud ✓');
+
+    if (tenantsRes.error) {
+      showToast('Gagal memuat data Super Admin: ' + tenantsRes.error.message);
+      return;
+    }
+    saTenants = tenantsRes.data || [];
+    saUsers = usersRes.data || [];
+
+    const dl = $('#saUserEmailList');
+    if (dl) {
+      dl.innerHTML = saUsers.map((u) => `<option value="${escHtml(u.email)}">${escHtml(u.full_name || u.email)}</option>`).join('');
+    }
+    renderSuperadmin();
+  }
+
+  function renderSuperadmin() {
+    if (!isSuperadmin) return;
+
+    const totalTenants = saTenants.length;
+    const activeCount = saTenants.filter((t) => t.is_active).length;
+    const inactiveCount = totalTenants - activeCount;
+    const proCount = saTenants.filter((t) => t.plan === 'pro').length;
+    const freeCount = totalTenants - proCount;
+    const totalProducts = saTenants.reduce((s, t) => s + Number(t.product_count || 0), 0);
+    const totalOmzet = saTenants.reduce((s, t) => s + Number(t.total_omzet || 0), 0);
+    const totalStor = saTenants.reduce((s, t) => s + Number(t.total_stor || 0), 0);
+
+    $('#saTotalTenants').textContent = `${totalTenants}`;
+    $('#saActiveBreakdown').textContent = `${activeCount} aktif • ${inactiveCount} nonaktif`;
+    $('#saProCount').textContent = `${proCount}`;
+    $('#saFreeCount').textContent = `${freeCount} paket gratis`;
+    $('#saTotalUsers').textContent = `${saUsers.length}`;
+    $('#saTotalProducts').textContent = `${totalProducts} produk terkelola`;
+    $('#saTotalOmzet').textContent = formatRpCompact(totalOmzet);
+    $('#saTotalStor').textContent = `Total stor ${formatRpCompact(totalStor)}`;
+
+    const listEl = $('#saTenantsList');
+    const usersWrap = $('#saUsersWrap');
+    listEl.classList.toggle('hidden', saViewMode !== 'tenants');
+    usersWrap.classList.toggle('hidden', saViewMode !== 'users');
+
+    const q = ($('#saSearch').value || '').trim().toLowerCase();
+    const filter = $('#saFilter').value;
+
+    if (saViewMode === 'tenants') {
+      const filtered = saTenants.filter((t) => {
+        if (q) {
+          const hay = `${t.name} ${t.owner_email || ''} ${t.owner_name || ''} ${t.admin_notes || ''}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        if (filter === 'active' && !t.is_active) return false;
+        if (filter === 'inactive' && t.is_active) return false;
+        if (filter === 'pro' && t.plan !== 'pro') return false;
+        if (filter === 'free' && t.plan !== 'free') return false;
+        if (filter === 'expired' && !isTenantExpired(t)) return false;
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div class="empty-state" style="grid-column:1/-1">Tidak ada tenant yang cocok dengan filter saat ini.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map((t) => {
+        const expired = isTenantExpired(t);
+        return `
+          <article class="sa-card ${t.is_active ? '' : 'suspended'}">
+            <div class="sa-card-head">
+              <div>
+                <h3 class="sa-card-title">${escHtml(t.name)}</h3>
+                <div class="sa-owner-line">
+                  <strong>${escHtml(t.owner_name || 'Tanpa Nama')}</strong> &bull; ${escHtml(t.owner_email || '-')}
+                </div>
+              </div>
+              <div class="sa-badges">
+                <span class="sa-badge ${t.is_active ? 'active' : 'inactive'}">${t.is_active ? 'Aktif' : 'Nonaktif'}</span>
+                <span class="sa-badge ${t.plan === 'pro' ? 'pro' : 'free'}">${t.plan === 'pro' ? 'PRO' : 'GRATIS'}</span>
+                ${expired ? '<span class="sa-badge expired">Jatuh Tempo</span>' : ''}
+              </div>
+            </div>
+
+            <div class="sa-profile-rows">
+              <div>Login via: <strong>${escHtml((t.owner_provider || 'email').toUpperCase())}</strong> &bull; Daftar: <strong>${formatDateID(t.created_at)}</strong></div>
+              <div>Login terakhir: <strong>${formatDateTimeID(t.owner_last_sign_in)}</strong></div>
+              <div>Masa berlaku: <strong>${t.plan_expires_at ? formatDateID(t.plan_expires_at) : 'Tidak dibatasi'}</strong> &bull; Anggota: <strong>${t.member_count || 1}</strong></div>
+            </div>
+
+            ${t.admin_notes ? `<div class="sa-note-box"><strong>Catatan:</strong> ${escHtml(t.admin_notes)}</div>` : ''}
+
+            <div class="sa-meta-grid">
+              <div><span class="pm-label">Bulan</span><span class="pm-val">${t.month_count || 0}</span></div>
+              <div><span class="pm-label">Produk</span><span class="pm-val">${t.product_count || 0}</span></div>
+              <div><span class="pm-label">Terjual</span><span class="pm-val">${t.total_laku || 0} pcs</span></div>
+              <div><span class="pm-label">Omzet</span><span class="pm-val text-green">${formatRpCompact(t.total_omzet || 0)}</span></div>
+            </div>
+
+            <div class="sa-card-actions">
+              <button type="button" class="btn-secondary small" data-sa-detail="${t.id}">Profil</button>
+              <button type="button" class="btn-secondary small" data-sa-edit="${t.id}">Kelola</button>
+              <button type="button" class="btn-secondary small" data-sa-toggle="${t.id}">${t.is_active ? 'Suspend' : 'Aktifkan'}</button>
+              <button type="button" class="btn-danger-ghost" style="padding:7px 11px;font-size:0.8rem" data-sa-del="${t.id}">Hapus</button>
+            </div>
+          </article>
+        `;
+      }).join('');
+    } else {
+      const filteredUsers = saUsers.filter((u) => {
+        if (!q) return true;
+        return `${u.full_name || ''} ${u.email || ''} ${u.provider || ''}`.toLowerCase().includes(q);
+      });
+
+      const tbody = $('#saUsersTableBody');
+      if (filteredUsers.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="center" style="padding:24px;color:var(--text-muted)">Tidak ada akun user ditemukan.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filteredUsers.map((u) => `
+        <tr>
+          <td>
+            <strong>${escHtml(u.full_name || '-')}</strong>
+            <div class="muted-text" style="font-size:0.78rem">${escHtml(u.email || '-')}</div>
+          </td>
+          <td><span class="sa-badge free">${escHtml((u.provider || 'email').toUpperCase())}</span></td>
+          <td class="num"><strong>${u.tenant_count || 0}</strong></td>
+          <td>${formatDateID(u.created_at)}</td>
+          <td>${formatDateTimeID(u.last_sign_in_at)}</td>
+          <td class="center">
+            <button type="button" class="btn-secondary small" data-sa-add-for="${escHtml(u.email || '')}">+ Buat Toko</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+  }
+
+  function openAdminAddModal(prefillEmail = '') {
+    $('#adminAddTenantForm').reset();
+    if (prefillEmail) $('#saAddEmail').value = prefillEmail;
+    openModal('adminAddTenantModal');
+    setTimeout(() => (prefillEmail ? $('#saAddName') : $('#saAddEmail')).focus(), 40);
+  }
+
+  function openAdminEditModal(tenantId) {
+    const t = saTenants.find((item) => item.id === tenantId);
+    if (!t) return;
+    $('#saEditId').value = t.id;
+    $('#saEditOwnerSummary').innerHTML = `<strong>${escHtml(t.owner_name || '-')}</strong><div class="muted-text">${escHtml(t.owner_email || '-')} &bull; ID: ${escHtml(t.id.slice(0, 8))}...</div>`;
+    $('#saEditName').value = t.name;
+    $('#saEditPlan').value = t.plan || 'free';
+    $('#saEditStatus').value = t.is_active ? 'true' : 'false';
+    $('#saEditExpires').value = t.plan_expires_at || '';
+    $('#saEditNotes').value = t.admin_notes || '';
+    openModal('adminEditTenantModal');
+  }
+
+  function openAdminDetailModal(tenantId) {
+    const t = saTenants.find((item) => item.id === tenantId);
+    if (!t) return;
+    saDetailTenantId = t.id;
+    $('#adminDetailTenantTitle').textContent = `Profil: ${t.name}`;
+    $('#saDetailBody').innerHTML = `
+      <div class="recap-dl-row"><dt>Nama Toko</dt><dd>${escHtml(t.name)}</dd></div>
+      <div class="recap-dl-row"><dt>ID Tenant</dt><dd style="font-size:0.75rem">${escHtml(t.id)}</dd></div>
+      <div class="recap-dl-row"><dt>Pemilik</dt><dd>${escHtml(t.owner_name || '-')}</dd></div>
+      <div class="recap-dl-row"><dt>Email Pemilik</dt><dd>${escHtml(t.owner_email || '-')}</dd></div>
+      <div class="recap-dl-row"><dt>Metode Login</dt><dd>${escHtml((t.owner_provider || 'email').toUpperCase())}</dd></div>
+      <div class="recap-dl-row"><dt>Tanggal Daftar</dt><dd>${formatDateTimeID(t.created_at)}</dd></div>
+      <div class="recap-dl-row"><dt>Terakhir Login</dt><dd>${formatDateTimeID(t.owner_last_sign_in)}</dd></div>
+      <div class="recap-dl-row"><dt>Status Akses</dt><dd>${t.is_active ? 'Aktif' : 'Nonaktif (Suspend)'}</dd></div>
+      <div class="recap-dl-row"><dt>Paket Langganan</dt><dd>${t.plan === 'pro' ? 'PRO' : 'GRATIS'}</dd></div>
+      <div class="recap-dl-row"><dt>Jatuh Tempo</dt><dd>${t.plan_expires_at ? formatDateID(t.plan_expires_at) : 'Tidak dibatasi'}</dd></div>
+      <div class="recap-dl-row"><dt>Anggota / Bulan / Produk</dt><dd>${t.member_count || 1} / ${t.month_count || 0} / ${t.product_count || 0}</dd></div>
+      <div class="recap-dl-row"><dt>Total Terjual / Omzet</dt><dd>${t.total_laku || 0} pcs • ${formatRp(t.total_omzet || 0)}</dd></div>
+      <div class="recap-dl-row"><dt>Total Uang Stor</dt><dd>${formatRp(t.total_stor || 0)}</dd></div>
+      <div class="recap-dl-row"><dt>Catatan Admin</dt><dd style="white-space:normal;text-align:right">${escHtml(t.admin_notes || '-')}</dd></div>
+    `;
+    openModal('adminDetailTenantModal');
+  }
+
+  function openAdminDeleteModal(tenantId) {
+    const t = saTenants.find((item) => item.id === tenantId);
+    if (!t) return;
+    $('#saDelId').value = t.id;
+    $('#saDelExpectedName').value = t.name;
+    $('#saDelWarningText').innerHTML = `
+      Anda akan menghapus permanen tenant <strong>"${escHtml(t.name)}"</strong> (${escHtml(t.owner_email || '-')}).<br/>
+      Seluruh data <strong>${t.month_count || 0} bulan</strong> dan <strong>${t.product_count || 0} produk</strong> milik toko ini akan terhapus permanen dan <strong>tidak dapat dikembalikan</strong>.
+    `;
+    $('#saDelConfirmInput').value = '';
+    $('#btnSaDelSubmit').disabled = true;
+    openModal('adminDeleteTenantModal');
+    setTimeout(() => $('#saDelConfirmInput').focus(), 40);
+  }
+
+  async function toggleAdminTenantActive(tenantId) {
+    const t = saTenants.find((item) => item.id === tenantId);
+    if (!t) return;
+    const nextActive = !t.is_active;
+    const actionText = nextActive ? 'mengaktifkan kembali' : 'menonaktifkan (suspend)';
+    if (!confirm(`Yakin ingin ${actionText} akses tenant "${t.name}"?`)) return;
+
+    setSyncBadge('syncing', 'Memperbarui...');
+    const { error } = await sb.rpc('admin_update_tenant', {
+      p_tenant_id: t.id,
+      p_name: t.name,
+      p_plan: t.plan,
+      p_is_active: nextActive,
+      p_plan_expires_at: t.plan_expires_at || null,
+      p_admin_notes: t.admin_notes || ''
+    });
+    setSyncBadge('', 'Cloud ✓');
+    if (error) {
+      showToast('Gagal mengubah status: ' + error.message);
+      return;
+    }
+    showToast(`Tenant "${t.name}" sekarang ${nextActive ? 'Aktif' : 'Nonaktif'}.`);
+    await loadSuperadminData();
+  }
+
+  function exportSuperadminCsv() {
+    const lines = [
+      ['NAMA TOKO', 'PEMILIK', 'EMAIL', 'PROVIDER', 'PAKET', 'STATUS', 'JATUH TEMPO', 'BULAN', 'PRODUK', 'TERJUAL', 'OMZET', 'TOTAL STOR', 'TGL DAFTAR', 'LOGIN TERAKHIR', 'CATATAN ADMIN']
+    ];
+    for (const t of saTenants) {
+      lines.push([
+        t.name, t.owner_name || '', t.owner_email || '', t.owner_provider || '',
+        t.plan, t.is_active ? 'Aktif' : 'Nonaktif', t.plan_expires_at || '',
+        t.month_count || 0, t.product_count || 0, t.total_laku || 0,
+        t.total_omzet || 0, t.total_stor || 0,
+        formatDateID(t.created_at), formatDateTimeID(t.owner_last_sign_in), t.admin_notes || ''
+      ]);
+    }
+    const csv = '\uFEFF' + lines.map((r) => r.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Tenants_YSTD_StockTracker_${todayISO()}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('Daftar tenant (.csv) berhasil diunduh.');
   }
 
   // ================= EVENT BINDINGS =================
@@ -1518,6 +1832,22 @@
         renderAll();
         return;
       }
+
+      // Super Admin click actions
+      const saDetail = e.target.closest('[data-sa-detail]');
+      if (saDetail) { openAdminDetailModal(saDetail.dataset.saDetail); return; }
+
+      const saEdit = e.target.closest('[data-sa-edit]');
+      if (saEdit) { openAdminEditModal(saEdit.dataset.saEdit); return; }
+
+      const saToggle = e.target.closest('[data-sa-toggle]');
+      if (saToggle) { toggleAdminTenantActive(saToggle.dataset.saToggle); return; }
+
+      const saDel = e.target.closest('[data-sa-del]');
+      if (saDel) { openAdminDeleteModal(saDel.dataset.saDel); return; }
+
+      const saAddFor = e.target.closest('[data-sa-add-for]');
+      if (saAddFor) { openAdminAddModal(saAddFor.dataset.saAddFor); return; }
 
       const closeBtn = e.target.closest('[data-close-modal]');
       if (closeBtn) { closeModal(closeBtn.dataset.closeModal); return; }
@@ -1556,7 +1886,100 @@
       closeModal('accountModal');
       openModal('helpModal');
     });
+    $('#btnOpenSuperadminFromAcc').addEventListener('click', () => {
+      closeModal('accountModal');
+      switchTab('superadmin');
+    });
+    $('#btnTopSuperadmin').addEventListener('click', () => switchTab('superadmin'));
     $('#btnLogout').addEventListener('click', handleLogout);
+
+    // Super Admin controls & modals
+    $('#btnAdminRefresh').addEventListener('click', loadSuperadminData);
+    $('#btnAdminExportCsv').addEventListener('click', exportSuperadminCsv);
+    $('#btnAdminAddTenant').addEventListener('click', () => openAdminAddModal(''));
+    $('#saSearch').addEventListener('input', renderSuperadmin);
+    $('#saFilter').addEventListener('change', renderSuperadmin);
+    $$('[data-saview]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        saViewMode = btn.dataset.saview;
+        $$('[data-saview]').forEach((b) => b.classList.toggle('active', b === btn));
+        renderSuperadmin();
+      });
+    });
+
+    $('#adminAddTenantForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = $('#btnSaAddSubmit');
+      btn.disabled = true;
+      const { error } = await sb.rpc('admin_create_tenant', {
+        p_owner_email: $('#saAddEmail').value.trim(),
+        p_name: $('#saAddName').value.trim(),
+        p_plan: $('#saAddPlan').value,
+        p_plan_expires_at: $('#saAddExpires').value || null,
+        p_admin_notes: $('#saAddNotes').value.trim(),
+        p_month_key: currentMonthKey()
+      });
+      btn.disabled = false;
+      if (error) {
+        showToast('Gagal menambah tenant: ' + error.message);
+        return;
+      }
+      closeModal('adminAddTenantModal');
+      showToast('Tenant baru berhasil dibuat!');
+      await loadSuperadminData();
+    });
+
+    $('#adminEditTenantForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = $('#btnSaEditSubmit');
+      btn.disabled = true;
+      const { error } = await sb.rpc('admin_update_tenant', {
+        p_tenant_id: $('#saEditId').value,
+        p_name: $('#saEditName').value.trim(),
+        p_plan: $('#saEditPlan').value,
+        p_is_active: $('#saEditStatus').value === 'true',
+        p_plan_expires_at: $('#saEditExpires').value || null,
+        p_admin_notes: $('#saEditNotes').value.trim()
+      });
+      btn.disabled = false;
+      if (error) {
+        showToast('Gagal menyimpan perubahan: ' + error.message);
+        return;
+      }
+      closeModal('adminEditTenantModal');
+      showToast('Profil & otoritas tenant diperbarui.');
+      await loadSuperadminData();
+    });
+
+    $('#saDelConfirmInput').addEventListener('input', () => {
+      const expected = ($('#saDelExpectedName').value || '').trim().toLowerCase();
+      const typed = ($('#saDelConfirmInput').value || '').trim().toLowerCase();
+      $('#btnSaDelSubmit').disabled = !expected || typed !== expected;
+    });
+
+    $('#adminDeleteTenantForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = $('#btnSaDelSubmit');
+      btn.disabled = true;
+      const { error } = await sb.rpc('admin_delete_tenant', {
+        p_tenant_id: $('#saDelId').value,
+        p_confirm_name: $('#saDelConfirmInput').value.trim()
+      });
+      if (error) {
+        btn.disabled = false;
+        showToast('Gagal menghapus: ' + error.message);
+        return;
+      }
+      closeModal('adminDeleteTenantModal');
+      showToast('Tenant berhasil dihapus permanen.');
+      await loadSuperadminData();
+    });
+
+    $('#btnSaDetailToEdit').addEventListener('click', () => {
+      const tid = saDetailTenantId;
+      closeModal('adminDetailTenantModal');
+      if (tid) openAdminEditModal(tid);
+    });
 
     // Month dropdown
     $('#monthSelect').addEventListener('change', (e) => {

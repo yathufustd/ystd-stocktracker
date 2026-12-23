@@ -145,6 +145,10 @@
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><rect x="5" y="12" width="3.5" height="8" rx="1"/><rect x="10.25" y="7" width="3.5" height="13" rx="1"/><rect x="15.5" y="4" width="3.5" height="16" rx="1"/></svg>
           <span>Rekap Bulanan</span>
         </button>
+        <button class="nav-btn superadmin-only hidden" data-tab="superadmin" id="navSuperadmin" type="button">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+          <span>Super Admin</span>
+        </button>
       </nav>
 
       <div class="sidebar-footer">
@@ -179,6 +183,9 @@
         </div>
 
         <div class="topbar-right">
+          <button class="icon-chip superadmin-only hidden" id="btnTopSuperadmin" data-tab="superadmin" type="button" title="Buka Super Admin Console" aria-label="Buka Super Admin Console">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+          </button>
           <button class="icon-chip" id="btnThemeTop" type="button" title="Ganti Tema Dark / Light" aria-label="Ganti Tema Dark atau Light">
             <span class="theme-icon-slot"></span>
           </button>
@@ -509,6 +516,129 @@
             </div>
           </div>
         </section>
+
+        <!-- ================= TAB 5: SUPER ADMIN CONSOLE ================= -->
+        <section id="tab-superadmin" class="tab-panel">
+          <div class="section-head wrap-mobile">
+            <div>
+              <span class="badge-pill teal" style="margin-bottom:6px">Otoritas Penuh &bull; Super Admin</span>
+              <h1 class="page-title">Panel Super Admin</h1>
+              <p class="section-desc">Pantau seluruh profil tenant, status langganan, tambah/hapus tenant dengan verifikasi, dan audit pengguna.</p>
+            </div>
+            <div class="action-row">
+              <button class="btn-secondary" id="btnAdminRefresh" type="button">Muat Ulang</button>
+              <button class="btn-secondary" id="btnAdminExportCsv" type="button">Unduh CSV</button>
+              <button class="btn-primary" id="btnAdminAddTenant" type="button">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+                <span>Tambah Tenant</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 4 Super Admin KPI Cards (Photo 2 Palette) -->
+          <div class="kpi-grid">
+            <article class="kpi-card kpi-lime">
+              <div class="kpi-tab-row">
+                <div class="kpi-tab"></div>
+                <svg class="kpi-shoulder" viewBox="0 0 34 26" preserveAspectRatio="none" aria-hidden="true"><path d="M0,0 C15,0 16,26 34,26 L0,26 Z" fill="currentColor"/></svg>
+              </div>
+              <div class="kpi-body">
+                <div class="kpi-icon-badge">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/></svg>
+                </div>
+                <div class="kpi-value" id="saTotalTenants">0</div>
+                <div class="kpi-label">Total Tenants</div>
+                <div class="kpi-meta" id="saActiveBreakdown">0 aktif &bull; 0 nonaktif</div>
+              </div>
+            </article>
+
+            <article class="kpi-card kpi-green">
+              <div class="kpi-tab-row">
+                <div class="kpi-tab"></div>
+                <svg class="kpi-shoulder" viewBox="0 0 34 26" preserveAspectRatio="none" aria-hidden="true"><path d="M0,0 C15,0 16,26 34,26 L0,26 Z" fill="currentColor"/></svg>
+              </div>
+              <div class="kpi-body">
+                <div class="kpi-icon-badge">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                </div>
+                <div class="kpi-value" id="saProCount">0</div>
+                <div class="kpi-label">Tenant Paket Pro</div>
+                <div class="kpi-meta" id="saFreeCount">0 paket gratis</div>
+              </div>
+            </article>
+
+            <article class="kpi-card kpi-coral">
+              <div class="kpi-tab-row">
+                <div class="kpi-tab"></div>
+                <svg class="kpi-shoulder" viewBox="0 0 34 26" preserveAspectRatio="none" aria-hidden="true"><path d="M0,0 C15,0 16,26 34,26 L0,26 Z" fill="currentColor"/></svg>
+              </div>
+              <div class="kpi-body">
+                <div class="kpi-icon-badge">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                </div>
+                <div class="kpi-value" id="saTotalUsers">0</div>
+                <div class="kpi-label">Akun Terdaftar</div>
+                <div class="kpi-meta" id="saTotalProducts">0 produk terkelola</div>
+              </div>
+            </article>
+
+            <article class="kpi-card kpi-teal">
+              <div class="kpi-tab-row">
+                <div class="kpi-tab"></div>
+                <svg class="kpi-shoulder" viewBox="0 0 34 26" preserveAspectRatio="none" aria-hidden="true"><path d="M0,0 C15,0 16,26 34,26 L0,26 Z" fill="currentColor"/></svg>
+              </div>
+              <div class="kpi-body">
+                <div class="kpi-icon-badge">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                </div>
+                <div class="kpi-value" id="saTotalOmzet">Rp 0</div>
+                <div class="kpi-label">Akumulasi Omzet</div>
+                <div class="kpi-meta" id="saTotalStor">Total stor Rp 0</div>
+              </div>
+            </article>
+          </div>
+
+          <!-- Super Admin Toolbar -->
+          <div class="toolbar">
+            <div class="search-box compact">
+              <input type="search" id="saSearch" placeholder="Cari nama toko, email pemilik, atau catatan..." autocomplete="off" />
+              <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
+            </div>
+            <div class="toolbar-controls">
+              <select id="saFilter" class="select-chip" aria-label="Filter tenant">
+                <option value="all">Semua Tenant</option>
+                <option value="active">Aktif Saja</option>
+                <option value="inactive">Nonaktif / Suspend</option>
+                <option value="pro">Paket Pro</option>
+                <option value="free">Paket Gratis</option>
+                <option value="expired">Jatuh Tempo</option>
+              </select>
+              <div class="segmented" role="group" aria-label="Tampilan admin">
+                <button type="button" class="seg-btn active" data-saview="tenants">Tenants</button>
+                <button type="button" class="seg-btn" data-saview="users">Akun User</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="saTenantsList" class="sa-tenant-grid"></div>
+          <div id="saUsersWrap" class="table-card hidden">
+            <div class="table-scroll">
+              <table class="stock-table">
+                <thead>
+                  <tr>
+                    <th>Nama / Email</th>
+                    <th>Provider</th>
+                    <th class="num">Jumlah Toko</th>
+                    <th>Daftar Pada</th>
+                    <th>Login Terakhir</th>
+                    <th class="center">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="saUsersTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
       </main>
     </div>
 
@@ -555,6 +685,7 @@
         <button type="submit" class="btn-primary full-width">Simpan Nama Toko</button>
       </form>
       <div class="modal-footer-stack">
+        <button type="button" class="btn-primary full-width superadmin-only hidden" id="btnOpenSuperadminFromAcc">Buka Panel Super Admin</button>
         <button type="button" class="btn-secondary full-width" id="btnOpenHelpFromAcc">Panduan Cara Pakai</button>
         <button type="button" class="btn-danger-ghost full-width" id="btnLogout">Keluar / Ganti Akun</button>
       </div>
@@ -717,6 +848,136 @@
       </div>
       <div class="modal-actions">
         <button type="button" class="btn-primary full-width" data-close-modal="helpModal">Siap, Paham!</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= SUPER ADMIN MODALS ================= -->
+  <!-- Add Tenant Modal -->
+  <div class="modal-backdrop hidden" id="adminAddTenantModal" role="dialog" aria-modal="true" aria-labelledby="adminAddTenantTitle">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h2 id="adminAddTenantTitle">Tambah Tenant Baru</h2>
+        <button type="button" class="icon-close" data-close-modal="adminAddTenantModal" aria-label="Tutup">&times;</button>
+      </div>
+      <form id="adminAddTenantForm" class="modal-form">
+        <p class="helper-box">
+          Pilih atau ketik email pemilik toko yang sudah pernah login / daftar di YSTD StockTracker.
+        </p>
+        <div class="field">
+          <label for="saAddEmail">Email Pemilik Toko</label>
+          <input type="email" id="saAddEmail" list="saUserEmailList" placeholder="pemilik@email.com" required />
+          <datalist id="saUserEmailList"></datalist>
+        </div>
+        <div class="field">
+          <label for="saAddName">Nama Toko / Tenant</label>
+          <input type="text" id="saAddName" placeholder="Contoh: Toko Herbal Berkah" maxlength="80" required />
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="saAddPlan">Paket</label>
+            <select id="saAddPlan" class="select-input">
+              <option value="free">Gratis (Free)</option>
+              <option value="pro">Pro (Berbayar)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="saAddExpires">Masa Berlaku (Opsional)</label>
+            <input type="date" id="saAddExpires" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="saAddNotes">Catatan Admin (WA / Info Pembayaran)</label>
+          <textarea id="saAddNotes" rows="2" placeholder="Contoh: WA 0812xxx, lunas tahunan"></textarea>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" data-close-modal="adminAddTenantModal">Batal</button>
+          <button type="submit" class="btn-primary" id="btnSaAddSubmit">Buat Tenant</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Edit / Authority Manage Tenant Modal -->
+  <div class="modal-backdrop hidden" id="adminEditTenantModal" role="dialog" aria-modal="true" aria-labelledby="adminEditTenantTitle">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h2 id="adminEditTenantTitle">Kelola Otoritas Tenant</h2>
+        <button type="button" class="icon-close" data-close-modal="adminEditTenantModal" aria-label="Tutup">&times;</button>
+      </div>
+      <form id="adminEditTenantForm" class="modal-form">
+        <input type="hidden" id="saEditId" />
+        <div class="account-meta-box" id="saEditOwnerSummary"></div>
+        <div class="field">
+          <label for="saEditName">Nama Toko</label>
+          <input type="text" id="saEditName" maxlength="80" required />
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="saEditPlan">Paket Langganan</label>
+            <select id="saEditPlan" class="select-input">
+              <option value="free">Gratis (Free)</option>
+              <option value="pro">Pro (Berbayar)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="saEditStatus">Status Akses</label>
+            <select id="saEditStatus" class="select-input">
+              <option value="true">Aktif</option>
+              <option value="false">Nonaktif (Suspend)</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="saEditExpires">Jatuh Tempo Langganan (Opsional)</label>
+          <input type="date" id="saEditExpires" />
+        </div>
+        <div class="field">
+          <label for="saEditNotes">Catatan Admin (Hanya Terlihat Super Admin)</label>
+          <textarea id="saEditNotes" rows="3" placeholder="Nomor WA, riwayat transfer, atau catatan khusus..."></textarea>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" data-close-modal="adminEditTenantModal">Batal</button>
+          <button type="submit" class="btn-primary" id="btnSaEditSubmit">Simpan Perubahan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Verified Delete Tenant Modal (Double Verification) -->
+  <div class="modal-backdrop hidden" id="adminDeleteTenantModal" role="dialog" aria-modal="true" aria-labelledby="adminDeleteTenantTitle">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h2 id="adminDeleteTenantTitle" style="color:var(--accent-coral)">Verifikasi Hapus Tenant</h2>
+        <button type="button" class="icon-close" data-close-modal="adminDeleteTenantModal" aria-label="Tutup">&times;</button>
+      </div>
+      <form id="adminDeleteTenantForm" class="modal-form">
+        <input type="hidden" id="saDelId" />
+        <input type="hidden" id="saDelExpectedName" />
+        <div class="danger-box" id="saDelWarningText"></div>
+        <div class="field">
+          <label for="saDelConfirmInput">Ketik nama toko persis seperti di atas untuk verifikasi:</label>
+          <input type="text" id="saDelConfirmInput" autocomplete="off" placeholder="Ketik nama toko di sini..." required />
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" data-close-modal="adminDeleteTenantModal">Batal</button>
+          <button type="submit" class="btn-danger-solid" id="btnSaDelSubmit" disabled>Hapus Permanen</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Full Tenant Profile Detail Modal -->
+  <div class="modal-backdrop hidden" id="adminDetailTenantModal" role="dialog" aria-modal="true" aria-labelledby="adminDetailTenantTitle">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h2 id="adminDetailTenantTitle">Profil Lengkap Tenant</h2>
+        <button type="button" class="icon-close" data-close-modal="adminDetailTenantModal" aria-label="Tutup">&times;</button>
+      </div>
+      <dl class="recap-dl" id="saDetailBody" style="margin-top:0"></dl>
+      <div class="modal-actions" style="margin-top:16px">
+        <button type="button" class="btn-secondary" data-close-modal="adminDetailTenantModal">Tutup</button>
+        <button type="button" class="btn-primary" id="btnSaDetailToEdit">Kelola Tenant</button>
       </div>
     </div>
   </div>

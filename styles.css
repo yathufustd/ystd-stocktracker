@@ -1944,3 +1944,198 @@ html[data-theme="light"] .sync-badge {
 @keyframes spin {
   to { transform: rotate(360deg); }
 }
+
+/* ================= SUPER ADMIN CONSOLE ================= */
+.field select.select-input,
+.field textarea {
+  width: 100%;
+  padding: 11px 13px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.92rem;
+  font-weight: 600;
+  outline: none;
+  resize: vertical;
+}
+
+.field select.select-input:focus,
+.field textarea:focus {
+  border-color: var(--accent-lime);
+}
+
+.sa-tenant-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.sa-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition: border-color 0.15s ease;
+}
+
+.sa-card:hover {
+  border-color: var(--border-strong);
+}
+
+.sa-card.suspended {
+  border-color: color-mix(in srgb, var(--accent-coral) 45%, transparent);
+  opacity: 0.88;
+}
+
+.sa-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.sa-card-title {
+  margin: 0;
+  font-size: 1.06rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.sa-owner-line {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  margin-top: 3px;
+  word-break: break-word;
+}
+
+.sa-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sa-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.71rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+
+.sa-badge.active {
+  background: color-mix(in srgb, var(--accent-green) 22%, transparent);
+  color: var(--accent-green);
+}
+
+html[data-theme="light"] .sa-badge.active {
+  color: #138534;
+}
+
+.sa-badge.inactive {
+  background: color-mix(in srgb, var(--accent-coral) 22%, transparent);
+  color: var(--accent-coral);
+}
+
+.sa-badge.pro {
+  background: var(--accent-lime);
+  color: var(--ink-on-accent);
+}
+
+.sa-badge.free {
+  background: var(--surface-2);
+  color: var(--text-muted);
+}
+
+.sa-badge.expired {
+  background: var(--accent-coral);
+  color: var(--ink-on-accent);
+}
+
+.sa-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  background: var(--surface-2);
+  border-radius: 13px;
+  padding: 10px 12px;
+}
+
+.sa-profile-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.sa-profile-rows strong {
+  color: var(--text);
+}
+
+.sa-note-box {
+  background: color-mix(in srgb, var(--accent-teal) 10%, var(--surface-2));
+  border-left: 3px solid var(--accent-teal);
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 0.8rem;
+  color: var(--text);
+}
+
+.sa-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+.sa-card-actions .btn-secondary.small {
+  flex: 1;
+  min-width: 76px;
+}
+
+.danger-box {
+  background: color-mix(in srgb, var(--accent-coral) 16%, var(--surface-2));
+  border: 1px solid color-mix(in srgb, var(--accent-coral) 50%, transparent);
+  border-radius: 13px;
+  padding: 12px 14px;
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.btn-danger-solid {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 11px 16px;
+  border-radius: 13px;
+  background: var(--accent-coral);
+  color: var(--ink-on-accent);
+  font-weight: 800;
+  font-size: 0.88rem;
+  transition: opacity 0.15s ease;
+}
+
+.btn-danger-solid:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+@media (max-width: 900px) {
+  .sa-tenant-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .sa-meta-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
