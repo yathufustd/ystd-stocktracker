@@ -6,7 +6,6 @@
 (() => {
   'use strict';
 
-  const DEMO_STORAGE_KEY = 'ystd_stocktracker_demo_v1';
   const THEME_KEY = 'ystd_stocktracker_theme_v1';
 
   const MONTH_NAMES = [
@@ -14,19 +13,14 @@
     'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
   ];
 
-  // Daftar awal kosong agar setiap tenant baru selalu mulai dengan stok 0
-  const SEED_PRODUCTS = [];
-
   // Runtime State
-  let sb = null;                  // Supabase client (null if not configured)
-  let mode = 'demo';              // 'cloud' | 'demo'
+  let sb = null;                  // Supabase client
   let currentUser = null;         // Supabase auth user
   let activeTenant = null;        // { id, name, plan, is_active }
   let state = null;               // { storeName, activeMonth, months: { 'YYYY-MM': { id, products, cashflows, storPaid, storPaidAt } } }
   let activeTab = 'dashboard';
   let stockViewMode = 'cards';
   let cashFilter = 'all';
-  let authMode = 'signin';        // 'signin' | 'signup'
   let isSuperadmin = false;
   let saTenants = [];
   let saUsers = [];
@@ -118,10 +112,11 @@
     $('#appShell').classList.toggle('hidden', screenId !== 'appShell');
   }
 
-  function setSyncBadge(status, label) {
+  function setSyncBadge(status, titleText = 'Tersinkronisasi ke cloud') {
     const badge = $('#syncBadge');
     badge.className = 'sync-badge' + (status ? ' ' + status : '');
-    badge.textContent = label;
+    badge.title = titleText;
+    badge.setAttribute('aria-label', titleText);
   }
 
   function setAuthNotice(msg, isSuccess = false) {
@@ -133,51 +128,6 @@
     el.textContent = msg;
     el.classList.toggle('success', isSuccess);
     el.classList.remove('hidden');
-  }
-
-  // ================= DEMO STORAGE =================
-  function createDefaultDemoState() {
-    const mk = currentMonthKey();
-    return {
-      storeName: 'YSTD StockTracker (Demo)',
-      activeMonth: mk,
-      months: {
-        [mk]: {
-          id: uid(),
-          products: [],
-          cashflows: [],
-          storPaid: false,
-          storPaidAt: null
-        }
-      }
-    };
-  }
-
-  function loadDemoState() {
-    try {
-      const raw = localStorage.getItem(DEMO_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && parsed.months && Object.keys(parsed.months).length > 0) {
-          if (!parsed.months[parsed.activeMonth]) {
-            parsed.activeMonth = Object.keys(parsed.months).sort().pop();
-          }
-          return parsed;
-        }
-      }
-    } catch (e) {
-      console.warn('Demo localStorage invalid, resetting.', e);
-    }
-    return createDefaultDemoState();
-  }
-
-  function saveDemoState() {
-    if (mode !== 'demo') return;
-    try {
-      localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(state));
-    } catch (e) {
-      showToast('Penyimpanan lokal penuh. Silakan Backup data Anda.');
-    }
   }
 
   // ================= CLOUD DATA LAYER (SUPABASE) =================
@@ -281,7 +231,6 @@
     }
 
     const sortedKeys = Object.keys(monthsMap).sort();
-    mode = 'cloud';
     state = {
       storeName: activeTenant.name,
       activeMonth: sortedKeys[sortedKeys.length - 1] || currentMonthKey(),
@@ -298,7 +247,7 @@
     }
     updateSuperadminVisibility();
 
-    setSyncBadge('', 'Cloud ✓');
+    setSyncBadge('', 'Tersinkronisasi ke cloud');
     showScreen('appShell');
     setLoading(false);
     renderAll();
@@ -336,22 +285,6 @@
       setLoading(false);
       showToast('Gagal membuat toko: ' + (err.message || err));
     }
-  }
-
-  function enterDemoMode() {
-    mode = 'demo';
-    currentUser = null;
-    activeTenant = null;
-    isSuperadmin = false;
-    saTenants = [];
-    saUsers = [];
-    updateSuperadminVisibility();
-    state = loadDemoState();
-    saveDemoState();
-    setSyncBadge('demo', 'Mode Demo');
-    showScreen('appShell');
-    setLoading(false);
-    renderAll();
   }
 
   function getActiveMonthData() {
@@ -457,14 +390,11 @@
   function closeModal(id) { $(`#${id}`).classList.add('hidden'); }
 
   function openAccountModal() {
-    const isCloud = mode === 'cloud' && currentUser;
-    $('#accEmailLabel').textContent = isCloud ? currentUser.email : 'Mode Demo (Offline)';
+    $('#accEmailLabel').textContent = currentUser ? currentUser.email : '-';
     const planLabel = activeTenant?.plan === 'pro' ? 'Pro' : 'Gratis';
-    $('#accPlanLabel').textContent = isCloud
-      ? `Paket: ${planLabel} | Tersinkronisasi Cloud`
-      : 'Data tersimpan lokal di browser ini';
+    $('#accPlanLabel').textContent = `Paket: ${planLabel}`;
     $('#settingStoreName').value = state?.storeName || 'Toko Saya';
-    $('#btnLogout').textContent = isCloud ? 'Keluar Akun (Logout)' : 'Kembali ke Halaman Login';
+    $('#btnLogout').textContent = 'Keluar Akun (Logout)';
     openModal('accountModal');
   }
 
@@ -519,13 +449,8 @@
     p.laku = nextLaku;
     renderAll();
 
-    if (mode === 'demo') {
-      saveDemoState();
-      return;
-    }
-
     // Debounced cloud sync per product so rapid taps send 1 clean UPDATE
-    setSyncBadge('syncing', 'Menyimpan...');
+    setSyncBadge('syncing', 'Menyimpan ke cloud...');
     clearTimeout(soldSyncTimers.get(productId));
     soldSyncTimers.set(productId, setTimeout(async () => {
       const { error } = await sb
@@ -535,9 +460,9 @@
         .eq('tenant_id', activeTenant.id);
       if (error) {
         showToast('Gagal menyimpan perubahan: ' + error.message);
-        setSyncBadge('demo', 'Gagal Sync');
+        setSyncBadge('error', 'Gagal sinkronisasi');
       } else {
-        setSyncBadge('', 'Cloud ✓');
+        setSyncBadge('', 'Tersinkronisasi ke cloud');
       }
     }, 350));
   }
@@ -556,22 +481,7 @@
 
     const md = getActiveMonthData();
 
-    if (mode === 'demo') {
-      if (id) {
-        const ex = md.products.find((p) => p.id === id);
-        if (ex) Object.assign(ex, { name, category, stor, jual, stokAwal, laku });
-        showToast(`"${name}" diperbarui.`);
-      } else {
-        md.products.push({ id: uid(), name, category, stor, jual, stokAwal, laku, sortOrder: md.products.length });
-        showToast(`"${name}" ditambahkan.`);
-      }
-      saveDemoState();
-      closeModal('productModal');
-      renderAll();
-      return;
-    }
-
-    setSyncBadge('syncing', 'Menyimpan...');
+    setSyncBadge('syncing', 'Menyimpan ke cloud...');
     if (id) {
       const { error } = await sb
         .from('products')
@@ -580,7 +490,7 @@
         .eq('tenant_id', activeTenant.id);
       if (error) {
         showToast('Gagal mengubah produk: ' + error.message);
-        setSyncBadge('', 'Cloud ✓');
+        setSyncBadge('error', 'Gagal sinkronisasi');
         return;
       }
       const ex = md.products.find((p) => p.id === id);
@@ -603,13 +513,13 @@
         .single();
       if (error) {
         showToast('Gagal menambah produk: ' + error.message);
-        setSyncBadge('', 'Cloud ✓');
+        setSyncBadge('error', 'Gagal sinkronisasi');
         return;
       }
       md.products.push({ id: data.id, name, category, stor, jual, stokAwal, laku, sortOrder: data.sort_order });
       showToast(`"${name}" ditambahkan.`);
     }
-    setSyncBadge('', 'Cloud ✓');
+    setSyncBadge('', 'Tersinkronisasi ke cloud');
     closeModal('productModal');
     renderAll();
   }
@@ -626,18 +536,14 @@
     lastDeletedProduct = { monthKey: state.activeMonth, monthId: md.id, index: idx, product: removed };
     renderAll();
 
-    if (mode === 'demo') {
-      saveDemoState();
-    } else {
-      setSyncBadge('syncing', 'Menghapus...');
-      const { error } = await sb.from('products').delete().eq('id', productId).eq('tenant_id', activeTenant.id);
-      setSyncBadge('', 'Cloud ✓');
-      if (error) {
-        md.products.splice(idx, 0, removed);
-        renderAll();
-        showToast('Gagal menghapus: ' + error.message);
-        return;
-      }
+    setSyncBadge('syncing', 'Menghapus...');
+    const { error } = await sb.from('products').delete().eq('id', productId).eq('tenant_id', activeTenant.id);
+    setSyncBadge('', 'Tersinkronisasi ke cloud');
+    if (error) {
+      md.products.splice(idx, 0, removed);
+      renderAll();
+      showToast('Gagal menghapus: ' + error.message);
+      return;
     }
 
     showToast(`"${removed.name}" dihapus.`, 'Batalkan', async () => {
@@ -646,31 +552,24 @@
       lastDeletedProduct = null;
       const list = state.months[target.monthKey].products;
 
-      if (mode === 'demo') {
-        list.splice(target.index, 0, target.product);
-        saveDemoState();
+      setSyncBadge('syncing', 'Mengembalikan...');
+      const p = target.product;
+      const { data, error: insErr } = await sb.from('products').insert({
+        tenant_id: activeTenant.id,
+        month_id: target.monthId,
+        name: p.name,
+        category: p.category,
+        harga_stor: p.stor,
+        harga_jual: p.jual,
+        stok_awal: p.stokAwal,
+        barang_laku: p.laku,
+        sort_order: p.sortOrder || target.index
+      }).select().single();
+      setSyncBadge('', 'Tersinkronisasi ke cloud');
+      if (!insErr && data) {
+        list.splice(target.index, 0, { ...p, id: data.id });
         renderAll();
         showToast('Produk dikembalikan.');
-      } else {
-        setSyncBadge('syncing', 'Mengembalikan...');
-        const p = target.product;
-        const { data, error } = await sb.from('products').insert({
-          tenant_id: activeTenant.id,
-          month_id: target.monthId,
-          name: p.name,
-          category: p.category,
-          harga_stor: p.stor,
-          harga_jual: p.jual,
-          stok_awal: p.stokAwal,
-          barang_laku: p.laku,
-          sort_order: p.sortOrder || target.index
-        }).select().single();
-        setSyncBadge('', 'Cloud ✓');
-        if (!error && data) {
-          list.splice(target.index, 0, { ...p, id: data.id });
-          renderAll();
-          showToast('Produk dikembalikan.');
-        }
       }
     });
   }
@@ -685,22 +584,13 @@
     const md = getActiveMonthData();
     if (!md.cashflows) md.cashflows = [];
 
-    if (mode === 'demo') {
-      md.cashflows.push({ id: uid(), type, amount, desc, date });
-      saveDemoState();
-      closeModal('cashModal');
-      renderAll();
-      showToast('Catatan kas tersimpan.');
-      return;
-    }
-
     setSyncBadge('syncing', 'Menyimpan...');
     const { data, error } = await sb
       .from('cashflows')
       .insert({ tenant_id: activeTenant.id, month_id: md.id, type, amount, description: desc, tx_date: date })
       .select()
       .single();
-    setSyncBadge('', 'Cloud ✓');
+    setSyncBadge('', 'Tersinkronisasi ke cloud');
     if (error) {
       showToast('Gagal menyimpan kas: ' + error.message);
       return;
@@ -717,15 +607,9 @@
     md.cashflows = prev.filter((t) => t.id !== txId);
     renderAll();
 
-    if (mode === 'demo') {
-      saveDemoState();
-      showToast('Catatan kas dihapus.');
-      return;
-    }
-
     setSyncBadge('syncing', 'Menghapus...');
     const { error } = await sb.from('cashflows').delete().eq('id', txId).eq('tenant_id', activeTenant.id);
-    setSyncBadge('', 'Cloud ✓');
+    setSyncBadge('', 'Tersinkronisasi ke cloud');
     if (error) {
       md.cashflows = prev;
       renderAll();
@@ -741,28 +625,23 @@
     md.storPaidAt = md.storPaid ? todayISO() : null;
     renderAll();
 
-    if (mode === 'demo') {
-      saveDemoState();
-    } else {
-      setSyncBadge('syncing', 'Menyimpan...');
-      const { error } = await sb
-        .from('months')
-        .update({ stor_paid: md.storPaid, stor_paid_at: md.storPaidAt })
-        .eq('id', md.id)
-        .eq('tenant_id', activeTenant.id);
-      setSyncBadge('', 'Cloud ✓');
-      if (error) {
-        showToast('Gagal update status setor: ' + error.message);
-        return;
-      }
+    setSyncBadge('syncing', 'Menyimpan...');
+    const { error } = await sb
+      .from('months')
+      .update({ stor_paid: md.storPaid, stor_paid_at: md.storPaidAt })
+      .eq('id', md.id)
+      .eq('tenant_id', activeTenant.id);
+    setSyncBadge('', 'Tersinkronisasi ke cloud');
+    if (error) {
+      showToast('Gagal update status setor: ' + error.message);
+      return;
     }
-    showToast(md.storPaid ? 'Uang stor ditandai sudah disetor.' : 'Status stor dikembalikan ke belum disetor.');
+    showToast(md.storPaid ? 'HPP ditandai sudah disetor.' : 'Status setor dikembalikan ke belum disetor.');
   }
 
   async function createNewMonth(key, carry) {
     if (state.months[key]) {
       state.activeMonth = key;
-      saveDemoState();
       closeModal('newMonthModal');
       renderAll();
       showToast(`Berpindah ke ${formatMonthLabel(key)} (sudah ada).`);
@@ -780,22 +659,6 @@
       sortOrder: idx
     }));
 
-    if (mode === 'demo') {
-      state.months[key] = {
-        id: uid(),
-        products: prepared.map((p) => ({ ...p, id: uid() })),
-        cashflows: [],
-        storPaid: false,
-        storPaidAt: null
-      };
-      state.activeMonth = key;
-      saveDemoState();
-      closeModal('newMonthModal');
-      renderAll();
-      showToast(`Bulan baru ${formatMonthLabel(key)} siap digunakan!`);
-      return;
-    }
-
     setSyncBadge('syncing', 'Membuat bulan...');
     const { data: monthRow, error: mErr } = await sb
       .from('months')
@@ -803,7 +666,7 @@
       .select()
       .single();
     if (mErr) {
-      setSyncBadge('', 'Cloud ✓');
+      setSyncBadge('', 'Tersinkronisasi ke cloud');
       showToast('Gagal membuat bulan baru: ' + mErr.message);
       return;
     }
@@ -848,7 +711,7 @@
       storPaidAt: null
     };
     state.activeMonth = key;
-    setSyncBadge('', 'Cloud ✓');
+    setSyncBadge('', 'Tersinkronisasi ke cloud');
     closeModal('newMonthModal');
     renderAll();
     showToast(`Bulan baru ${formatMonthLabel(key)} siap digunakan!`);
@@ -858,20 +721,18 @@
     const clean = newName.trim();
     if (!clean) return;
     state.storeName = clean;
-    if (mode === 'cloud' && activeTenant) {
+    if (activeTenant) {
       setSyncBadge('syncing', 'Menyimpan...');
       const { error } = await sb
         .from('tenants')
         .update({ name: clean, updated_at: new Date().toISOString() })
         .eq('id', activeTenant.id);
-      setSyncBadge('', 'Cloud ✓');
+      setSyncBadge('', 'Tersinkronisasi ke cloud');
       if (error) {
         showToast('Gagal mengubah nama toko: ' + error.message);
         return;
       }
       activeTenant.name = clean;
-    } else {
-      saveDemoState();
     }
     closeModal('accountModal');
     renderAll();
@@ -884,10 +745,8 @@
     $('#sidebarStoreName').textContent = store;
     $('#dashboardStoreTitle').textContent = store;
     $('#avatarInitials').textContent = getInitials(store);
-    $('#lblRestoreJson').classList.toggle('hidden', mode === 'cloud');
-    $('#backupDesc').textContent = mode === 'cloud'
-      ? 'Data otomatis tersimpan aman di Cloud Supabase. Anda juga bisa mengunduh salinan backup (.json).'
-      : 'Mode Demo: data tersimpan di browser perangkat ini. Anda bisa mencadangkan atau memulihkan file backup kapan saja.';
+    $('#lblRestoreJson').classList.add('hidden');
+    $('#backupDesc').textContent = 'Data otomatis tersimpan aman di server. Anda juga bisa mengunduh salinan backup (.json).';
   }
 
   function renderMonthSelector() {
@@ -916,7 +775,7 @@
     $('#kpiProdukCount').textContent = `${stats.productCount} jenis produk`;
 
     $('#kpiTotalStor').textContent = formatRpCompact(stats.totalStor);
-    $('#kpiKasSaldo').textContent = md.storPaid ? 'Status: Sudah disetor ✓' : 'Modal barang laku';
+    $('#kpiKasSaldo').textContent = md.storPaid ? 'Sudah disetor' : 'Total modal';
 
     const banner = $('#lowStockBanner');
     if (stats.emptyCount > 0 || stats.lowCount > 0) {
@@ -1052,7 +911,7 @@
 
             <div class="prod-card-bottom">
               <div class="prod-stor-total">
-                <small>Total Uang (Stor)</small>
+                <small>HPP (Total Modal)</small>
                 <strong>${totalStor > 0 ? formatRp(totalStor) : 'Rp -'}</strong>
               </div>
               <div class="stepper">
@@ -1130,7 +989,7 @@
     $('#cfInDetail').textContent = `Omzet ${formatRp(stats.omzet)} + Lainnya ${formatRp(stats.cashIn)}`;
 
     $('#cfTotalOut').textContent = formatRp(stats.totalKeluar);
-    $('#cfOutDetail').textContent = `Stor ${formatRp(stats.totalStor)} + Pengeluaran ${formatRp(stats.cashOut)}`;
+    $('#cfOutDetail').textContent = `HPP ${formatRp(stats.totalStor)} + Pengeluaran ${formatRp(stats.cashOut)}`;
 
     $('#cfNetBalance').textContent = formatRp(stats.labaBersih);
 
@@ -1192,7 +1051,7 @@
         <div class="chart-group ${s.key === state.activeMonth ? 'active' : ''}" data-pick-month="${s.key}" style="cursor:pointer" title="Klik untuk lihat ${formatMonthLabel(s.key)}">
           <div class="chart-bars">
             <div class="bar lime" style="height:${hOmzet}px" title="Omzet: ${formatRp(s.stats.omzet)}"></div>
-            <div class="bar teal" style="height:${hStor}px" title="Stor: ${formatRp(s.stats.totalStor)}"></div>
+            <div class="bar teal" style="height:${hStor}px" title="HPP: ${formatRp(s.stats.totalStor)}"></div>
             <div class="bar green" style="height:${hLaba}px" title="Laba: ${formatRp(s.stats.labaBersih)}"></div>
           </div>
           <span class="chart-label">${formatShortMonth(s.key)}</span>
@@ -1204,8 +1063,8 @@
       <div class="recap-dl-row"><dt>Total Jenis Produk</dt><dd>${stats.productCount} produk</dd></div>
       <div class="recap-dl-row"><dt>Total Barang Terjual</dt><dd>${stats.totalLaku} pcs</dd></div>
       <div class="recap-dl-row"><dt>Total Sisa Stok Akhir</dt><dd>${stats.totalSisaStok} pcs</dd></div>
-      <div class="recap-dl-row"><dt>Total Penjualan (Omzet)</dt><dd>${formatRp(stats.omzet)}</dd></div>
-      <div class="recap-dl-row"><dt>Total Uang Stor (Modal Laku)</dt><dd>${formatRp(stats.totalStor)} ${md.storPaid ? '(Lunas)' : ''}</dd></div>
+      <div class="recap-dl-row"><dt>Omzet</dt><dd>${formatRp(stats.omzet)}</dd></div>
+      <div class="recap-dl-row"><dt>HPP (Total Modal)</dt><dd>${formatRp(stats.totalStor)} ${md.storPaid ? '(Lunas)' : ''}</dd></div>
       <div class="recap-dl-row"><dt>Margin Penjualan</dt><dd>${formatRp(stats.marginJual)}</dd></div>
       <div class="recap-dl-row"><dt>Pemasukan Kas Lain</dt><dd>+${formatRp(stats.cashIn)}</dd></div>
       <div class="recap-dl-row"><dt>Pengeluaran Kas Lain</dt><dd>-${formatRp(stats.cashOut)}</dd></div>
@@ -1222,7 +1081,7 @@
           <span class="top-rank">${i + 1}</span>
           <div class="top-info">
             <div class="top-name">${escHtml(p.name)}</div>
-            <div class="top-sub">${p.laku} pcs laku | Stor ${formatRp(p.laku * p.stor)}</div>
+            <div class="top-sub">${p.laku} pcs laku | HPP ${formatRp(p.laku * p.stor)}</div>
           </div>
           <strong class="text-green">+${formatRp(p.laku * (p.jual - p.stor))}</strong>
         </div>
@@ -1287,7 +1146,7 @@
     const lines = [
       [`${store} (YSTD StockTracker) - Rekap Bulanan`, label],
       [],
-      ['PRODUK', 'KATEGORI', 'HARGA MODAL', 'HARGA JUAL', 'STOK AWAL', 'BARANG LAKU', 'STOK AKHIR', 'TOTAL UANG (STOR)', 'OMZET JUAL', 'LABA']
+      ['PRODUK', 'KATEGORI', 'HARGA MODAL', 'HARGA JUAL', 'STOK AWAL', 'BARANG LAKU', 'STOK AKHIR', 'HPP (TOTAL MODAL)', 'OMZET', 'LABA']
     ];
 
     for (const p of md.products) {
@@ -1328,25 +1187,6 @@
     showToast('File backup (.json) berhasil diunduh.');
   }
 
-  function restoreJSON(file) {
-    if (!file || mode !== 'demo') return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const parsed = JSON.parse(reader.result);
-        if (!parsed || !parsed.months || typeof parsed.months !== 'object') throw new Error('Invalid');
-        state = parsed;
-        if (!state.months[state.activeMonth]) state.activeMonth = Object.keys(state.months).sort().pop();
-        saveDemoState();
-        renderAll();
-        showToast('Data berhasil dipulihkan!');
-      } catch {
-        showToast('Gagal memulihkan: file backup tidak valid.');
-      }
-    };
-    reader.readAsText(file);
-  }
-
   async function resetAllStockToZero() {
     if (!confirm('Reset semua stok awal dan barang laku di bulan ini menjadi 0?')) return;
     const md = getActiveMonthData();
@@ -1355,20 +1195,13 @@
       p.laku = 0;
     }
 
-    if (mode === 'demo') {
-      saveDemoState();
-      renderAll();
-      showToast('Semua stok berhasil di-reset ke 0.');
-      return;
-    }
-
     setSyncBadge('syncing', 'Mereset stok...');
     const { error } = await sb
       .from('products')
       .update({ stok_awal: 0, barang_laku: 0, updated_at: new Date().toISOString() })
       .eq('tenant_id', activeTenant.id)
       .eq('month_id', md.id);
-    setSyncBadge('', 'Cloud ✓');
+    setSyncBadge('', 'Tersinkronisasi ke cloud');
     if (error) {
       showToast('Gagal mereset stok: ' + error.message);
       await loadCloudWorkspace();
@@ -1379,18 +1212,9 @@
   }
 
   // ================= AUTH ACTIONS =================
-  function updateAuthFormUI() {
-    const isSignup = authMode === 'signup';
-    $('#btnEmailSubmit').textContent = isSignup ? 'Daftar Akun Baru' : 'Masuk';
-    $('#authSwitchPrompt').textContent = isSignup ? 'Sudah punya akun?' : 'Belum punya akun?';
-    $('#btnToggleAuthMode').textContent = isSignup ? 'Masuk' : 'Daftar Gratis';
-    $('#authPassword').setAttribute('autocomplete', isSignup ? 'new-password' : 'current-password');
-    setAuthNotice('');
-  }
-
   async function handleGoogleLogin() {
     if (!sb) {
-      setAuthNotice('Konfigurasi Supabase belum diisi di config.js. Anda bisa langsung mencoba Mode Demo di bawah.');
+      setAuthNotice('Konfigurasi Supabase belum diisi di config.js.');
       return;
     }
     setAuthNotice('');
@@ -1404,7 +1228,7 @@
   async function handleEmailAuth(e) {
     e.preventDefault();
     if (!sb) {
-      setAuthNotice('Konfigurasi Supabase belum diisi di config.js. Silakan gunakan Mode Demo di bawah.');
+      setAuthNotice('Konfigurasi Supabase belum diisi di config.js.');
       return;
     }
     const email = $('#authEmail').value.trim();
@@ -1416,25 +1240,10 @@
     setAuthNotice('');
 
     try {
-      if (authMode === 'signup') {
-        const { data, error } = await sb.auth.signUp({
-          email,
-          password,
-          options: { emailRedirectTo: window.location.origin + window.location.pathname }
-        });
-        if (error) throw error;
-        if (data.session) {
-          currentUser = data.session.user;
-          await loadCloudWorkspace();
-        } else {
-          setAuthNotice('Pendaftaran berhasil! Cek kotak masuk email Anda untuk verifikasi, lalu silakan masuk.', true);
-        }
-      } else {
-        const { data, error } = await sb.auth.signInWithPassword({ email, password });
-        if (error) throw error;
-        currentUser = data.user;
-        await loadCloudWorkspace();
-      }
+      const { data, error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+      currentUser = data.user;
+      await loadCloudWorkspace();
     } catch (err) {
       setAuthNotice(err.message || 'Gagal autentikasi. Periksa email & kata sandi Anda.');
     } finally {
@@ -1444,7 +1253,7 @@
 
   async function handleLogout() {
     closeModal('accountModal');
-    if (sb && mode === 'cloud') {
+    if (sb) {
       await sb.auth.signOut();
     }
     currentUser = null;
@@ -1496,7 +1305,7 @@
       sb.rpc('admin_list_tenants'),
       sb.rpc('admin_list_users')
     ]);
-    setSyncBadge('', 'Cloud ✓');
+    setSyncBadge('', 'Tersinkronisasi ke cloud');
 
     if (tenantsRes.error) {
       showToast('Gagal memuat data Super Admin: ' + tenantsRes.error.message);
@@ -1531,7 +1340,7 @@
     $('#saTotalUsers').textContent = `${saUsers.length}`;
     $('#saTotalProducts').textContent = `${totalProducts} produk terkelola`;
     $('#saTotalOmzet').textContent = formatRpCompact(totalOmzet);
-    $('#saTotalStor').textContent = `Total stor ${formatRpCompact(totalStor)}`;
+    $('#saTotalStor').textContent = `Total HPP ${formatRpCompact(totalStor)}`;
 
     const listEl = $('#saTenantsList');
     const usersWrap = $('#saUsersWrap');
@@ -1670,7 +1479,7 @@
       <div class="recap-dl-row"><dt>Jatuh Tempo</dt><dd>${t.plan_expires_at ? formatDateID(t.plan_expires_at) : 'Tidak dibatasi'}</dd></div>
       <div class="recap-dl-row"><dt>Anggota / Bulan / Produk</dt><dd>${t.member_count || 1} / ${t.month_count || 0} / ${t.product_count || 0}</dd></div>
       <div class="recap-dl-row"><dt>Total Terjual / Omzet</dt><dd>${t.total_laku || 0} pcs / ${formatRp(t.total_omzet || 0)}</dd></div>
-      <div class="recap-dl-row"><dt>Total Uang Stor</dt><dd>${formatRp(t.total_stor || 0)}</dd></div>
+      <div class="recap-dl-row"><dt>Total HPP</dt><dd>${formatRp(t.total_stor || 0)}</dd></div>
       <div class="recap-dl-row"><dt>Catatan Admin</dt><dd style="white-space:normal;text-align:right">${escHtml(t.admin_notes || '-')}</dd></div>
     `;
     openModal('adminDetailTenantModal');
@@ -1707,7 +1516,7 @@
       p_plan_expires_at: t.plan_expires_at || null,
       p_admin_notes: t.admin_notes || ''
     });
-    setSyncBadge('', 'Cloud ✓');
+    setSyncBadge('', 'Tersinkronisasi ke cloud');
     if (error) {
       showToast('Gagal mengubah status: ' + error.message);
       return;
@@ -1718,7 +1527,7 @@
 
   function exportSuperadminCsv() {
     const lines = [
-      ['NAMA TOKO', 'PEMILIK', 'EMAIL', 'PROVIDER', 'PAKET', 'STATUS', 'JATUH TEMPO', 'BULAN', 'PRODUK', 'TERJUAL', 'OMZET', 'TOTAL STOR', 'TGL DAFTAR', 'LOGIN TERAKHIR', 'CATATAN ADMIN']
+      ['NAMA TOKO', 'PEMILIK', 'EMAIL', 'PROVIDER', 'PAKET', 'STATUS', 'JATUH TEMPO', 'BULAN', 'PRODUK', 'TERJUAL', 'OMZET', 'TOTAL HPP', 'TGL DAFTAR', 'LOGIN TERAKHIR', 'CATATAN ADMIN']
     ];
     for (const t of saTenants) {
       lines.push([
@@ -1769,7 +1578,6 @@
       const pickMonth = e.target.closest('[data-pick-month]');
       if (pickMonth) {
         state.activeMonth = pickMonth.dataset.pickMonth;
-        saveDemoState();
         renderAll();
         return;
       }
@@ -1804,11 +1612,6 @@
     // Auth & Onboarding
     $('#btnGoogleLogin').addEventListener('click', handleGoogleLogin);
     $('#emailAuthForm').addEventListener('submit', handleEmailAuth);
-    $('#btnToggleAuthMode').addEventListener('click', () => {
-      authMode = authMode === 'signin' ? 'signup' : 'signin';
-      updateAuthFormUI();
-    });
-    $('#btnEnterDemo').addEventListener('click', enterDemoMode);
     $('#onboardingForm').addEventListener('submit', (e) => {
       e.preventDefault();
       const name = $('#onboardStoreName').value.trim();
@@ -1925,7 +1728,6 @@
     // Month dropdown
     $('#monthSelect').addEventListener('change', (e) => {
       state.activeMonth = e.target.value;
-      saveDemoState();
       renderAll();
     });
 
@@ -1982,10 +1784,6 @@
     $('#btnExportCsv').addEventListener('click', exportCSV);
     $('#btnPrintRecap').addEventListener('click', () => window.print());
     $('#btnBackupJson').addEventListener('click', backupJSON);
-    $('#inputRestoreJson').addEventListener('change', (e) => {
-      restoreJSON(e.target.files[0]);
-      e.target.value = '';
-    });
     $('#btnResetDemo').addEventListener('click', resetAllStockToZero);
 
     document.addEventListener('keydown', (e) => {
@@ -2000,7 +1798,7 @@
     initSupabaseClient();
 
     if (!sb) {
-      // Supabase belum dikonfigurasi -> tampilkan layar Login dengan tombol Mode Demo
+      // Supabase belum dikonfigurasi -> tampilkan layar Login
       setLoading(false);
       showScreen('authScreen');
       return;

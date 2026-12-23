@@ -32,7 +32,6 @@
           </svg>
         </div>
         <h1>YSTD StockTracker</h1>
-        <p>Catat stok barang, uang stor, cashflow, dan rekap bulanan toko Anda secara cepat, ringan, dan otomatis tersimpan di cloud.</p>
       </div>
 
       <div id="authNotice" class="auth-notice hidden"></div>
@@ -61,15 +60,6 @@
         </div>
         <button type="submit" class="btn-primary full-width" id="btnEmailSubmit">Masuk</button>
       </form>
-
-      <div class="auth-switch-row">
-        <span id="authSwitchPrompt">Belum punya akun?</span>
-        <button type="button" class="text-link-btn" id="btnToggleAuthMode">Daftar Gratis</button>
-      </div>
-
-      <div class="auth-demo-wrap">
-        <button type="button" class="btn-secondary full-width" id="btnEnterDemo">Coba Mode Demo (Offline)</button>
-      </div>
     </div>
   </section>
 
@@ -124,11 +114,11 @@
         </button>
         <button class="nav-btn" data-tab="stock" type="button">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 10h18"/><path d="M9 10v10"/></svg>
-          <span>Stok &amp; Produk</span>
+          <span>Produk</span>
         </button>
         <button class="nav-btn" data-tab="cashflow" type="button">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M16 12h2"/><path d="M2 10h20"/></svg>
-          <span>Cashflow</span>
+          <span>Arus Kas</span>
         </button>
         <button class="nav-btn" data-tab="recap" type="button">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><rect x="5" y="12" width="3.5" height="8" rx="1"/><rect x="10.25" y="7" width="3.5" height="13" rx="1"/><rect x="15.5" y="4" width="3.5" height="16" rx="1"/></svg>
@@ -168,7 +158,9 @@
             <label for="monthSelect" class="sr-only">Pilih Bulan</label>
             <select id="monthSelect" class="month-select" title="Pilih periode bulan"></select>
           </div>
-          <span id="syncBadge" class="sync-badge" title="Status penyimpanan">Cloud</span>
+          <span id="syncBadge" class="sync-badge" title="Tersinkronisasi ke cloud" aria-label="Tersinkronisasi ke cloud">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+          </span>
         </div>
 
         <div class="topbar-right">
@@ -193,14 +185,15 @@
               <h1 class="greeting-title" id="dashboardStoreTitle">YSTD StockTracker</h1>
               <p class="greeting-sub" id="dashboardSubtitle">YSTD StockTracker | Ringkasan Bulan Ini</p>
             </div>
-            <button class="filter-icon-btn" id="btnOpenAddProductHero" type="button" title="Tambah Produk Baru" aria-label="Tambah Produk Baru">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+            <button class="btn-primary hero-add-btn" id="btnOpenAddProductHero" type="button" title="Tambah Produk Baru">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+              <span>Tambah Produk</span>
             </button>
           </div>
 
           <!-- Search Bar -->
           <div class="search-box">
-            <input type="search" id="dashboardSearch" placeholder="Cari produk untuk catat laku..." autocomplete="off" />
+            <input type="search" id="dashboardSearch" placeholder="Cari produk..." autocomplete="off" />
             <svg class="search-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
           </div>
 
@@ -216,7 +209,7 @@
                   <div class="kpi-meta kpi-hero-pill" id="kpiLakuCount">0 pcs terjual</div>
                 </div>
                 <div class="kpi-hero-bottom">
-                  <div class="kpi-label">Penjualan (Omzet)</div>
+                  <div class="kpi-label">Omzet</div>
                   <div class="kpi-value" id="kpiOmzet">Rp 0</div>
                 </div>
               </div>
@@ -246,15 +239,15 @@
               </div>
             </article>
 
-            <!-- Bottom Card 3: Total Uang Stor (Turquoise #3CD1C1) -->
+            <!-- Bottom Card 3: HPP (Turquoise #3CD1C1) -->
             <article class="kpi-card kpi-teal" data-goto="recap">
               <div class="kpi-body">
                 <div class="kpi-icon-badge">
                   <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg>
                 </div>
                 <div class="kpi-value" id="kpiTotalStor">Rp 0</div>
-                <div class="kpi-label">Total Uang Stor</div>
-                <div class="kpi-meta" id="kpiKasSaldo">Modal barang laku</div>
+                <div class="kpi-label">HPP</div>
+                <div class="kpi-meta" id="kpiKasSaldo">Total modal</div>
               </div>
             </article>
           </div>
@@ -274,11 +267,11 @@
           <div id="quickSellList" class="quick-list"></div>
         </section>
 
-        <!-- ================= TAB 2: STOK & PRODUK ================= -->
+        <!-- ================= TAB 2: PRODUK ================= -->
         <section id="tab-stock" class="tab-panel">
           <div class="section-head wrap-mobile">
             <div>
-              <h1 class="page-title">Stok &amp; Daftar Produk</h1>
+              <h1 class="page-title">Produk</h1>
               <p class="section-desc">Tambah produk baru, ubah stok, atau catat barang laku dengan satu ketukan.</p>
             </div>
             <div class="action-row">
@@ -291,7 +284,7 @@
 
           <div class="toolbar">
             <div class="search-box compact">
-              <input type="search" id="stockSearch" placeholder="Cari nama produk..." autocomplete="off" />
+              <input type="search" id="stockSearch" placeholder="Cari produk..." autocomplete="off" />
               <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
             </div>
 
@@ -325,7 +318,7 @@
                     <th class="num">Stok Awal</th>
                     <th class="center">Barang Laku</th>
                     <th class="num">Stok Akhir</th>
-                    <th class="num">Total Uang (Stor)</th>
+                    <th class="num">HPP (Total Modal)</th>
                     <th class="num">Laba</th>
                     <th class="center">Aksi</th>
                   </tr>
@@ -337,12 +330,12 @@
           </div>
         </section>
 
-        <!-- ================= TAB 3: CASHFLOW ================= -->
+        <!-- ================= TAB 3: ARUS KAS ================= -->
         <section id="tab-cashflow" class="tab-panel">
           <div class="section-head wrap-mobile">
             <div>
-              <h1 class="page-title">Cashflow Sederhana</h1>
-              <p class="section-desc">Pantau uang masuk, uang stor, pengeluaran harian, dan saldo kas bersih.</p>
+              <h1 class="page-title">Arus Kas</h1>
+              <p class="section-desc">Pantau uang masuk, HPP, pengeluaran harian, dan saldo kas bersih.</p>
             </div>
             <div class="action-row">
               <button class="btn-primary" id="btnAddCash" type="button">
@@ -361,7 +354,7 @@
             <div class="mini-stat-card accent-coral">
               <span class="mini-stat-label">Total Uang Keluar</span>
               <strong class="mini-stat-val" id="cfTotalOut">Rp 0</strong>
-              <span class="mini-stat-sub" id="cfOutDetail">Uang Stor + Pengeluaran</span>
+              <span class="mini-stat-sub" id="cfOutDetail">HPP + Pengeluaran</span>
             </div>
             <div class="mini-stat-card accent-teal">
               <span class="mini-stat-label">Saldo Bersih (Untung)</span>
@@ -373,7 +366,7 @@
           <div class="surface-card auto-sync-card">
             <div class="auto-sync-head">
               <div>
-                <span class="badge-pill teal">Otomatis dari Stok</span>
+                <span class="badge-pill teal">Otomatis dari Produk</span>
                 <h3>Ringkasan Penjualan Bulan Ini</h3>
                 <p class="muted-text">Dihitung otomatis setiap Anda menambah angka <strong>Barang Laku</strong>.</p>
               </div>
@@ -381,11 +374,11 @@
             </div>
             <div class="auto-sync-metrics">
               <div>
-                <span class="muted-label">Omzet Penjualan</span>
+                <span class="muted-label">Omzet</span>
                 <strong id="cfAutoOmzet">Rp 0</strong>
               </div>
               <div>
-                <span class="muted-label">Kewajiban Stor (Total Uang)</span>
+                <span class="muted-label">HPP (Total Modal)</span>
                 <strong id="cfAutoStor">Rp 0</strong>
               </div>
               <div>
@@ -433,11 +426,11 @@
             <div class="card-head-row">
               <div>
                 <h2 class="section-title">Grafik Perbandingan Bulanan</h2>
-                <p class="section-desc">Omzet Jual vs Total Stor vs Laba Bersih tiap bulan</p>
+                <p class="section-desc">Omzet vs HPP vs Laba Bersih tiap bulan</p>
               </div>
               <div class="chart-legend">
                 <span><i class="dot lime"></i>Omzet</span>
-                <span><i class="dot teal"></i>Stor</span>
+                <span><i class="dot teal"></i>HPP</span>
                 <span><i class="dot green"></i>Laba</span>
               </div>
             </div>
@@ -457,7 +450,7 @@
           </div>
 
           <div class="surface-card">
-            <h2 class="section-title">Rincian Penjualan &amp; Uang Stor</h2>
+            <h2 class="section-title">Rincian Penjualan &amp; HPP</h2>
             <p class="section-desc">Daftar produk yang terjual pada bulan terpilih.</p>
             <div class="table-scroll">
               <table class="stock-table compact-table">
@@ -469,7 +462,7 @@
                     <th class="num">Awal</th>
                     <th class="num">Laku</th>
                     <th class="num">Akhir</th>
-                    <th class="num">Total Stor</th>
+                    <th class="num">HPP</th>
                     <th class="num">Omzet</th>
                     <th class="num">Laba</th>
                   </tr>
@@ -554,7 +547,7 @@
                 </div>
                 <div class="kpi-value" id="saTotalOmzet">Rp 0</div>
                 <div class="kpi-label">Akumulasi Omzet</div>
-                <div class="kpi-meta" id="saTotalStor">Total stor Rp 0</div>
+                <div class="kpi-meta" id="saTotalStor">Total HPP Rp 0</div>
               </div>
             </article>
           </div>
@@ -609,13 +602,13 @@
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1v-9.5z"/></svg>
         <span>Beranda</span>
       </button>
-      <button class="bnav-btn" data-tab="stock" type="button" aria-label="Stok">
+      <button class="bnav-btn" data-tab="stock" type="button" aria-label="Produk">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 10h18"/><path d="M9 10v10"/></svg>
-        <span>Stok</span>
+        <span>Produk</span>
       </button>
-      <button class="bnav-btn" data-tab="cashflow" type="button" aria-label="Cashflow">
+      <button class="bnav-btn" data-tab="cashflow" type="button" aria-label="Arus Kas">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M16 12h2"/><path d="M2 10h20"/></svg>
-        <span>Kas</span>
+        <span>Arus Kas</span>
       </button>
       <button class="bnav-btn" data-tab="recap" type="button" aria-label="Rekap">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><rect x="5" y="12" width="3.5" height="8" rx="1"/><rect x="10.25" y="7" width="3.5" height="13" rx="1"/><rect x="15.5" y="4" width="3.5" height="16" rx="1"/></svg>
@@ -634,8 +627,8 @@
       </div>
       <div class="account-meta-box">
         <div>
-          <strong id="accEmailLabel">Mode Demo (Offline)</strong>
-          <div class="muted-text" id="accPlanLabel">Paket: Gratis | Data lokal perangkat</div>
+          <strong id="accEmailLabel">Memuat akun...</strong>
+          <div class="muted-text" id="accPlanLabel">Paket: Gratis</div>
         </div>
       </div>
       <form id="storeSettingsForm" class="modal-form" style="margin-top:14px">
@@ -782,21 +775,21 @@
           <span class="step-num lime">1</span>
           <div>
             <strong>Barang Laku? Ketuk Tombol +</strong>
-            <p>Di halaman Beranda atau Stok, cukup ketuk <strong>+</strong> pada produk yang terjual. Sisa stok, Total Uang Stor, dan Laba langsung terhitung &amp; tersimpan otomatis.</p>
+            <p>Di halaman Beranda atau Produk, cukup ketuk <strong>+</strong> pada produk yang terjual. Sisa stok, HPP, dan Laba langsung terhitung &amp; tersimpan otomatis.</p>
           </div>
         </div>
         <div class="help-step">
           <span class="step-num green">2</span>
           <div>
             <strong>Tambah atau Hapus Produk</strong>
-            <p>Buka menu <strong>Stok</strong> lalu tekan <strong>+ Tambah Produk</strong> untuk menambah jenis barang baru, atau ketuk ikon edit/hapus di produk yang ada.</p>
+            <p>Buka menu <strong>Produk</strong> lalu tekan <strong>+ Tambah Produk</strong> untuk menambah jenis barang baru, atau ketuk ikon edit/hapus di produk yang ada.</p>
           </div>
         </div>
         <div class="help-step">
           <span class="step-num coral">3</span>
           <div>
-            <strong>Catat Cashflow Harian</strong>
-            <p>Buka menu <strong>Cashflow</strong> jika ada pengeluaran (plastik, ongkir, dll.) atau pemasukan lain di luar penjualan.</p>
+            <strong>Catat Arus Kas Harian</strong>
+            <p>Buka menu <strong>Arus Kas</strong> jika ada pengeluaran (plastik, ongkir, dll.) atau pemasukan lain di luar penjualan.</p>
           </div>
         </div>
         <div class="help-step">
