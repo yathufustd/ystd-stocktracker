@@ -108,26 +108,80 @@ button {
   min-height: 100vh;
 }
 
-/* Desktop Sidebar */
+/* Desktop Sidebar (Collapsible) */
 .sidebar {
   width: var(--sidebar-w);
   flex-shrink: 0;
   background: var(--surface);
   border-right: 1px solid var(--border);
-  padding: 24px 16px;
+  padding: 20px 14px;
   display: flex;
   flex-direction: column;
   gap: 20px;
   position: sticky;
   top: 0;
   height: 100vh;
+  transition: width 0.2s ease, padding 0.2s ease;
+}
+
+.sidebar-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .sidebar-brand {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 4px 8px;
+  gap: 11px;
+  padding: 4px 4px;
+  min-width: 0;
+}
+
+.sidebar-toggle-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  transition: transform 0.2s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.sidebar-toggle-btn:hover {
+  background: var(--surface-3);
+  color: var(--text);
+}
+
+/* Minimized Sidebar State */
+.app-shell.sidebar-collapsed .sidebar {
+  width: 76px;
+  padding: 20px 12px;
+}
+
+.app-shell.sidebar-collapsed .sidebar-head-row {
+  flex-direction: column;
+  gap: 10px;
+}
+
+.app-shell.sidebar-collapsed .brand-text,
+.app-shell.sidebar-collapsed .nav-btn span,
+.app-shell.sidebar-collapsed .sidebar-footer span:not(.theme-icon-slot) {
+  display: none;
+}
+
+.app-shell.sidebar-collapsed .sidebar-toggle-btn svg {
+  transform: rotate(180deg);
+}
+
+.app-shell.sidebar-collapsed .nav-btn,
+.app-shell.sidebar-collapsed .sidebar-footer button {
+  justify-content: center;
+  padding: 12px 0;
 }
 
 .brand-mark {
@@ -396,6 +450,7 @@ button {
 
 .kpi-grid-featured {
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
 }
 
 .kpi-hero {
@@ -403,9 +458,11 @@ button {
 }
 
 .kpi-hero .kpi-body {
-  min-height: 132px;
-  padding: 20px 22px;
-  gap: 12px;
+  min-height: 0;
+  height: 100%;
+  padding: 18px 20px;
+  justify-content: space-between;
+  gap: 10px;
 }
 
 .kpi-hero-top {
@@ -1483,44 +1540,59 @@ html[data-theme="light"] .tx-amount.in { color: #168F37; }
   font-size: 0.9rem;
 }
 
-/* ================= MOBILE BOTTOM NAV (PHOTO 2) ================= */
+/* ================= MOBILE FLOATING CAPSULE BOTTOM NAV (PHOTO 1) ================= */
 .bottom-nav {
   display: none;
   position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  height: var(--bottom-nav-h);
-  background: var(--bg);
-  border-top: 1px solid var(--border);
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(100% - 32px);
+  max-width: 340px;
+  height: 64px;
+  background: #0A0B0E;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.36);
   z-index: 30;
-  padding: 6px 12px calc(6px + env(safe-area-inset-bottom, 0px));
+  padding: 6px 8px;
   grid-template-columns: repeat(4, 1fr);
+  align-items: center;
+  justify-items: center;
+}
+
+html[data-theme="dark"] .bottom-nav {
+  background: #14151B;
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.65);
 }
 
 .bnav-btn {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  color: var(--text-muted);
-  font-size: 0.7rem;
-  font-weight: 600;
-  border-radius: 12px;
-  transition: color 0.15s ease;
+  width: 50px;
+  height: 50px;
+  display: grid;
+  place-items: center;
+  color: rgba(255, 255, 255, 0.68);
+  border-radius: 50%;
+  transition: background-color 0.18s ease, color 0.18s ease, transform 0.12s ease;
+}
+
+.bnav-btn:active {
+  transform: scale(0.92);
 }
 
 .bnav-btn.active {
-  color: var(--accent-lime);
+  background: var(--accent-coral);
+  color: #FFFFFF;
 }
 
 html[data-theme="light"] .bnav-btn.active {
-  color: var(--text);
+  background: var(--accent-coral);
+  color: #FFFFFF;
 }
 
 html[data-theme="light"] .bnav-btn.active svg {
-  stroke: #0B8B7E;
+  stroke: #FFFFFF;
 }
 
 /* ================= MODALS ================= */
@@ -1784,7 +1856,7 @@ html[data-theme="light"] .toast button {
     border-bottom: 1px solid var(--border);
   }
   .content {
-    padding: 4px 16px calc(var(--bottom-nav-h) + 26px);
+    padding: 4px 16px calc(98px + env(safe-area-inset-bottom, 0px));
   }
   .quick-list, .stock-cards-grid, .cash-summary-grid, .auto-sync-metrics {
     grid-template-columns: 1fr;
@@ -1831,11 +1903,11 @@ html[data-theme="light"] .toast button {
     flex-shrink: 0;
   }
   .kpi-hero .kpi-body {
-    padding: 16px 18px;
-    min-height: 118px;
+    padding: 13px 15px;
+    min-height: 0;
   }
   .toast {
-    bottom: calc(var(--bottom-nav-h) + 14px);
+    bottom: calc(90px + env(safe-area-inset-bottom, 0px));
   }
 }
 

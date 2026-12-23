@@ -16,10 +16,10 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="preconnect" href="https://yerfedvcymqjhywrxcbc.supabase.co" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700;9..40,800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261223b" />
+  <link rel="stylesheet" href="styles.css?v=20261224a" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" defer></script>
-  <script src="config.js?v=20261223b" defer></script>
-  <script src="app.js?v=20261223b" defer></script>
+  <script src="config.js?v=20261224a" defer></script>
+  <script src="app.js?v=20261224a" defer></script>
 </head>
 <body>
   <!-- ================= SCREEN 1: AUTH / LOGIN ================= -->
@@ -119,53 +119,58 @@
   <div id="appShell" class="app-shell hidden">
     <!-- Desktop Sidebar -->
     <aside class="sidebar" aria-label="Navigasi utama">
-      <div class="sidebar-brand">
-        <div class="brand-mark" aria-hidden="true">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-            <rect x="4" y="6" width="2.6" height="12" rx="1.3" fill="currentColor"/>
-            <rect x="10.7" y="3" width="2.6" height="18" rx="1.3" fill="currentColor"/>
-            <rect x="17.4" y="8" width="2.6" height="8" rx="1.3" fill="currentColor"/>
-          </svg>
+      <div class="sidebar-head-row">
+        <div class="sidebar-brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+              <rect x="4" y="6" width="2.6" height="12" rx="1.3" fill="currentColor"/>
+              <rect x="10.7" y="3" width="2.6" height="18" rx="1.3" fill="currentColor"/>
+              <rect x="17.4" y="8" width="2.6" height="8" rx="1.3" fill="currentColor"/>
+            </svg>
+          </div>
+          <div class="brand-text">
+            <span class="brand-name">YSTD StockTracker</span>
+            <span class="brand-sub" id="sidebarStoreName">Memuat toko...</span>
+          </div>
         </div>
-        <div class="brand-text">
-          <span class="brand-name">YSTD StockTracker</span>
-          <span class="brand-sub" id="sidebarStoreName">Memuat toko...</span>
-        </div>
+        <button class="sidebar-toggle-btn" id="btnToggleSidebar" type="button" title="Perkecil / Perbesar sidebar" aria-label="Perkecil atau perbesar panel kiri">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
       </div>
 
       <nav class="sidebar-nav">
-        <button class="nav-btn active" data-tab="dashboard" type="button">
+        <button class="nav-btn active" data-tab="dashboard" type="button" title="Beranda">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1v-9.5z"/></svg>
           <span>Beranda</span>
         </button>
-        <button class="nav-btn" data-tab="stock" type="button">
+        <button class="nav-btn" data-tab="cashflow" type="button" title="Transaksi">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M16 12h2"/><path d="M2 10h20"/></svg>
+          <span>Transaksi</span>
+        </button>
+        <button class="nav-btn" data-tab="stock" type="button" title="Produk">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 10h18"/><path d="M9 10v10"/></svg>
           <span>Produk</span>
         </button>
-        <button class="nav-btn" data-tab="cashflow" type="button">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M16 12h2"/><path d="M2 10h20"/></svg>
-          <span>Arus Kas</span>
-        </button>
-        <button class="nav-btn" data-tab="recap" type="button">
+        <button class="nav-btn" data-tab="recap" type="button" title="Rekap">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><rect x="5" y="12" width="3.5" height="8" rx="1"/><rect x="10.25" y="7" width="3.5" height="13" rx="1"/><rect x="15.5" y="4" width="3.5" height="16" rx="1"/></svg>
           <span>Rekap</span>
         </button>
-        <button class="nav-btn superadmin-only hidden" data-tab="superadmin" id="navSuperadmin" type="button">
+        <button class="nav-btn superadmin-only hidden" data-tab="superadmin" id="navSuperadmin" type="button" title="Super Admin">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
           <span>Super Admin</span>
         </button>
       </nav>
 
       <div class="sidebar-footer">
-        <button class="btn-upgrade full-width free-only owner-only hidden" id="btnUpgradeSidebar" type="button">
+        <button class="btn-upgrade full-width free-only owner-only hidden" id="btnUpgradeSidebar" type="button" title="Upgrade ke Pro">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
           <span>Upgrade ke Pro</span>
         </button>
-        <button class="pill-btn full-width owner-only" id="btnNewMonthSidebar" type="button">
+        <button class="pill-btn full-width owner-only" id="btnNewMonthSidebar" type="button" title="Mulai Bulan Baru">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M12 14v4M10 16h4"/></svg>
           <span>Mulai Bulan Baru</span>
         </button>
-        <button class="theme-switch-btn full-width" id="btnThemeSidebar" type="button" aria-label="Ganti tema Gelap atau Terang">
+        <button class="theme-switch-btn full-width" id="btnThemeSidebar" type="button" title="Ganti Tema" aria-label="Ganti tema Gelap atau Terang">
           <span class="theme-icon-slot"></span>
           <span class="theme-label-text">Tema Terang</span>
         </button>
@@ -362,17 +367,17 @@
           </div>
         </section>
 
-        <!-- ================= TAB 3: ARUS KAS ================= -->
+        <!-- ================= TAB 3: TRANSAKSI ================= -->
         <section id="tab-cashflow" class="tab-panel">
           <div class="section-head wrap-mobile">
             <div>
-              <h1 class="page-title">Arus Kas</h1>
+              <h1 class="page-title">Transaksi</h1>
               <p class="section-desc">Pantau uang masuk, HPP, pengeluaran harian, dan saldo kas bersih.</p>
             </div>
             <div class="action-row">
               <button class="btn-primary" id="btnAddCash" type="button">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-                <span>Catat Kas</span>
+                <span>Catat Transaksi</span>
               </button>
             </div>
           </div>
@@ -630,23 +635,19 @@
       </main>
     </div>
 
-    <!-- Mobile Bottom Navigation -->
+    <!-- Mobile Floating Bottom Navigation (Capsule Dock Style) -->
     <nav class="bottom-nav" aria-label="Navigasi bawah">
-      <button class="bnav-btn active" data-tab="dashboard" type="button" aria-label="Beranda">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1v-9.5z"/></svg>
-        <span>Beranda</span>
+      <button class="bnav-btn active" data-tab="dashboard" type="button" title="Beranda" aria-label="Beranda">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1v-9.5z"/></svg>
       </button>
-      <button class="bnav-btn" data-tab="stock" type="button" aria-label="Produk">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 10h18"/><path d="M9 10v10"/></svg>
-        <span>Produk</span>
+      <button class="bnav-btn" data-tab="cashflow" type="button" title="Transaksi" aria-label="Transaksi">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M16 12h2"/><path d="M2 10h20"/></svg>
       </button>
-      <button class="bnav-btn" data-tab="cashflow" type="button" aria-label="Arus Kas">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M16 12h2"/><path d="M2 10h20"/></svg>
-        <span>Arus Kas</span>
+      <button class="bnav-btn" data-tab="stock" type="button" title="Produk" aria-label="Produk">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 10h18"/><path d="M9 10v10"/></svg>
       </button>
-      <button class="bnav-btn" data-tab="recap" type="button" aria-label="Rekap">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><rect x="5" y="12" width="3.5" height="8" rx="1"/><rect x="10.25" y="7" width="3.5" height="13" rx="1"/><rect x="15.5" y="4" width="3.5" height="16" rx="1"/></svg>
-        <span>Rekap</span>
+      <button class="bnav-btn" data-tab="recap" type="button" title="Rekap" aria-label="Rekap">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><rect x="5" y="12" width="3.5" height="8" rx="1"/><rect x="10.25" y="7" width="3.5" height="13" rx="1"/><rect x="15.5" y="4" width="3.5" height="16" rx="1"/></svg>
       </button>
     </nav>
   </div>
@@ -756,11 +757,11 @@
     </div>
   </div>
 
-  <!-- Cashflow Add Modal -->
+  <!-- Transaksi Add Modal -->
   <div class="modal-backdrop hidden" id="cashModal" role="dialog" aria-modal="true" aria-labelledby="cashModalTitle">
     <div class="modal-sheet">
       <div class="modal-head">
-        <h2 id="cashModalTitle">Catat Arus Kas</h2>
+        <h2 id="cashModalTitle">Catat Transaksi</h2>
         <button type="button" class="icon-close" data-close-modal="cashModal" aria-label="Tutup">&times;</button>
       </div>
       <form id="cashForm" class="modal-form">

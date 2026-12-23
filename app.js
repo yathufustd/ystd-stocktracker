@@ -7,6 +7,7 @@
   'use strict';
 
   const THEME_KEY = 'ystd_stocktracker_theme_v1';
+  const SIDEBAR_KEY = 'ystd_sidebar_collapsed_v1';
 
   const MONTH_NAMES = [
     'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -624,6 +625,18 @@
   function toggleTheme() {
     const cur = document.documentElement.getAttribute('data-theme') || 'dark';
     applyTheme(cur === 'dark' ? 'light' : 'dark');
+  }
+
+  function applySidebarState(collapsed) {
+    const shell = $('#appShell');
+    if (shell) shell.classList.toggle('sidebar-collapsed', Boolean(collapsed));
+    try { localStorage.setItem(SIDEBAR_KEY, collapsed ? '1' : '0'); } catch { /* ignore */ }
+  }
+
+  function toggleSidebar() {
+    const shell = $('#appShell');
+    if (!shell) return;
+    applySidebarState(!shell.classList.contains('sidebar-collapsed'));
   }
 
   // ================= NAVIGATION & TOAST =================
@@ -1830,8 +1843,8 @@
         rowIdx++;
       }
 
-      // ---- SHEET 2: Arus Kas ----
-      const wsCf = wb.addWorksheet('Arus Kas', { views: [{ showGridLines: true }] });
+      // ---- SHEET 2: Transaksi ----
+      const wsCf = wb.addWorksheet('Transaksi', { views: [{ showGridLines: true }] });
       wsCf.columns = [
         { width: 6 },
         { width: 15 },
@@ -1841,7 +1854,7 @@
       ];
       wsCf.mergeCells('A1:E1');
       const cfTitle = wsCf.getCell('A1');
-      cfTitle.value = `${store.toUpperCase()} | CATATAN ARUS KAS (${label})`;
+      cfTitle.value = `${store.toUpperCase()} | CATATAN TRANSAKSI (${label})`;
       cfTitle.font = { name: FONT_NAME, size: 13, bold: true, color: { argb: 'FFDDF759' } };
       cfTitle.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0A0B0E' } };
       cfTitle.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
@@ -2080,7 +2093,7 @@
       doc.setTextColor(16, 18, 24);
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(10.5);
-      doc.text('Ringkasan Arus Kas', margin, fy);
+      doc.text('Ringkasan Transaksi', margin, fy);
 
       doc.autoTable({
         startY: fy + 3,
@@ -2553,13 +2566,13 @@
       tab: 'dashboard',
       selector: () => (window.innerWidth <= 780 ? '.bottom-nav' : '.sidebar-nav'),
       title: '4. Navigasi Menu Utama',
-      desc: 'Gunakan menu ini untuk berpindah cepat antara Beranda, Produk, Arus Kas, dan Rekap.'
+      desc: 'Gunakan menu ini untuk berpindah cepat antara Beranda, Transaksi, Produk, dan Rekap.'
     },
     {
       tab: 'cashflow',
       selector: '#btnAddCash',
-      title: '5. Kelola Arus Kas Harian',
-      desc: 'Di tab Arus Kas, penjualan dan HPP masuk otomatis. Klik Catat Kas untuk mencatat pemasukan lain atau pengeluaran operasional seperti plastik dan ongkir.'
+      title: '5. Kelola Transaksi Harian',
+      desc: 'Di tab Transaksi, penjualan dan HPP masuk otomatis. Klik Catat Transaksi untuk mencatat pemasukan lain atau pengeluaran operasional seperti plastik dan ongkir.'
     },
     {
       tab: 'recap',
@@ -2814,10 +2827,11 @@
       if (e.target.classList.contains('modal-backdrop')) e.target.classList.add('hidden');
     });
 
-    // Theme toggles
+    // Theme & Sidebar toggles
     $('#btnThemeTop').addEventListener('click', toggleTheme);
     $('#btnThemeSidebar').addEventListener('click', toggleTheme);
     $('#btnThemeAuth').addEventListener('click', toggleTheme);
+    $('#btnToggleSidebar').addEventListener('click', toggleSidebar);
 
     // Auth & Onboarding
     $('#btnGoogleLogin').addEventListener('click', handleGoogleLogin);
@@ -3114,6 +3128,7 @@
 
     try {
       applyTheme(localStorage.getItem(THEME_KEY) || 'dark');
+      applySidebarState(localStorage.getItem(SIDEBAR_KEY) === '1');
       bindEvents();
       initSupabaseClient();
 
