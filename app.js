@@ -414,7 +414,7 @@
 
   function updateMarginPreview() {
     const diff = (Number($('#prodJual').value) || 0) - (Number($('#prodStor').value) || 0);
-    $('#prodMarginPreview').innerHTML = `Estimasi laba per pcs: <strong>${formatRp(diff)}</strong>`;
+    $('#prodMarginPreview').innerHTML = `Estimasi laba per item: <strong>${formatRp(diff)}</strong>`;
   }
 
   function openCashModal() {
@@ -1136,44 +1136,525 @@
     renderRecap();
   }
 
-  // ================= EXPORT / BACKUP / SEED =================
-  function exportCSV() {
-    const md = getActiveMonthData();
-    const stats = computeMonthStats(md);
-    const label = formatMonthLabel(state.activeMonth);
-    const store = state.storeName || 'YSTD StockTracker';
+  // ================= LAZY CDN LOADER FOR EXCEL & PDF =================
+  const loadedScripts = new Map();
+  function loadScriptOnce(url) {
+    if (loadedScripts.has(url)) return loadedScripts.get(url);
+    const p = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = url;
+      s.async = true;
+      s.onload = () => resolve();
+      s.onerror = () => {
+        loadedScripts.delete(url);
+        reject(new Error('Gagal memuat pustaka ekspor'));
+      };
+      document.head.appendChild(s);
+    });
+    loadedScripts.set(url, p);
+    return p;
+  }
 
-    const lines = [
-      [`${store} (YSTD StockTracker) - Rekap Bulanan`, label],
-      [],
-      ['PRODUK', 'KATEGORI', 'HARGA MODAL', 'HARGA JUAL', 'STOK AWAL', 'BARANG LAKU', 'STOK AKHIR', 'HPP (TOTAL MODAL)', 'OMZET', 'LABA']
-    ];
+  function safeFileSlug(str) {
+    return String(str || 'YSTD_StockTracker')
+      .trim()
+      .replace(/[^a-zA-Z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '') || 'YSTD_StockTracker';
+  }
 
-    for (const p of md.products) {
-      const sisa = Math.max(0, p.stokAwal - p.laku);
-      const totStor = p.laku * p.stor;
-      const totOmzet = p.laku * p.jual;
-      lines.push([p.name, p.category || 'Umum', p.stor, p.jual, p.stokAwal, p.laku, sisa, totStor, totOmzet, totOmzet - totStor]);
+  // ================= EXPORT EXCEL (.xlsx) WITH APP THEME =================
+  async function exportExcel() {
+    const btn = $('#btnExportCsv');
+    const origText = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Menyiapkan Excel...';
+
+    try {
+      await loadScriptOnce('https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js');
+      const ExcelJS = window.ExcelJS;
+      if (!ExcelJS) throw new Error('ExcelJS tidak tersedia');
+
+      const md = getActiveMonthData();
+      const stats = computeMonthStats(md);
+      const label = formatMonthLabel(state.activeMonth);
+      const store = state.storeName || 'YSTD StockTracker';
+      const printed = new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
+
+      const wb = new ExcelJS.Workbook();
+      wb.creator = 'YSTD StockTracker';
+      wb.created = new Date();
+
+      const FONT_NAME = 'DM Sans';
+      const RP_FMT = '"Rp "#,##0;-"Rp "#,##0;"Rp 0"';
+      const thinBorder = {
+        top: { style: 'thin', color: { argb: 'FFDCE0E8' } },
+        bottom: { style: 'thin', color: { argb: 'FFDCE0E8' } },
+        left: { style: 'thin', color: { argb: 'FFDCE0E8' } },
+        right: { style: 'thin', color: { argb: 'FFDCE0E8' } }
+      };
+
+      // ---- SHEET 1: Rekap Bulanan ----
+      const ws = wb.addWorksheet('Rekap Bulanan', { views: [{ showGridLines: true }] });
+      ws.columns = [
+        { width: 5 },  // A: No
+        { width: 28 }, // B: Produk
+        { width: 16 }, // C: Kategori
+        { width: 15 }, // D: Harga Modal
+        { width: 15 }, // E: Harga Jual
+        { width: 11 }, // F: Stok Awal
+        { width: 12 }, // G: Barang Laku
+        { width: 11 }, // H: Stok Akhir
+        { width: 17 }, // I: HPP (Total Modal)
+        { width: 17 }, // J: Omzet
+        { width: 17 }  // K: Laba
+      ];
+
+      // Title Banner (Dark Obsidian + Lime Accent)
+      ws.mergeCells('A1:K1');
+      const titleCell = ws.getCell('A1');
+      titleCell.value = `${store.toUpperCase()} | REKAP BULANAN`;
+      titleCell.font = { name: FONT_NAME, size: 15, bold: true, color: { argb: 'FFDDF759' } };
+      titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0A0B0E' } };
+      titleCell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+      ws.getRow(1).height = 34;
+
+      ws.mergeCells('A2:K2');
+      const subCell = ws.getCell('A2');
+      subCell.value = `YSTD StockTracker | Periode: ${label} | Tanggal Unduh: ${printed}`;
+      subCell.font = { name: FONT_NAME, size: 10, bold: false, color: { argb: 'FFC2C6D0' } };
+      subCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF16181F' } };
+      subCell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+      ws.getRow(2).height = 22;
+
+      ws.getRow(3).height = 10;
+
+      // 4 Color-Coded KPI Blocks (Matching App Signature Palette)
+      const kpiBlocks = [
+        { range: 'A4:C4', valRange: 'A5:C5', title: 'OMZET', value: stats.omzet, fmt: RP_FMT, bg: 'FFDDF759' },
+        { range: 'D4:E4', valRange: 'D5:E5', title: 'SISA STOK', value: `${stats.totalSisaStok} pcs (${stats.productCount} item)`, fmt: null, bg: 'FFFF7A59' },
+        { range: 'F4:H4', valRange: 'F5:H5', title: 'LABA BERSIH', value: stats.labaBersih, fmt: RP_FMT, bg: 'FF92F65B' },
+        { range: 'I4:K4', valRange: 'I5:K5', title: 'HPP (TOTAL MODAL)', value: stats.totalStor, fmt: RP_FMT, bg: 'FF3CD1C1' }
+      ];
+
+      ws.getRow(4).height = 20;
+      ws.getRow(5).height = 28;
+      for (const k of kpiBlocks) {
+        ws.mergeCells(k.range);
+        ws.mergeCells(k.valRange);
+        const topLeft = k.range.split(':')[0];
+        const valLeft = k.valRange.split(':')[0];
+        const cTitle = ws.getCell(topLeft);
+        cTitle.value = k.title;
+        cTitle.font = { name: FONT_NAME, size: 9, bold: true, color: { argb: 'FF0A0B0E' } };
+        cTitle.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: k.bg } };
+        cTitle.alignment = { vertical: 'bottom', horizontal: 'left', indent: 1 };
+
+        const cVal = ws.getCell(valLeft);
+        cVal.value = k.value;
+        if (k.fmt) cVal.numFmt = k.fmt;
+        cVal.font = { name: FONT_NAME, size: 13, bold: true, color: { argb: 'FF0A0B0E' } };
+        cVal.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: k.bg } };
+        cVal.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+      }
+
+      ws.getRow(6).height = 12;
+
+      // Table Header (Row 7)
+      const headers = ['NO', 'PRODUK', 'KATEGORI', 'HARGA MODAL', 'HARGA JUAL', 'STOK AWAL', 'LAKU', 'STOK AKHIR', 'HPP (MODAL)', 'OMZET', 'LABA'];
+      const headerRow = ws.getRow(7);
+      headerRow.height = 26;
+      headers.forEach((h, i) => {
+        const cell = headerRow.getCell(i + 1);
+        cell.value = h;
+        cell.font = { name: FONT_NAME, size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF121216' } };
+        cell.alignment = { vertical: 'middle', horizontal: i >= 3 ? 'right' : (i === 0 ? 'center' : 'left') };
+        cell.border = thinBorder;
+      });
+
+      // Product Rows (Regular Font, Zebra Fill)
+      let rowIdx = 8;
+      if (md.products.length === 0) {
+        ws.mergeCells(`A${rowIdx}:K${rowIdx}`);
+        const emptyCell = ws.getCell(`A${rowIdx}`);
+        emptyCell.value = 'Belum ada produk tercatat pada bulan ini.';
+        emptyCell.font = { name: FONT_NAME, size: 10, italic: true, color: { argb: 'FF616778' } };
+        emptyCell.alignment = { vertical: 'middle', horizontal: 'center' };
+        ws.getRow(rowIdx).height = 24;
+        rowIdx++;
+      } else {
+        md.products.forEach((p, idx) => {
+          const sisa = Math.max(0, p.stokAwal - p.laku);
+          const totHpp = p.laku * p.stor;
+          const totOmzet = p.laku * p.jual;
+          const totLaba = totOmzet - totHpp;
+          const row = ws.getRow(rowIdx);
+          row.height = 22;
+          const vals = [idx + 1, p.name, p.category || 'Umum', p.stor, p.jual, p.stokAwal, p.laku, sisa, totHpp, totOmzet, totLaba];
+          const isAlt = idx % 2 === 1;
+
+          vals.forEach((v, colIdx) => {
+            const c = row.getCell(colIdx + 1);
+            c.value = v;
+            c.font = {
+              name: FONT_NAME,
+              size: 10,
+              bold: colIdx === 1 || colIdx === 10,
+              color: { argb: colIdx === 10 && totLaba > 0 ? 'FF128231' : 'FF101218' }
+            };
+            if (isAlt) {
+              c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF4F5F8' } };
+            }
+            if ([3, 4, 8, 9, 10].includes(colIdx)) c.numFmt = RP_FMT;
+            c.alignment = { vertical: 'middle', horizontal: colIdx >= 3 ? 'right' : (colIdx === 0 ? 'center' : 'left') };
+            c.border = thinBorder;
+          });
+          rowIdx++;
+        });
+      }
+
+      // Bold TOTAL Row (Soft Lime Highlight)
+      const totalRow = ws.getRow(rowIdx);
+      totalRow.height = 26;
+      const totVals = ['', `TOTAL (${md.products.length} Produk)`, '', '', '', stats.totalStokAwal, stats.totalLaku, stats.totalSisaStok, stats.totalStor, stats.omzet, stats.marginJual];
+      totVals.forEach((v, colIdx) => {
+        const c = totalRow.getCell(colIdx + 1);
+        c.value = v;
+        c.font = { name: FONT_NAME, size: 10, bold: true, color: { argb: 'FF0A0B0E' } };
+        c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEDF9B4' } };
+        if ([8, 9, 10].includes(colIdx)) c.numFmt = RP_FMT;
+        c.alignment = { vertical: 'middle', horizontal: colIdx >= 5 ? 'right' : 'left' };
+        c.border = thinBorder;
+      });
+      rowIdx += 2;
+
+      // Arus Kas & Ringkasan Laba Bersih Block
+      const summaryItems = [
+        ['Omzet Penjualan', stats.omzet, false],
+        ['HPP (Total Modal Laku)', stats.totalStor, false],
+        ['Margin Penjualan', stats.marginJual, false],
+        ['Pemasukan Kas Tambahan', stats.cashIn, false],
+        ['Pengeluaran Kas Tambahan', -stats.cashOut, false],
+        ['LABA BERSIH BULAN INI', stats.labaBersih, true]
+      ];
+      for (const [sLabel, sVal, isFinal] of summaryItems) {
+        ws.mergeCells(`H${rowIdx}:I${rowIdx}`);
+        ws.mergeCells(`J${rowIdx}:K${rowIdx}`);
+        const lCell = ws.getCell(`H${rowIdx}`);
+        const vCell = ws.getCell(`J${rowIdx}`);
+        lCell.value = sLabel;
+        vCell.value = sVal;
+        vCell.numFmt = RP_FMT;
+        const fillArgb = isFinal ? 'FF92F65B' : 'FFF4F5F8';
+        lCell.font = { name: FONT_NAME, size: 10, bold: isFinal, color: { argb: 'FF0A0B0E' } };
+        vCell.font = { name: FONT_NAME, size: isFinal ? 11 : 10, bold: true, color: { argb: 'FF0A0B0E' } };
+        lCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: fillArgb } };
+        vCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: fillArgb } };
+        lCell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+        vCell.alignment = { vertical: 'middle', horizontal: 'right' };
+        lCell.border = thinBorder;
+        vCell.border = thinBorder;
+        ws.getRow(rowIdx).height = isFinal ? 26 : 21;
+        rowIdx++;
+      }
+
+      // ---- SHEET 2: Arus Kas ----
+      const wsCf = wb.addWorksheet('Arus Kas', { views: [{ showGridLines: true }] });
+      wsCf.columns = [
+        { width: 6 },
+        { width: 15 },
+        { width: 16 },
+        { width: 38 },
+        { width: 18 }
+      ];
+      wsCf.mergeCells('A1:E1');
+      const cfTitle = wsCf.getCell('A1');
+      cfTitle.value = `${store.toUpperCase()} | CATATAN ARUS KAS (${label})`;
+      cfTitle.font = { name: FONT_NAME, size: 13, bold: true, color: { argb: 'FFDDF759' } };
+      cfTitle.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0A0B0E' } };
+      cfTitle.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+      wsCf.getRow(1).height = 30;
+
+      const cfHead = wsCf.getRow(3);
+      cfHead.height = 24;
+      ['NO', 'TANGGAL', 'TIPE', 'KETERANGAN', 'JUMLAH'].forEach((h, i) => {
+        const c = cfHead.getCell(i + 1);
+        c.value = h;
+        c.font = { name: FONT_NAME, size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+        c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF121216' } };
+        c.alignment = { vertical: 'middle', horizontal: i === 4 ? 'right' : (i === 0 ? 'center' : 'left') };
+        c.border = thinBorder;
+      });
+
+      const txs = [...(md.cashflows || [])].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+      if (txs.length === 0) {
+        wsCf.mergeCells('A4:E4');
+        const ec = wsCf.getCell('A4');
+        ec.value = 'Belum ada catatan pemasukan atau pengeluaran tambahan bulan ini.';
+        ec.font = { name: FONT_NAME, size: 10, italic: true, color: { argb: 'FF616778' } };
+        ec.alignment = { vertical: 'middle', horizontal: 'center' };
+        wsCf.getRow(4).height = 24;
+      } else {
+        txs.forEach((tx, idx) => {
+          const r = wsCf.getRow(4 + idx);
+          r.height = 22;
+          const isIn = tx.type === 'in';
+          [idx + 1, tx.date || '', isIn ? 'Pemasukan' : 'Pengeluaran', tx.desc || '', isIn ? tx.amount : -tx.amount].forEach((v, ci) => {
+            const c = r.getCell(ci + 1);
+            c.value = v;
+            c.font = {
+              name: FONT_NAME,
+              size: 10,
+              bold: ci === 4 || ci === 2,
+              color: { argb: ci === 4 || ci === 2 ? (isIn ? 'FF128231' : 'FFD9482B') : 'FF101218' }
+            };
+            if (ci === 4) c.numFmt = RP_FMT;
+            c.alignment = { vertical: 'middle', horizontal: ci === 4 ? 'right' : (ci === 0 ? 'center' : 'left') };
+            c.border = thinBorder;
+          });
+        });
+      }
+
+      const buf = await wb.xlsx.writeBuffer();
+      const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Rekap_${safeFileSlug(store)}_${state.activeMonth}.xlsx`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('File Excel (.xlsx) berhasil diunduh.');
+    } catch (err) {
+      console.error(err);
+      showToast('Gagal membuat file Excel: ' + (err.message || 'Periksa koneksi internet Anda.'));
+    } finally {
+      btn.disabled = false;
+      btn.textContent = origText;
     }
+  }
 
-    lines.push([]);
-    lines.push(['TOTAL', '', '', '', stats.totalStokAwal, stats.totalLaku, stats.totalSisaStok, stats.totalStor, stats.omzet, stats.marginJual]);
-    lines.push(['Pemasukan Kas Lain', '', '', '', '', '', '', '', stats.cashIn, '']);
-    lines.push(['Pengeluaran Kas Lain', '', '', '', '', '', '', '', stats.cashOut, '']);
-    lines.push(['LABA / SALDO BERSIH', '', '', '', '', '', '', '', '', stats.labaBersih]);
+  // ================= EXPORT PDF (.pdf) WITH APP THEME =================
+  async function exportPDF() {
+    const btn = $('#btnPrintRecap');
+    const origText = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Menyiapkan PDF...';
 
-    const csvText = '\uFEFF' + lines.map((row) =>
-      row.map((cell) => `"${String(cell ?? '').replace(/"/g, '""')}"`).join(',')
-    ).join('\r\n');
+    try {
+      await loadScriptOnce('https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js');
+      await loadScriptOnce('https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js');
 
-    const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `Rekap_YSTD_StockTracker_${state.activeMonth}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast('File Excel (CSV) berhasil diunduh.');
+      const { jsPDF } = window.jspdf || {};
+      if (!jsPDF) throw new Error('jsPDF tidak tersedia');
+
+      const md = getActiveMonthData();
+      const stats = computeMonthStats(md);
+      const label = formatMonthLabel(state.activeMonth);
+      const store = state.storeName || 'YSTD StockTracker';
+      const printed = new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
+
+      const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+      const pageW = doc.internal.pageSize.getWidth();
+      const margin = 14;
+      const contentW = pageW - margin * 2;
+
+      // 1. Dark Obsidian Header Banner with Lime Accent Strip
+      doc.setFillColor(10, 11, 14);
+      doc.roundedRect(margin, 12, contentW, 24, 4, 4, 'F');
+      doc.setFillColor(221, 247, 89);
+      doc.roundedRect(margin, 12, 3.5, 24, 1.5, 1.5, 'F');
+
+      doc.setTextColor(221, 247, 89);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.5);
+      doc.text('YSTD STOCKTRACKER | LAPORAN REKAP BULANAN', margin + 8, 19);
+
+      doc.setTextColor(255, 255, 255);
+      doc.setFontSize(15);
+      doc.text(store, margin + 8, 26.5);
+
+      doc.setTextColor(175, 180, 192);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.5);
+      doc.text(`Periode: ${label}  |  Tanggal Unduh: ${printed}`, margin + 8, 32.5);
+
+      // 2. Hero Wide Card: Omzet (Lime #DDF759) + 3 Cards Row (Coral, Green, Teal)
+      let y = 41;
+      doc.setFillColor(221, 247, 89);
+      doc.roundedRect(margin, y, contentW, 20, 3.5, 3.5, 'F');
+      doc.setTextColor(10, 11, 14);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.5);
+      doc.text('OMZET', margin + 5, y + 6.5);
+      doc.setFontSize(15.5);
+      doc.text(formatRp(stats.omzet), margin + 5, y + 15);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.5);
+      doc.text(`${stats.totalLaku} pcs terjual`, pageW - margin - 5, y + 12, { align: 'right' });
+
+      y += 23.5;
+      const gap = 3.5;
+      const cardW = (contentW - gap * 2) / 3;
+      const subCards = [
+        { title: 'SISA STOK', val: `${stats.totalSisaStok} pcs`, sub: `${stats.productCount} jenis produk`, rgb: [255, 122, 89] },
+        { title: 'LABA BERSIH', val: formatRp(stats.labaBersih), sub: 'Untung jual & kas', rgb: [146, 246, 91] },
+        { title: 'HPP', val: formatRp(stats.totalStor), sub: 'Total modal', rgb: [60, 209, 193] }
+      ];
+
+      subCards.forEach((sc, i) => {
+        const cx = margin + i * (cardW + gap);
+        doc.setFillColor(sc.rgb[0], sc.rgb[1], sc.rgb[2]);
+        doc.roundedRect(cx, y, cardW, 21, 3.5, 3.5, 'F');
+        doc.setTextColor(10, 11, 14);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(7.5);
+        doc.text(sc.title, cx + 4, y + 6);
+        doc.setFontSize(11);
+        doc.text(sc.val, cx + 4, y + 13);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.2);
+        doc.text(sc.sub, cx + 4, y + 18);
+      });
+
+      y += 27;
+
+      // 3. Section Title: Rincian Produk & Penjualan
+      doc.setTextColor(16, 18, 24);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(10.5);
+      doc.text('Rincian Produk & Penjualan', margin, y);
+      y += 3;
+
+      const tableRows = md.products.map((p, idx) => {
+        const sisa = Math.max(0, p.stokAwal - p.laku);
+        const totHpp = p.laku * p.stor;
+        const totOmzet = p.laku * p.jual;
+        const totLaba = totOmzet - totHpp;
+        return [
+          String(idx + 1),
+          p.name,
+          formatRp(p.stor),
+          formatRp(p.jual),
+          String(p.stokAwal),
+          String(p.laku),
+          String(sisa),
+          formatRp(totHpp),
+          formatRp(totOmzet),
+          formatRp(totLaba)
+        ];
+      });
+
+      if (tableRows.length === 0) {
+        tableRows.push(['-', 'Belum ada produk tercatat pada bulan ini', '-', '-', '0', '0', '0', 'Rp 0', 'Rp 0', 'Rp 0']);
+      }
+
+      doc.autoTable({
+        startY: y,
+        margin: { left: margin, right: margin },
+        head: [['No', 'Produk', 'Modal', 'Jual', 'Awal', 'Laku', 'Sisa', 'HPP', 'Omzet', 'Laba']],
+        body: tableRows,
+        foot: [['', `TOTAL (${md.products.length} produk)`, '', '', String(stats.totalStokAwal), String(stats.totalLaku), String(stats.totalSisaStok), formatRp(stats.totalStor), formatRp(stats.omzet), formatRp(stats.marginJual)]],
+        theme: 'grid',
+        styles: {
+          font: 'helvetica',
+          fontSize: 7.5,
+          cellPadding: 2.3,
+          textColor: [20, 22, 28],
+          lineColor: [224, 228, 236],
+          lineWidth: 0.2
+        },
+        headStyles: {
+          fillColor: [18, 18, 22],
+          textColor: [255, 255, 255],
+          fontStyle: 'bold'
+        },
+        footStyles: {
+          fillColor: [237, 249, 180],
+          textColor: [10, 11, 14],
+          fontStyle: 'bold'
+        },
+        alternateRowStyles: {
+          fillColor: [246, 247, 250]
+        },
+        columnStyles: {
+          0: { halign: 'center', cellWidth: 8 },
+          1: { fontStyle: 'bold' },
+          2: { halign: 'right' },
+          3: { halign: 'right' },
+          4: { halign: 'right', cellWidth: 10 },
+          5: { halign: 'right', cellWidth: 10 },
+          6: { halign: 'right', cellWidth: 10 },
+          7: { halign: 'right' },
+          8: { halign: 'right' },
+          9: { halign: 'right', fontStyle: 'bold' }
+        }
+      });
+
+      // 4. Ringkasan Arus Kas
+      let fy = (doc.lastAutoTable?.finalY || y + 20) + 8;
+      if (fy > 250) {
+        doc.addPage();
+        fy = 18;
+      }
+
+      doc.setTextColor(16, 18, 24);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(10.5);
+      doc.text('Ringkasan Arus Kas', margin, fy);
+
+      doc.autoTable({
+        startY: fy + 3,
+        margin: { left: margin, right: margin },
+        body: [
+          ['Omzet Penjualan', formatRp(stats.omzet)],
+          ['HPP (Total Modal Laku)', formatRp(stats.totalStor)],
+          ['Margin Penjualan', formatRp(stats.marginJual)],
+          ['Pemasukan Kas Tambahan', `+${formatRp(stats.cashIn)}`],
+          ['Pengeluaran Kas Tambahan', `-${formatRp(stats.cashOut)}`],
+          ['LABA BERSIH BULAN INI', formatRp(stats.labaBersih)]
+        ],
+        theme: 'grid',
+        styles: {
+          font: 'helvetica',
+          fontSize: 8.5,
+          cellPadding: 2.8,
+          textColor: [20, 22, 28],
+          lineColor: [224, 228, 236],
+          lineWidth: 0.2
+        },
+        columnStyles: {
+          0: { cellWidth: contentW * 0.65 },
+          1: { halign: 'right', fontStyle: 'bold' }
+        },
+        didParseCell: (data) => {
+          if (data.row.index === 5) {
+            data.cell.styles.fillColor = [146, 246, 91];
+            data.cell.styles.textColor = [10, 11, 14];
+            data.cell.styles.fontStyle = 'bold';
+          }
+        }
+      });
+
+      // Footer page numbers
+      const pageCount = doc.internal.getNumberOfPages();
+      for (let i = 1; i <= pageCount; i++) {
+        doc.setPage(i);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.5);
+        doc.setTextColor(130, 136, 150);
+        doc.text(`YSTD StockTracker | ${store} | ${label}`, margin, 290);
+        doc.text(`Halaman ${i} dari ${pageCount}`, pageW - margin, 290, { align: 'right' });
+      }
+
+      doc.save(`Rekap_${safeFileSlug(store)}_${state.activeMonth}.pdf`);
+      showToast('File PDF berhasil diunduh.');
+    } catch (err) {
+      console.error(err);
+      showToast('Gagal membuat file PDF: ' + (err.message || 'Periksa koneksi internet Anda.'));
+    } finally {
+      btn.disabled = false;
+      btn.textContent = origText;
+    }
   }
 
   function backupJSON() {
@@ -1781,8 +2262,8 @@
     });
 
     // Export & Backup
-    $('#btnExportCsv').addEventListener('click', exportCSV);
-    $('#btnPrintRecap').addEventListener('click', () => window.print());
+    $('#btnExportCsv').addEventListener('click', exportExcel);
+    $('#btnPrintRecap').addEventListener('click', exportPDF);
     $('#btnBackupJson').addEventListener('click', backupJSON);
     $('#btnResetDemo').addEventListener('click', resetAllStockToZero);
 
