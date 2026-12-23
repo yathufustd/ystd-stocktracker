@@ -190,16 +190,6 @@
     window.location.href = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent('Upgrade ke Pro - YSTD StockTracker')}&body=${encodeURIComponent(msg)}`;
   }
 
-  async function copyUpgradeRequest() {
-    const msg = buildUpgradeMessage();
-    try {
-      await navigator.clipboard.writeText(msg);
-      showToast('Detail permintaan upgrade disalin ke clipboard.');
-    } catch {
-      showToast('Kirim permintaan upgrade ke yathufustd@gmail.com.');
-    }
-  }
-
   function setSyncBadge(status, titleText = 'Tersinkronisasi ke cloud') {
     const badge = $('#syncBadge');
     badge.className = 'sync-badge' + (status ? ' ' + status : '');
@@ -2434,7 +2424,6 @@
       switchTab('superadmin');
     });
     $('#btnProceedUpgrade').addEventListener('click', proceedUpgradeRequest);
-    $('#btnCopyUpgradeMsg').addEventListener('click', copyUpgradeRequest);
 
     $('#addStaffForm').addEventListener('submit', async (e) => {
       e.preventDefault();
