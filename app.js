@@ -508,6 +508,15 @@
       setLoading(false);
       renderAll(true);
       maybeStartFirstTimeTour();
+    } catch (err) {
+      console.error('loadCloudWorkspace error:', err);
+      setLoading(false);
+      if (!state) {
+        showScreen('authScreen');
+        setAuthNotice('Gagal memuat data toko. Silakan coba muat ulang halaman.');
+      } else {
+        showToast('Gagal menyinkronkan data: ' + (err.message || 'Periksa koneksi internet.'));
+      }
     } finally {
       workspaceLoadInFlight = false;
     }
@@ -3095,18 +3104,26 @@
 
   // ================= BOOTSTRAP =================
   async function init() {
-    applyTheme(localStorage.getItem(THEME_KEY) || 'dark');
-    bindEvents();
-    initSupabaseClient();
-
-    if (!sb) {
-      // Supabase belum dikonfigurasi -> tampilkan layar Login
-      setLoading(false);
-      showScreen('authScreen');
-      return;
-    }
+    // Hard safety net: never leave loading spinner stuck forever even on slow/flaky mobile networks
+    const safetyTimer = setTimeout(() => {
+      if (!$('#loadingOverlay').classList.contains('hidden')) {
+        setLoading(false);
+        if (!state) showScreen('authScreen');
+      }
+    }, 10000);
 
     try {
+      applyTheme(localStorage.getItem(THEME_KEY) || 'dark');
+      bindEvents();
+      initSupabaseClient();
+
+      if (!sb) {
+        clearTimeout(safetyTimer);
+        setLoading(false);
+        showScreen('authScreen');
+        return;
+      }
+
       const { data: { session } } = await sb.auth.getSession();
       if (session && session.user) {
         currentUser = session.user;
@@ -3128,9 +3145,12 @@
         }
       });
     } catch (err) {
-      console.error(err);
+      console.error('init error:', err);
       setLoading(false);
       showScreen('authScreen');
+      setAuthNotice('Terjadi kendala saat memuat aplikasi. Silakan muat ulang halaman.');
+    } finally {
+      clearTimeout(safetyTimer);
     }
   }
 

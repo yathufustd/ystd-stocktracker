@@ -1,6 +1,6 @@
 // YSTD StockTracker | Lightweight Service Worker for PWA Installability
-const CACHE_NAME = 'ystd-shell-v1';
-const SHELL_ASSETS = ['/', '/index.html', '/styles.css', '/config.js', '/app.js', '/icon.svg', '/manifest.webmanifest'];
+const CACHE_NAME = 'ystd-shell-v2';
+const SHELL_ASSETS = ['/', '/index.html', '/icon.svg', '/manifest.webmanifest'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(
