@@ -1,0 +1,1674 @@
+/* ==========================================================================
+   YSTD StockTracker — Multitenant SaaS Engine (Supabase + Offline Demo Mode)
+   Ultra-lightweight Vanilla JS, Optimistic UI, Strict Tenant Isolation
+   ========================================================================== */
+
+(() => {
+  'use strict';
+
+  const DEMO_STORAGE_KEY = 'ystd_stocktracker_demo_v1';
+  const THEME_KEY = 'ystd_stocktracker_theme_v1';
+
+  const MONTH_NAMES = [
+    'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+  ];
+
+  // 30 Produk Contoh Awal (Total Stor = Rp 638.000)
+  const SEED_PRODUCTS = [
+    { name: 'Angkak Darusyifa',      category: 'Herbal & Umum', stor: 43000, jual: 53000, stokAwal: 2,  laku: 2 },
+    { name: 'Zam-Zam 1 Liter',       category: 'Herbal & Umum', stor: 60000, jual: 80000, stokAwal: 2,  laku: 0 },
+    { name: 'Zam Zam 50 ml',         category: 'Herbal & Umum', stor: 8000,  jual: 10000, stokAwal: 5,  laku: 2 },
+    { name: 'Cuka Kita',             category: 'Herbal & Umum', stor: 37000, jual: 43000, stokAwal: 1,  laku: 0 },
+    { name: 'Habbats 100 kps',       category: 'Herbal & Umum', stor: 40000, jual: 48000, stokAwal: 2,  laku: 0 },
+    { name: 'Trigona 77 100 kps',    category: 'Herbal & Umum', stor: 40000, jual: 48000, stokAwal: 2,  laku: 1 },
+    { name: 'Habbasyifa 90 kps',     category: 'Herbal & Umum', stor: 47000, jual: 55000, stokAwal: 2,  laku: 1 },
+    { name: 'Siwak',                 category: 'Herbal & Umum', stor: 8000,  jual: 10000, stokAwal: 5,  laku: 2 },
+    { name: 'Parfum Arab 6 ml',      category: 'Herbal & Umum', stor: 9000,  jual: 12000, stokAwal: 24, laku: 1 },
+    { name: 'Coker 1 ons',           category: 'Herbal & Umum', stor: 12000, jual: 15000, stokAwal: 10, laku: 1 },
+    { name: 'Kismis 1 ons',          category: 'Herbal & Umum', stor: 12000, jual: 15000, stokAwal: 5,  laku: 1 },
+    { name: 'Sabun Bidara',          category: 'Herbal & Umum', stor: 3500,  jual: 5000,  stokAwal: 5,  laku: 0 },
+    { name: 'Minyak Karo',           category: 'Herbal & Umum', stor: 21000, jual: 25000, stokAwal: 2,  laku: 0 },
+    { name: 'Madu Mint',             category: 'Herbal & Umum', stor: 27000, jual: 32000, stokAwal: 2,  laku: 0 },
+    { name: 'Cuka 100 ml',           category: 'Herbal & Umum', stor: 14000, jual: 17000, stokAwal: 2,  laku: 0 },
+    { name: 'Sari Kurma Az Zahra',   category: 'Herbal & Umum', stor: 25000, jual: 30000, stokAwal: 2,  laku: 0 },
+    { name: 'Truffle',               category: 'Herbal & Umum', stor: 12000, jual: 15000, stokAwal: 6,  laku: 6 },
+    { name: 'Garam Himalaya 250 gr', category: 'Herbal & Umum', stor: 12000, jual: 15000, stokAwal: 5,  laku: 3 },
+    { name: 'Garam Himalaya 500 gr', category: 'Herbal & Umum', stor: 23000, jual: 28000, stokAwal: 2,  laku: 1 },
+    { name: 'Minyak Bidara',         category: 'Herbal & Umum', stor: 10000, jual: 13000, stokAwal: 1,  laku: 0 },
+    { name: 'Zaitun Al Amin',        category: 'Herbal & Umum', stor: 17000, jual: 20000, stokAwal: 5,  laku: 2 },
+    { name: 'Misk Thaharah',         category: 'Herbal & Umum', stor: 13000, jual: 17000, stokAwal: 9,  laku: 0 },
+    { name: 'Kurma',                 category: 'Herbal & Umum', stor: 17000, jual: 20000, stokAwal: 3,  laku: 3 },
+    { name: 'Kacang Arab',           category: 'Herbal & Umum', stor: 11000, jual: 13000, stokAwal: 4,  laku: 3 },
+    { name: 'Akasia 300 gr',         category: 'Madu Akasia',   stor: 23000, jual: 33000, stokAwal: 4,  laku: 1 },
+    { name: 'Akasia 500 gr',         category: 'Madu Akasia',   stor: 35000, jual: 50000, stokAwal: 4,  laku: 1 },
+    { name: 'Akasia 1 kg',           category: 'Madu Akasia',   stor: 65000, jual: 95000, stokAwal: 4,  laku: 1 },
+    { name: 'Sialang 200 gr',        category: 'Madu Sialang',  stor: 28000, jual: 40000, stokAwal: 2,  laku: 1 },
+    { name: 'Sialang 300 gr',        category: 'Madu Sialang',  stor: 40000, jual: 60000, stokAwal: 2,  laku: 0 },
+    { name: 'Sialang 500 gr',        category: 'Madu Sialang',  stor: 65000, jual: 95000, stokAwal: 2,  laku: 0 }
+  ];
+
+  // Runtime State
+  let sb = null;                  // Supabase client (null if not configured)
+  let mode = 'demo';              // 'cloud' | 'demo'
+  let currentUser = null;         // Supabase auth user
+  let activeTenant = null;        // { id, name, plan, is_active }
+  let state = null;               // { storeName, activeMonth, months: { 'YYYY-MM': { id, products, cashflows, storPaid, storPaidAt } } }
+  let activeTab = 'dashboard';
+  let stockViewMode = 'cards';
+  let cashFilter = 'all';
+  let authMode = 'signin';        // 'signin' | 'signup'
+  let toastTimer = null;
+  let lastDeletedProduct = null;
+  const soldSyncTimers = new Map();
+
+  // ================= UTILITIES =================
+  const $ = (sel) => document.querySelector(sel);
+  const $$ = (sel) => document.querySelectorAll(sel);
+
+  function uid() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    return 'id_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+  }
+
+  function currentMonthKey() {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  }
+
+  function todayISO() {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  }
+
+  function formatMonthLabel(key) {
+    const [y, m] = key.split('-');
+    return `${MONTH_NAMES[parseInt(m, 10) - 1] || m} ${y}`;
+  }
+
+  function formatShortMonth(key) {
+    const [y, m] = key.split('-');
+    return `${(MONTH_NAMES[parseInt(m, 10) - 1] || m).slice(0, 3)} '${y.slice(2)}`;
+  }
+
+  function formatRp(num) {
+    const n = Math.round(Number(num) || 0);
+    const sign = n < 0 ? '-' : '';
+    return `${sign}Rp ${Math.abs(n).toLocaleString('id-ID')}`;
+  }
+
+  function formatRpCompact(num) {
+    const n = Math.round(Number(num) || 0);
+    const abs = Math.abs(n);
+    const sign = n < 0 ? '-' : '';
+    if (abs >= 1_000_000_000) return `${sign}Rp ${(abs / 1_000_000_000).toFixed(1).replace('.0', '')}M`;
+    if (abs >= 10_000_000) return `${sign}Rp ${(abs / 1_000_000).toFixed(1).replace('.0', '')}jt`;
+    return formatRp(n);
+  }
+
+  function escHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function getInitials(text) {
+    const clean = String(text || 'YS').trim();
+    const parts = clean.split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+    return clean.slice(0, 2).toUpperCase() || 'YS';
+  }
+
+  // ================= SUPABASE INIT =================
+  function initSupabaseClient() {
+    const cfg = window.YSTD_CONFIG || {};
+    if (cfg.SUPABASE_URL && cfg.SUPABASE_PUBLISHABLE_KEY && window.supabase && window.supabase.createClient) {
+      sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_PUBLISHABLE_KEY, {
+        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+      });
+    } else {
+      sb = null;
+    }
+  }
+
+  function setLoading(show, text = 'Memuat YSTD StockTracker...') {
+    $('#loadingText').textContent = text;
+    $('#loadingOverlay').classList.toggle('hidden', !show);
+  }
+
+  function showScreen(screenId) {
+    $('#authScreen').classList.toggle('hidden', screenId !== 'authScreen');
+    $('#onboardingScreen').classList.toggle('hidden', screenId !== 'onboardingScreen');
+    $('#appShell').classList.toggle('hidden', screenId !== 'appShell');
+  }
+
+  function setSyncBadge(status, label) {
+    const badge = $('#syncBadge');
+    badge.className = 'sync-badge' + (status ? ' ' + status : '');
+    badge.textContent = label;
+  }
+
+  function setAuthNotice(msg, isSuccess = false) {
+    const el = $('#authNotice');
+    if (!msg) {
+      el.classList.add('hidden');
+      return;
+    }
+    el.textContent = msg;
+    el.classList.toggle('success', isSuccess);
+    el.classList.remove('hidden');
+  }
+
+  // ================= DEMO STORAGE =================
+  function createDefaultDemoState() {
+    const mk = currentMonthKey();
+    return {
+      storeName: 'Pustaka Al-Islam (Demo)',
+      activeMonth: mk,
+      months: {
+        [mk]: {
+          id: uid(),
+          products: SEED_PRODUCTS.map((p, i) => ({ ...p, id: uid(), sortOrder: i })),
+          cashflows: [],
+          storPaid: false,
+          storPaidAt: null
+        }
+      }
+    };
+  }
+
+  function loadDemoState() {
+    try {
+      const raw = localStorage.getItem(DEMO_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.months && Object.keys(parsed.months).length > 0) {
+          if (!parsed.months[parsed.activeMonth]) {
+            parsed.activeMonth = Object.keys(parsed.months).sort().pop();
+          }
+          return parsed;
+        }
+      }
+    } catch (e) {
+      console.warn('Demo localStorage invalid, resetting.', e);
+    }
+    return createDefaultDemoState();
+  }
+
+  function saveDemoState() {
+    if (mode !== 'demo') return;
+    try {
+      localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(state));
+    } catch (e) {
+      showToast('Penyimpanan lokal penuh. Silakan Backup data Anda.');
+    }
+  }
+
+  // ================= CLOUD DATA LAYER (SUPABASE) =================
+  async function loadCloudWorkspace() {
+    setLoading(true, 'Mengambil data toko Anda...');
+
+    // 1. Check user's tenant membership
+    const { data: memberships, error: memErr } = await sb
+      .from('tenant_members')
+      .select('role, tenant:tenants(id, name, plan, is_active)')
+      .eq('user_id', currentUser.id)
+      .limit(1);
+
+    if (memErr) {
+      setLoading(false);
+      showScreen('authScreen');
+      setAuthNotice('Gagal membaca data toko: ' + memErr.message);
+      return;
+    }
+
+    if (!memberships || memberships.length === 0 || !memberships[0].tenant) {
+      setLoading(false);
+      const suggested = currentUser.user_metadata?.full_name
+        ? `Toko ${currentUser.user_metadata.full_name.split(' ')[0]}`
+        : '';
+      $('#onboardStoreName').value = suggested;
+      showScreen('onboardingScreen');
+      return;
+    }
+
+    activeTenant = memberships[0].tenant;
+    if (activeTenant.is_active === false) {
+      setLoading(false);
+      showScreen('authScreen');
+      setAuthNotice('Akses toko Anda sedang nonaktif. Hubungi admin YSTD StockTracker.');
+      return;
+    }
+
+    // 2. Load months, products, and cashflows for this tenant
+    const [monthsRes, productsRes, cashRes] = await Promise.all([
+      sb.from('months').select('*').eq('tenant_id', activeTenant.id).order('month_key', { ascending: true }),
+      sb.from('products').select('*').eq('tenant_id', activeTenant.id).order('sort_order', { ascending: true }).order('created_at', { ascending: true }),
+      sb.from('cashflows').select('*').eq('tenant_id', activeTenant.id).order('tx_date', { ascending: false })
+    ]);
+
+    if (monthsRes.error || productsRes.error || cashRes.error) {
+      setLoading(false);
+      showToast('Sebagian data gagal dimuat. Coba refresh halaman.');
+    }
+
+    let monthRows = monthsRes.data || [];
+    if (monthRows.length === 0) {
+      // Ensure at least current month exists
+      const mk = currentMonthKey();
+      const { data: created } = await sb
+        .from('months')
+        .insert({ tenant_id: activeTenant.id, month_key: mk })
+        .select()
+        .single();
+      if (created) monthRows = [created];
+    }
+
+    const monthsMap = {};
+    const idToKey = {};
+    for (const m of monthRows) {
+      idToKey[m.id] = m.month_key;
+      monthsMap[m.month_key] = {
+        id: m.id,
+        products: [],
+        cashflows: [],
+        storPaid: Boolean(m.stor_paid),
+        storPaidAt: m.stor_paid_at
+      };
+    }
+
+    for (const p of (productsRes.data || [])) {
+      const mk = idToKey[p.month_id];
+      if (!mk) continue;
+      monthsMap[mk].products.push({
+        id: p.id,
+        name: p.name,
+        category: p.category || 'Herbal & Umum',
+        stor: p.harga_stor,
+        jual: p.harga_jual,
+        stokAwal: p.stok_awal,
+        laku: p.barang_laku,
+        sortOrder: p.sort_order || 0
+      });
+    }
+
+    for (const c of (cashRes.data || [])) {
+      const mk = idToKey[c.month_id];
+      if (!mk) continue;
+      monthsMap[mk].cashflows.push({
+        id: c.id,
+        type: c.type,
+        amount: c.amount,
+        desc: c.description,
+        date: c.tx_date
+      });
+    }
+
+    const sortedKeys = Object.keys(monthsMap).sort();
+    mode = 'cloud';
+    state = {
+      storeName: activeTenant.name,
+      activeMonth: sortedKeys[sortedKeys.length - 1] || currentMonthKey(),
+      months: monthsMap
+    };
+
+    setSyncBadge('', 'Cloud ✓');
+    showScreen('appShell');
+    setLoading(false);
+    renderAll();
+  }
+
+  async function bootstrapNewTenant(storeName, withSeed) {
+    setLoading(true, 'Menyiapkan ruang toko Anda...');
+    try {
+      // 1. Insert tenant
+      const { data: tenant, error: tErr } = await sb
+        .from('tenants')
+        .insert({ owner_id: currentUser.id, name: storeName })
+        .select()
+        .single();
+      if (tErr) throw tErr;
+
+      // 2. Insert membership as owner
+      const { error: mErr } = await sb
+        .from('tenant_members')
+        .insert({ tenant_id: tenant.id, user_id: currentUser.id, role: 'owner' });
+      if (mErr) throw mErr;
+
+      // 3. Create initial month
+      const mk = currentMonthKey();
+      const { data: monthRow, error: moErr } = await sb
+        .from('months')
+        .insert({ tenant_id: tenant.id, month_key: mk })
+        .select()
+        .single();
+      if (moErr) throw moErr;
+
+      // 4. Optional starter seed products
+      if (withSeed) {
+        const rows = SEED_PRODUCTS.map((p, idx) => ({
+          tenant_id: tenant.id,
+          month_id: monthRow.id,
+          name: p.name,
+          category: p.category,
+          harga_stor: p.stor,
+          harga_jual: p.jual,
+          stok_awal: p.stokAwal,
+          barang_laku: p.laku,
+          sort_order: idx
+        }));
+        const { error: pErr } = await sb.from('products').insert(rows);
+        if (pErr) throw pErr;
+      }
+
+      await loadCloudWorkspace();
+      showToast(`Ruang toko "${storeName}" siap digunakan!`);
+    } catch (err) {
+      setLoading(false);
+      showToast('Gagal membuat toko: ' + (err.message || err));
+    }
+  }
+
+  function enterDemoMode() {
+    mode = 'demo';
+    currentUser = null;
+    activeTenant = null;
+    state = loadDemoState();
+    saveDemoState();
+    setSyncBadge('demo', 'Mode Demo');
+    showScreen('appShell');
+    setLoading(false);
+    renderAll();
+  }
+
+  function getActiveMonthData() {
+    return state.months[state.activeMonth];
+  }
+
+  function computeMonthStats(monthData) {
+    let omzet = 0, totalStor = 0, totalLaku = 0, totalStokAwal = 0, totalSisaStok = 0;
+    let emptyCount = 0, lowCount = 0;
+
+    for (const p of monthData.products) {
+      const awal = Math.max(0, Number(p.stokAwal) || 0);
+      const laku = Math.max(0, Number(p.laku) || 0);
+      const sisa = Math.max(0, awal - laku);
+      omzet += laku * (Number(p.jual) || 0);
+      totalStor += laku * (Number(p.stor) || 0);
+      totalLaku += laku;
+      totalStokAwal += awal;
+      totalSisaStok += sisa;
+      if (sisa === 0) emptyCount++;
+      else if (sisa === 1) lowCount++;
+    }
+
+    const marginJual = omzet - totalStor;
+    let cashIn = 0, cashOut = 0;
+    for (const tx of monthData.cashflows || []) {
+      const amt = Math.max(0, Number(tx.amount) || 0);
+      if (tx.type === 'in') cashIn += amt;
+      else cashOut += amt;
+    }
+
+    const totalMasuk = omzet + cashIn;
+    const totalKeluar = totalStor + cashOut;
+    const labaBersih = totalMasuk - totalKeluar;
+
+    return {
+      omzet, totalStor, marginJual, totalLaku, totalStokAwal, totalSisaStok,
+      productCount: monthData.products.length, emptyCount, lowCount,
+      cashIn, cashOut, totalMasuk, totalKeluar, labaBersih
+    };
+  }
+
+  // ================= THEME (DARK / LIGHT) =================
+  const SUN_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>`;
+  const MOON_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`;
+
+  function applyTheme(theme) {
+    const t = theme === 'light' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', t);
+    localStorage.setItem(THEME_KEY, t);
+
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) metaTheme.setAttribute('content', t === 'dark' ? '#050507' : '#F4F5F8');
+
+    const icon = t === 'dark' ? SUN_SVG : MOON_SVG;
+    $$('.theme-icon-slot').forEach((el) => (el.innerHTML = icon));
+    const label = $('.theme-label-text');
+    if (label) label.textContent = t === 'dark' ? 'Tema Terang' : 'Tema Gelap';
+  }
+
+  function toggleTheme() {
+    const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+    applyTheme(cur === 'dark' ? 'light' : 'dark');
+  }
+
+  // ================= NAVIGATION & TOAST =================
+  function switchTab(tabName) {
+    activeTab = tabName;
+    $$('.tab-panel').forEach((p) => p.classList.toggle('active', p.id === `tab-${tabName}`));
+    $$('.nav-btn, .bnav-btn').forEach((btn) => btn.classList.toggle('active', btn.dataset.tab === tabName));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    renderAll();
+  }
+
+  function showToast(msg, actionLabel, actionCb) {
+    const toast = $('#toast');
+    clearTimeout(toastTimer);
+    toast.innerHTML = `<span>${escHtml(msg)}</span>`;
+    if (actionLabel && typeof actionCb === 'function') {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = actionLabel;
+      btn.addEventListener('click', () => {
+        actionCb();
+        toast.classList.add('hidden');
+      });
+      toast.appendChild(btn);
+    }
+    toast.classList.remove('hidden');
+    toastTimer = setTimeout(() => toast.classList.add('hidden'), actionLabel ? 5500 : 2800);
+  }
+
+  // ================= MODALS =================
+  function openModal(id) { $(`#${id}`).classList.remove('hidden'); }
+  function closeModal(id) { $(`#${id}`).classList.add('hidden'); }
+
+  function openAccountModal() {
+    const isCloud = mode === 'cloud' && currentUser;
+    $('#accEmailLabel').textContent = isCloud ? currentUser.email : 'Mode Demo (Offline)';
+    const planLabel = activeTenant?.plan === 'pro' ? 'Pro' : 'Gratis';
+    $('#accPlanLabel').textContent = isCloud
+      ? `Paket: ${planLabel} • Tersinkronisasi Cloud`
+      : 'Data tersimpan lokal di browser ini';
+    $('#settingStoreName').value = state?.storeName || 'Toko Saya';
+    $('#btnLogout').textContent = isCloud ? 'Keluar Akun (Logout)' : 'Kembali ke Halaman Login';
+    openModal('accountModal');
+  }
+
+  function openProductModal(product = null) {
+    $('#productModalTitle').textContent = product ? 'Ubah Data Produk' : 'Tambah Produk Baru';
+    $('#prodId').value = product ? product.id : '';
+    $('#prodName').value = product ? product.name : '';
+    $('#prodCategory').value = product ? product.category : 'Herbal & Umum';
+    $('#prodStor').value = product ? product.stor : '';
+    $('#prodJual').value = product ? product.jual : '';
+    $('#prodStokAwal').value = product ? product.stokAwal : '';
+    $('#prodLaku').value = product ? product.laku : 0;
+    updateMarginPreview();
+    openModal('productModal');
+    setTimeout(() => $('#prodName').focus(), 40);
+  }
+
+  function updateMarginPreview() {
+    const diff = (Number($('#prodJual').value) || 0) - (Number($('#prodStor').value) || 0);
+    $('#prodMarginPreview').innerHTML = `Estimasi laba per pcs: <strong>${formatRp(diff)}</strong>`;
+  }
+
+  function openCashModal() {
+    $('#cashForm').reset();
+    $('#cashDate').value = todayISO();
+    openModal('cashModal');
+    setTimeout(() => $('#cashAmount').focus(), 40);
+  }
+
+  function openNewMonthModal() {
+    const [y, m] = state.activeMonth.split('-').map(Number);
+    const nextDate = new Date(y, m, 1);
+    const nextKey = `${nextDate.getFullYear()}-${String(nextDate.getMonth() + 1).padStart(2, '0')}`;
+    $('#newMonthInput').value = nextKey;
+    $('#carryOverStock').checked = true;
+    openModal('newMonthModal');
+  }
+
+  // ================= MUTATIONS (OPTIMISTIC + CLOUD SYNC) =================
+  function adjustSold(productId, delta) {
+    const md = getActiveMonthData();
+    const p = md.products.find((item) => item.id === productId);
+    if (!p) return;
+
+    const nextLaku = p.laku + delta;
+    if (nextLaku < 0) return;
+    if (nextLaku > p.stokAwal) {
+      showToast(`Stok ${p.name} sudah habis! Tambah stok awal di menu Edit jika ada restock.`);
+      return;
+    }
+
+    p.laku = nextLaku;
+    renderAll();
+
+    if (mode === 'demo') {
+      saveDemoState();
+      return;
+    }
+
+    // Debounced cloud sync per product so rapid taps send 1 clean UPDATE
+    setSyncBadge('syncing', 'Menyimpan...');
+    clearTimeout(soldSyncTimers.get(productId));
+    soldSyncTimers.set(productId, setTimeout(async () => {
+      const { error } = await sb
+        .from('products')
+        .update({ barang_laku: p.laku, updated_at: new Date().toISOString() })
+        .eq('id', productId)
+        .eq('tenant_id', activeTenant.id);
+      if (error) {
+        showToast('Gagal menyimpan perubahan: ' + error.message);
+        setSyncBadge('demo', 'Gagal Sync');
+      } else {
+        setSyncBadge('', 'Cloud ✓');
+      }
+    }, 350));
+  }
+
+  async function saveProductFromForm() {
+    const id = $('#prodId').value;
+    const name = $('#prodName').value.trim();
+    const category = $('#prodCategory').value.trim() || 'Herbal & Umum';
+    const stor = Math.max(0, Number($('#prodStor').value) || 0);
+    const jual = Math.max(0, Number($('#prodJual').value) || 0);
+    const stokAwal = Math.max(0, Math.round(Number($('#prodStokAwal').value) || 0));
+    let laku = Math.max(0, Math.round(Number($('#prodLaku').value) || 0));
+
+    if (!name) return;
+    if (laku > stokAwal) laku = stokAwal;
+
+    const md = getActiveMonthData();
+
+    if (mode === 'demo') {
+      if (id) {
+        const ex = md.products.find((p) => p.id === id);
+        if (ex) Object.assign(ex, { name, category, stor, jual, stokAwal, laku });
+        showToast(`"${name}" diperbarui.`);
+      } else {
+        md.products.push({ id: uid(), name, category, stor, jual, stokAwal, laku, sortOrder: md.products.length });
+        showToast(`"${name}" ditambahkan.`);
+      }
+      saveDemoState();
+      closeModal('productModal');
+      renderAll();
+      return;
+    }
+
+    setSyncBadge('syncing', 'Menyimpan...');
+    if (id) {
+      const { error } = await sb
+        .from('products')
+        .update({ name, category, harga_stor: stor, harga_jual: jual, stok_awal: stokAwal, barang_laku: laku, updated_at: new Date().toISOString() })
+        .eq('id', id)
+        .eq('tenant_id', activeTenant.id);
+      if (error) {
+        showToast('Gagal mengubah produk: ' + error.message);
+        setSyncBadge('', 'Cloud ✓');
+        return;
+      }
+      const ex = md.products.find((p) => p.id === id);
+      if (ex) Object.assign(ex, { name, category, stor, jual, stokAwal, laku });
+      showToast(`"${name}" diperbarui.`);
+    } else {
+      const { data, error } = await sb
+        .from('products')
+        .insert({
+          tenant_id: activeTenant.id,
+          month_id: md.id,
+          name, category,
+          harga_stor: stor,
+          harga_jual: jual,
+          stok_awal: stokAwal,
+          barang_laku: laku,
+          sort_order: md.products.length
+        })
+        .select()
+        .single();
+      if (error) {
+        showToast('Gagal menambah produk: ' + error.message);
+        setSyncBadge('', 'Cloud ✓');
+        return;
+      }
+      md.products.push({ id: data.id, name, category, stor, jual, stokAwal, laku, sortOrder: data.sort_order });
+      showToast(`"${name}" ditambahkan.`);
+    }
+    setSyncBadge('', 'Cloud ✓');
+    closeModal('productModal');
+    renderAll();
+  }
+
+  async function deleteProduct(productId) {
+    const md = getActiveMonthData();
+    const idx = md.products.findIndex((item) => item.id === productId);
+    if (idx === -1) return;
+
+    const removed = md.products[idx];
+    if (!confirm(`Hapus produk "${removed.name}" dari daftar bulan ini?`)) return;
+
+    md.products.splice(idx, 1);
+    lastDeletedProduct = { monthKey: state.activeMonth, monthId: md.id, index: idx, product: removed };
+    renderAll();
+
+    if (mode === 'demo') {
+      saveDemoState();
+    } else {
+      setSyncBadge('syncing', 'Menghapus...');
+      const { error } = await sb.from('products').delete().eq('id', productId).eq('tenant_id', activeTenant.id);
+      setSyncBadge('', 'Cloud ✓');
+      if (error) {
+        md.products.splice(idx, 0, removed);
+        renderAll();
+        showToast('Gagal menghapus: ' + error.message);
+        return;
+      }
+    }
+
+    showToast(`"${removed.name}" dihapus.`, 'Batalkan', async () => {
+      if (!lastDeletedProduct || !state.months[lastDeletedProduct.monthKey]) return;
+      const target = lastDeletedProduct;
+      lastDeletedProduct = null;
+      const list = state.months[target.monthKey].products;
+
+      if (mode === 'demo') {
+        list.splice(target.index, 0, target.product);
+        saveDemoState();
+        renderAll();
+        showToast('Produk dikembalikan.');
+      } else {
+        setSyncBadge('syncing', 'Mengembalikan...');
+        const p = target.product;
+        const { data, error } = await sb.from('products').insert({
+          tenant_id: activeTenant.id,
+          month_id: target.monthId,
+          name: p.name,
+          category: p.category,
+          harga_stor: p.stor,
+          harga_jual: p.jual,
+          stok_awal: p.stokAwal,
+          barang_laku: p.laku,
+          sort_order: p.sortOrder || target.index
+        }).select().single();
+        setSyncBadge('', 'Cloud ✓');
+        if (!error && data) {
+          list.splice(target.index, 0, { ...p, id: data.id });
+          renderAll();
+          showToast('Produk dikembalikan.');
+        }
+      }
+    });
+  }
+
+  async function addCashflowFromForm() {
+    const type = document.querySelector('input[name="cashType"]:checked').value;
+    const amount = Math.max(0, Math.round(Number($('#cashAmount').value) || 0));
+    const desc = $('#cashDesc').value.trim();
+    const date = $('#cashDate').value || todayISO();
+    if (!amount || !desc) return;
+
+    const md = getActiveMonthData();
+    if (!md.cashflows) md.cashflows = [];
+
+    if (mode === 'demo') {
+      md.cashflows.push({ id: uid(), type, amount, desc, date });
+      saveDemoState();
+      closeModal('cashModal');
+      renderAll();
+      showToast('Catatan kas tersimpan.');
+      return;
+    }
+
+    setSyncBadge('syncing', 'Menyimpan...');
+    const { data, error } = await sb
+      .from('cashflows')
+      .insert({ tenant_id: activeTenant.id, month_id: md.id, type, amount, description: desc, tx_date: date })
+      .select()
+      .single();
+    setSyncBadge('', 'Cloud ✓');
+    if (error) {
+      showToast('Gagal menyimpan kas: ' + error.message);
+      return;
+    }
+    md.cashflows.push({ id: data.id, type, amount, desc, date });
+    closeModal('cashModal');
+    renderAll();
+    showToast('Catatan kas tersimpan.');
+  }
+
+  async function deleteCashflow(txId) {
+    const md = getActiveMonthData();
+    const prev = [...(md.cashflows || [])];
+    md.cashflows = prev.filter((t) => t.id !== txId);
+    renderAll();
+
+    if (mode === 'demo') {
+      saveDemoState();
+      showToast('Catatan kas dihapus.');
+      return;
+    }
+
+    setSyncBadge('syncing', 'Menghapus...');
+    const { error } = await sb.from('cashflows').delete().eq('id', txId).eq('tenant_id', activeTenant.id);
+    setSyncBadge('', 'Cloud ✓');
+    if (error) {
+      md.cashflows = prev;
+      renderAll();
+      showToast('Gagal menghapus kas: ' + error.message);
+    } else {
+      showToast('Catatan kas dihapus.');
+    }
+  }
+
+  async function toggleStorPaid() {
+    const md = getActiveMonthData();
+    md.storPaid = !md.storPaid;
+    md.storPaidAt = md.storPaid ? todayISO() : null;
+    renderAll();
+
+    if (mode === 'demo') {
+      saveDemoState();
+    } else {
+      setSyncBadge('syncing', 'Menyimpan...');
+      const { error } = await sb
+        .from('months')
+        .update({ stor_paid: md.storPaid, stor_paid_at: md.storPaidAt })
+        .eq('id', md.id)
+        .eq('tenant_id', activeTenant.id);
+      setSyncBadge('', 'Cloud ✓');
+      if (error) {
+        showToast('Gagal update status setor: ' + error.message);
+        return;
+      }
+    }
+    showToast(md.storPaid ? 'Uang stor ditandai sudah disetor.' : 'Status stor dikembalikan ke belum disetor.');
+  }
+
+  async function createNewMonth(key, carry) {
+    if (state.months[key]) {
+      state.activeMonth = key;
+      saveDemoState();
+      closeModal('newMonthModal');
+      renderAll();
+      showToast(`Berpindah ke ${formatMonthLabel(key)} (sudah ada).`);
+      return;
+    }
+
+    const source = getActiveMonthData();
+    const prepared = source.products.map((p, idx) => ({
+      name: p.name,
+      category: p.category,
+      stor: p.stor,
+      jual: p.jual,
+      stokAwal: carry ? Math.max(0, p.stokAwal - p.laku) : p.stokAwal,
+      laku: 0,
+      sortOrder: idx
+    }));
+
+    if (mode === 'demo') {
+      state.months[key] = {
+        id: uid(),
+        products: prepared.map((p) => ({ ...p, id: uid() })),
+        cashflows: [],
+        storPaid: false,
+        storPaidAt: null
+      };
+      state.activeMonth = key;
+      saveDemoState();
+      closeModal('newMonthModal');
+      renderAll();
+      showToast(`Bulan baru ${formatMonthLabel(key)} siap digunakan!`);
+      return;
+    }
+
+    setSyncBadge('syncing', 'Membuat bulan...');
+    const { data: monthRow, error: mErr } = await sb
+      .from('months')
+      .insert({ tenant_id: activeTenant.id, month_key: key })
+      .select()
+      .single();
+    if (mErr) {
+      setSyncBadge('', 'Cloud ✓');
+      showToast('Gagal membuat bulan baru: ' + mErr.message);
+      return;
+    }
+
+    let insertedProducts = [];
+    if (prepared.length > 0) {
+      const { data: pRows, error: pErr } = await sb
+        .from('products')
+        .insert(prepared.map((p) => ({
+          tenant_id: activeTenant.id,
+          month_id: monthRow.id,
+          name: p.name,
+          category: p.category,
+          harga_stor: p.stor,
+          harga_jual: p.jual,
+          stok_awal: p.stokAwal,
+          barang_laku: 0,
+          sort_order: p.sortOrder
+        })))
+        .select();
+      if (pErr) {
+        showToast('Bulan dibuat, tetapi produk gagal disalin: ' + pErr.message);
+      } else {
+        insertedProducts = (pRows || []).map((p) => ({
+          id: p.id,
+          name: p.name,
+          category: p.category,
+          stor: p.harga_stor,
+          jual: p.harga_jual,
+          stokAwal: p.stok_awal,
+          laku: p.barang_laku,
+          sortOrder: p.sort_order
+        }));
+      }
+    }
+
+    state.months[key] = {
+      id: monthRow.id,
+      products: insertedProducts,
+      cashflows: [],
+      storPaid: false,
+      storPaidAt: null
+    };
+    state.activeMonth = key;
+    setSyncBadge('', 'Cloud ✓');
+    closeModal('newMonthModal');
+    renderAll();
+    showToast(`Bulan baru ${formatMonthLabel(key)} siap digunakan!`);
+  }
+
+  async function renameStore(newName) {
+    const clean = newName.trim();
+    if (!clean) return;
+    state.storeName = clean;
+    if (mode === 'cloud' && activeTenant) {
+      setSyncBadge('syncing', 'Menyimpan...');
+      const { error } = await sb
+        .from('tenants')
+        .update({ name: clean, updated_at: new Date().toISOString() })
+        .eq('id', activeTenant.id);
+      setSyncBadge('', 'Cloud ✓');
+      if (error) {
+        showToast('Gagal mengubah nama toko: ' + error.message);
+        return;
+      }
+      activeTenant.name = clean;
+    } else {
+      saveDemoState();
+    }
+    closeModal('accountModal');
+    renderAll();
+    showToast('Nama toko diperbarui.');
+  }
+
+  // ================= RENDERING =================
+  function renderBrandAndAccount() {
+    const store = state?.storeName || 'YSTD StockTracker';
+    $('#sidebarStoreName').textContent = store;
+    $('#dashboardStoreTitle').textContent = store;
+    $('#avatarInitials').textContent = getInitials(store);
+    $('#lblRestoreJson').classList.toggle('hidden', mode === 'cloud');
+    $('#backupDesc').textContent = mode === 'cloud'
+      ? 'Data otomatis tersimpan aman di Cloud Supabase. Anda juga bisa mengunduh salinan backup (.json).'
+      : 'Mode Demo: data tersimpan di browser perangkat ini. Anda bisa mencadangkan atau memulihkan file backup kapan saja.';
+  }
+
+  function renderMonthSelector() {
+    const sel = $('#monthSelect');
+    const keys = Object.keys(state.months).sort().reverse();
+    sel.innerHTML = keys
+      .map((k) => `<option value="${k}" ${k === state.activeMonth ? 'selected' : ''}>${formatMonthLabel(k)}</option>`)
+      .join('');
+  }
+
+  function renderDashboard() {
+    const md = getActiveMonthData();
+    const stats = computeMonthStats(md);
+    const label = formatMonthLabel(state.activeMonth);
+
+    $('#dashboardSubtitle').textContent = `YSTD StockTracker • Periode ${label}`;
+    $('#kpiOmzet').textContent = formatRpCompact(stats.omzet);
+    $('#kpiLakuCount').textContent = `${stats.totalLaku} pcs terjual`;
+
+    $('#kpiProfit').textContent = formatRpCompact(stats.labaBersih);
+    $('#kpiProfitSub').textContent = stats.cashOut > 0 || stats.cashIn > 0
+      ? `Margin ${formatRpCompact(stats.marginJual)}`
+      : `Margin bersih penjualan`;
+
+    $('#kpiSisaStok').textContent = `${stats.totalSisaStok} pcs`;
+    $('#kpiProdukCount').textContent = `${stats.productCount} jenis produk`;
+
+    $('#kpiTotalStor').textContent = formatRpCompact(stats.totalStor);
+    $('#kpiKasSaldo').textContent = md.storPaid ? 'Status: Sudah disetor ✓' : 'Modal barang laku';
+
+    const banner = $('#lowStockBanner');
+    if (stats.emptyCount > 0 || stats.lowCount > 0) {
+      const parts = [];
+      if (stats.emptyCount > 0) parts.push(`<strong>${stats.emptyCount} produk stok habis</strong>`);
+      if (stats.lowCount > 0) parts.push(`<strong>${stats.lowCount} produk tersisa 1 pcs</strong>`);
+      banner.innerHTML = `
+        <span>Perhatian Stok: ${parts.join(' &bull; ')}</span>
+        <button type="button" class="text-link-btn" id="btnFilterLowStock">Lihat Stok Tipis &rarr;</button>
+      `;
+      banner.classList.remove('hidden');
+      $('#btnFilterLowStock').addEventListener('click', () => {
+        $('#statusFilter').value = 'low';
+        switchTab('stock');
+      });
+    } else {
+      banner.classList.add('hidden');
+    }
+
+    const q = ($('#dashboardSearch').value || '').trim().toLowerCase();
+    let list = md.products;
+    if (q) {
+      list = list.filter((p) => p.name.toLowerCase().includes(q) || (p.category || '').toLowerCase().includes(q));
+    } else {
+      list = [...list].sort((a, b) => b.laku - a.laku || (b.stokAwal - b.laku) - (a.stokAwal - a.laku)).slice(0, 12);
+    }
+
+    const wrap = $('#quickSellList');
+    if (list.length === 0) {
+      wrap.innerHTML = md.products.length === 0
+        ? `<div class="empty-state">Belum ada produk di bulan ini. Ketuk tombol <strong>+</strong> di kanan atas untuk menambah produk pertama Anda.</div>`
+        : `<div class="empty-state">Tidak ada produk yang cocok dengan pencarian "${escHtml(q)}".</div>`;
+      return;
+    }
+
+    wrap.innerHTML = list.map((p) => {
+      const sisa = Math.max(0, p.stokAwal - p.laku);
+      const pillClass = sisa === 0 ? 'empty' : sisa === 1 ? 'low' : '';
+      const pillText = sisa === 0 ? 'Habis' : `Sisa ${sisa}`;
+      return `
+        <div class="quick-item">
+          <div class="quick-info">
+            <div class="quick-name" title="${escHtml(p.name)}">${escHtml(p.name)}</div>
+            <div class="quick-meta">
+              <span>Jual ${formatRp(p.jual)}</span>
+              <span class="stock-pill ${pillClass}">${pillText}</span>
+            </div>
+          </div>
+          <div class="stepper" aria-label="Atur barang laku ${escHtml(p.name)}">
+            <button type="button" class="step-btn minus" data-step="-1" data-id="${p.id}" ${p.laku <= 0 ? 'disabled' : ''} aria-label="Kurangi laku">&minus;</button>
+            <span class="step-val">${p.laku}</span>
+            <button type="button" class="step-btn plus" data-step="1" data-id="${p.id}" ${sisa <= 0 ? 'disabled' : ''} aria-label="Tambah laku">+</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function renderCategoryFilter() {
+    const md = getActiveMonthData();
+    const sel = $('#categoryFilter');
+    const prev = sel.value;
+    const cats = [...new Set(md.products.map((p) => p.category || 'Lainnya'))];
+    sel.innerHTML = `<option value="all">Semua Kategori (${md.products.length})</option>` +
+      cats.map((c) => `<option value="${escHtml(c)}">${escHtml(c)}</option>`).join('');
+    if (cats.includes(prev)) sel.value = prev;
+
+    const dl = $('#categorySuggestions');
+    if (dl) dl.innerHTML = cats.map((c) => `<option value="${escHtml(c)}"></option>`).join('');
+  }
+
+  function getFilteredProducts() {
+    const md = getActiveMonthData();
+    const q = ($('#stockSearch').value || '').trim().toLowerCase();
+    const cat = $('#categoryFilter').value;
+    const status = $('#statusFilter').value;
+
+    return md.products.filter((p) => {
+      if (q && !p.name.toLowerCase().includes(q) && !(p.category || '').toLowerCase().includes(q)) return false;
+      if (cat !== 'all' && (p.category || 'Lainnya') !== cat) return false;
+      const sisa = Math.max(0, p.stokAwal - p.laku);
+      if (status === 'sold' && p.laku <= 0) return false;
+      if (status === 'low' && sisa > 1) return false;
+      if (status === 'empty' && sisa !== 0) return false;
+      return true;
+    });
+  }
+
+  function renderStock() {
+    renderCategoryFilter();
+    const items = getFilteredProducts();
+
+    const cardsWrap = $('#stockCardsWrap');
+    const tableWrap = $('#stockTableWrap');
+    cardsWrap.classList.toggle('hidden', stockViewMode !== 'cards');
+    tableWrap.classList.toggle('hidden', stockViewMode !== 'table');
+
+    if (items.length === 0) {
+      cardsWrap.innerHTML = `<div class="empty-state">Belum ada produk sesuai filter. Klik <strong>+ Tambah Produk</strong> untuk menambahkan.</div>`;
+      $('#stockTableBody').innerHTML = `<tr><td colspan="9" class="center" style="padding:28px;color:var(--text-muted)">Tidak ada produk sesuai filter.</td></tr>`;
+      $('#stockTableFoot').innerHTML = '';
+      return;
+    }
+
+    if (stockViewMode === 'cards') {
+      cardsWrap.innerHTML = items.map((p) => {
+        const sisa = Math.max(0, p.stokAwal - p.laku);
+        const totalStor = p.laku * p.stor;
+        const laba = p.laku * (p.jual - p.stor);
+        const pillClass = sisa === 0 ? 'empty' : sisa === 1 ? 'low' : '';
+        return `
+          <article class="prod-card">
+            <div class="prod-card-top">
+              <div>
+                <span class="prod-cat">${escHtml(p.category || 'Umum')} &bull; <span class="stock-pill ${pillClass}">Sisa ${sisa} / ${p.stokAwal}</span></span>
+                <h3 class="prod-title">${escHtml(p.name)}</h3>
+              </div>
+              <div class="prod-actions">
+                <button type="button" class="mini-icon-btn" data-edit="${p.id}" title="Edit / Restock" aria-label="Edit ${escHtml(p.name)}">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                </button>
+                <button type="button" class="mini-icon-btn danger" data-del="${p.id}" title="Hapus produk" aria-label="Hapus ${escHtml(p.name)}">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="prod-metrics">
+              <div><span class="pm-label">Harga Stor</span><span class="pm-val">${formatRp(p.stor)}</span></div>
+              <div><span class="pm-label">Harga Jual</span><span class="pm-val">${formatRp(p.jual)}</span></div>
+              <div><span class="pm-label">Laba Terjual</span><span class="pm-val text-green">${laba > 0 ? formatRp(laba) : '-'}</span></div>
+            </div>
+
+            <div class="prod-card-bottom">
+              <div class="prod-stor-total">
+                <small>Total Uang (Stor)</small>
+                <strong>${totalStor > 0 ? formatRp(totalStor) : 'Rp -'}</strong>
+              </div>
+              <div class="stepper">
+                <button type="button" class="step-btn minus" data-step="-1" data-id="${p.id}" ${p.laku <= 0 ? 'disabled' : ''}>&minus;</button>
+                <span class="step-val" title="Barang Laku">${p.laku}</span>
+                <button type="button" class="step-btn plus" data-step="1" data-id="${p.id}" ${sisa <= 0 ? 'disabled' : ''}>+</button>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+    } else {
+      let sumAwal = 0, sumLaku = 0, sumAkhir = 0, sumStor = 0, sumLaba = 0;
+      let lastCat = null;
+      const rows = [];
+
+      for (const p of items) {
+        const cat = p.category || 'Umum';
+        if (cat !== lastCat) {
+          rows.push(`<tr class="cat-divider"><td colspan="9">${escHtml(cat)}</td></tr>`);
+          lastCat = cat;
+        }
+        const sisa = Math.max(0, p.stokAwal - p.laku);
+        const totalStor = p.laku * p.stor;
+        const laba = p.laku * (p.jual - p.stor);
+
+        sumAwal += p.stokAwal; sumLaku += p.laku; sumAkhir += sisa; sumStor += totalStor; sumLaba += laba;
+
+        rows.push(`
+          <tr>
+            <td><strong>${escHtml(p.name)}</strong></td>
+            <td class="num">${formatRp(p.stor)}</td>
+            <td class="num">${formatRp(p.jual)}</td>
+            <td class="num">${p.stokAwal}</td>
+            <td class="center">
+              <div class="table-stepper">
+                <button type="button" class="table-step-btn" data-step="-1" data-id="${p.id}" ${p.laku <= 0 ? 'disabled' : ''}>&minus;</button>
+                <span style="min-width:22px;display:inline-block;font-weight:800">${p.laku}</span>
+                <button type="button" class="table-step-btn plus" data-step="1" data-id="${p.id}" ${sisa <= 0 ? 'disabled' : ''}>+</button>
+              </div>
+            </td>
+            <td class="num"><span class="stock-pill ${sisa === 0 ? 'empty' : sisa === 1 ? 'low' : ''}">${sisa}</span></td>
+            <td class="num"><strong>${totalStor > 0 ? formatRp(totalStor) : 'Rp -'}</strong></td>
+            <td class="num text-green">${laba > 0 ? formatRp(laba) : '-'}</td>
+            <td class="center">
+              <div class="prod-actions" style="justify-content:center">
+                <button type="button" class="mini-icon-btn" data-edit="${p.id}" title="Edit">&#9998;</button>
+                <button type="button" class="mini-icon-btn danger" data-del="${p.id}" title="Hapus">&times;</button>
+              </div>
+            </td>
+          </tr>
+        `);
+      }
+
+      $('#stockTableBody').innerHTML = rows.join('');
+      $('#stockTableFoot').innerHTML = `
+        <tr>
+          <td colspan="3">TOTAL (${items.length} produk)</td>
+          <td class="num">${sumAwal}</td>
+          <td class="center">${sumLaku}</td>
+          <td class="num">${sumAkhir}</td>
+          <td class="num">${formatRp(sumStor)}</td>
+          <td class="num text-green">${formatRp(sumLaba)}</td>
+          <td></td>
+        </tr>
+      `;
+    }
+  }
+
+  function renderCashflow() {
+    const md = getActiveMonthData();
+    const stats = computeMonthStats(md);
+
+    $('#cfTotalIn').textContent = formatRp(stats.totalMasuk);
+    $('#cfInDetail').textContent = `Omzet ${formatRp(stats.omzet)} + Lainnya ${formatRp(stats.cashIn)}`;
+
+    $('#cfTotalOut').textContent = formatRp(stats.totalKeluar);
+    $('#cfOutDetail').textContent = `Stor ${formatRp(stats.totalStor)} + Pengeluaran ${formatRp(stats.cashOut)}`;
+
+    $('#cfNetBalance').textContent = formatRp(stats.labaBersih);
+
+    $('#cfAutoOmzet').textContent = formatRp(stats.omzet);
+    $('#cfAutoStor').textContent = formatRp(stats.totalStor);
+    $('#cfAutoMargin').textContent = formatRp(stats.marginJual);
+
+    const storBtn = $('#btnMarkStorPaid');
+    storBtn.textContent = md.storPaid ? '✓ Sudah Disetor (Batal)' : 'Tandai Sudah Setor';
+    storBtn.style.borderColor = md.storPaid ? 'var(--accent-green)' : '';
+
+    let txs = [...(md.cashflows || [])].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    if (cashFilter !== 'all') txs = txs.filter((t) => t.type === cashFilter);
+
+    const wrap = $('#cashflowList');
+    if (txs.length === 0) {
+      wrap.innerHTML = `<div class="empty-state">Belum ada catatan pemasukan atau pengeluaran tambahan bulan ini.<br/>Ketuk <strong>+ Catat Kas</strong> jika ada biaya operasional seperti plastik, ongkir, dll.</div>`;
+      return;
+    }
+
+    wrap.innerHTML = txs.map((tx) => {
+      const isIn = tx.type === 'in';
+      return `
+        <div class="tx-item">
+          <div class="tx-left">
+            <div class="tx-icon ${isIn ? 'in' : 'out'}">${isIn ? '+' : '&minus;'}</div>
+            <div>
+              <div class="tx-desc">${escHtml(tx.desc)}</div>
+              <div class="tx-date">${escHtml(tx.date || '')} &bull; ${isIn ? 'Pemasukan' : 'Pengeluaran'}</div>
+            </div>
+          </div>
+          <div class="tx-right">
+            <span class="tx-amount ${isIn ? 'in' : 'out'}">${isIn ? '+' : '-'}${formatRp(tx.amount)}</span>
+            <button type="button" class="mini-icon-btn danger" data-del-tx="${tx.id}" title="Hapus catatan" aria-label="Hapus catatan">&times;</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function renderRecap() {
+    const md = getActiveMonthData();
+    const stats = computeMonthStats(md);
+    const label = formatMonthLabel(state.activeMonth);
+
+    $('#recapMonthTitle').textContent = `Ringkasan ${label}`;
+    $('#printTitle').textContent = `${state.storeName || 'YSTD StockTracker'} — Laporan Rekap Bulanan`;
+    $('#printPeriodLabel').textContent = `Periode: ${label} • YSTD StockTracker • Dicetak ${new Date().toLocaleDateString('id-ID')}`;
+
+    const keys = Object.keys(state.months).sort();
+    const series = keys.map((k) => ({ key: k, stats: computeMonthStats(state.months[k]) }));
+    const maxVal = Math.max(10000, ...series.map((s) => Math.max(s.stats.omzet, s.stats.totalStor, Math.abs(s.stats.labaBersih))));
+
+    $('#monthlyChart').innerHTML = series.map((s) => {
+      const hOmzet = Math.max(4, Math.round((s.stats.omzet / maxVal) * 130));
+      const hStor = Math.max(4, Math.round((s.stats.totalStor / maxVal) * 130));
+      const hLaba = Math.max(4, Math.round((Math.max(0, s.stats.labaBersih) / maxVal) * 130));
+      return `
+        <div class="chart-group ${s.key === state.activeMonth ? 'active' : ''}" data-pick-month="${s.key}" style="cursor:pointer" title="Klik untuk lihat ${formatMonthLabel(s.key)}">
+          <div class="chart-bars">
+            <div class="bar lime" style="height:${hOmzet}px" title="Omzet: ${formatRp(s.stats.omzet)}"></div>
+            <div class="bar teal" style="height:${hStor}px" title="Stor: ${formatRp(s.stats.totalStor)}"></div>
+            <div class="bar green" style="height:${hLaba}px" title="Laba: ${formatRp(s.stats.labaBersih)}"></div>
+          </div>
+          <span class="chart-label">${formatShortMonth(s.key)}</span>
+        </div>
+      `;
+    }).join('');
+
+    $('#recapSummaryList').innerHTML = `
+      <div class="recap-dl-row"><dt>Total Jenis Produk</dt><dd>${stats.productCount} produk</dd></div>
+      <div class="recap-dl-row"><dt>Total Barang Terjual</dt><dd>${stats.totalLaku} pcs</dd></div>
+      <div class="recap-dl-row"><dt>Total Sisa Stok Akhir</dt><dd>${stats.totalSisaStok} pcs</dd></div>
+      <div class="recap-dl-row"><dt>Total Penjualan (Omzet)</dt><dd>${formatRp(stats.omzet)}</dd></div>
+      <div class="recap-dl-row"><dt>Total Uang Stor (Modal Laku)</dt><dd>${formatRp(stats.totalStor)} ${md.storPaid ? '(Lunas)' : ''}</dd></div>
+      <div class="recap-dl-row"><dt>Margin Penjualan</dt><dd>${formatRp(stats.marginJual)}</dd></div>
+      <div class="recap-dl-row"><dt>Pemasukan Kas Lain</dt><dd>+${formatRp(stats.cashIn)}</dd></div>
+      <div class="recap-dl-row"><dt>Pengeluaran Kas Lain</dt><dd>-${formatRp(stats.cashOut)}</dd></div>
+      <div class="recap-dl-row"><dt>Laba / Saldo Bersih Bulan Ini</dt><dd class="text-green">${formatRp(stats.labaBersih)}</dd></div>
+    `;
+
+    const sold = md.products.filter((p) => p.laku > 0).sort((a, b) => b.laku - a.laku || (b.laku * b.jual) - (a.laku * a.jual));
+    const topWrap = $('#topProductsList');
+    if (sold.length === 0) {
+      topWrap.innerHTML = `<div class="empty-state">Belum ada produk yang terjual bulan ini.</div>`;
+    } else {
+      topWrap.innerHTML = sold.slice(0, 5).map((p, i) => `
+        <div class="top-row">
+          <span class="top-rank">${i + 1}</span>
+          <div class="top-info">
+            <div class="top-name">${escHtml(p.name)}</div>
+            <div class="top-sub">${p.laku} pcs laku &bull; Stor ${formatRp(p.laku * p.stor)}</div>
+          </div>
+          <strong class="text-green">+${formatRp(p.laku * (p.jual - p.stor))}</strong>
+        </div>
+      `).join('');
+    }
+
+    const tbody = $('#recapTableBody');
+    const tfoot = $('#recapTableFoot');
+    if (sold.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="9" class="center" style="padding:24px;color:var(--text-muted)">Belum ada barang terjual pada bulan ini.</td></tr>`;
+      tfoot.innerHTML = '';
+    } else {
+      tbody.innerHTML = sold.map((p) => {
+        const sisa = Math.max(0, p.stokAwal - p.laku);
+        const totStor = p.laku * p.stor;
+        const totOmzet = p.laku * p.jual;
+        return `
+          <tr>
+            <td><strong>${escHtml(p.name)}</strong></td>
+            <td class="num">${formatRp(p.stor)}</td>
+            <td class="num">${formatRp(p.jual)}</td>
+            <td class="num">${p.stokAwal}</td>
+            <td class="num"><strong>${p.laku}</strong></td>
+            <td class="num">${sisa}</td>
+            <td class="num"><strong>${formatRp(totStor)}</strong></td>
+            <td class="num">${formatRp(totOmzet)}</td>
+            <td class="num text-green">${formatRp(totOmzet - totStor)}</td>
+          </tr>
+        `;
+      }).join('');
+
+      tfoot.innerHTML = `
+        <tr>
+          <td colspan="4">TOTAL PENJUALAN (${sold.length} produk laku)</td>
+          <td class="num">${stats.totalLaku}</td>
+          <td class="num"></td>
+          <td class="num">${formatRp(stats.totalStor)}</td>
+          <td class="num">${formatRp(stats.omzet)}</td>
+          <td class="num text-green">${formatRp(stats.marginJual)}</td>
+        </tr>
+      `;
+    }
+  }
+
+  function renderAll() {
+    if (!state) return;
+    renderBrandAndAccount();
+    renderMonthSelector();
+    renderDashboard();
+    renderStock();
+    renderCashflow();
+    renderRecap();
+  }
+
+  // ================= EXPORT / BACKUP / SEED =================
+  function exportCSV() {
+    const md = getActiveMonthData();
+    const stats = computeMonthStats(md);
+    const label = formatMonthLabel(state.activeMonth);
+    const store = state.storeName || 'YSTD StockTracker';
+
+    const lines = [
+      [`${store} (YSTD StockTracker) - Rekap Bulanan`, label],
+      [],
+      ['PRODUK', 'KATEGORI', 'HARGA STOR', 'HARGA JUAL', 'STOK AWAL', 'BARANG LAKU', 'STOK AKHIR', 'TOTAL UANG (STOR)', 'OMZET JUAL', 'LABA']
+    ];
+
+    for (const p of md.products) {
+      const sisa = Math.max(0, p.stokAwal - p.laku);
+      const totStor = p.laku * p.stor;
+      const totOmzet = p.laku * p.jual;
+      lines.push([p.name, p.category || 'Umum', p.stor, p.jual, p.stokAwal, p.laku, sisa, totStor, totOmzet, totOmzet - totStor]);
+    }
+
+    lines.push([]);
+    lines.push(['TOTAL', '', '', '', stats.totalStokAwal, stats.totalLaku, stats.totalSisaStok, stats.totalStor, stats.omzet, stats.marginJual]);
+    lines.push(['Pemasukan Kas Lain', '', '', '', '', '', '', '', stats.cashIn, '']);
+    lines.push(['Pengeluaran Kas Lain', '', '', '', '', '', '', '', stats.cashOut, '']);
+    lines.push(['LABA / SALDO BERSIH', '', '', '', '', '', '', '', '', stats.labaBersih]);
+
+    const csvText = '\uFEFF' + lines.map((row) =>
+      row.map((cell) => `"${String(cell ?? '').replace(/"/g, '""')}"`).join(',')
+    ).join('\r\n');
+
+    const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Rekap_YSTD_StockTracker_${state.activeMonth}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('File Excel (CSV) berhasil diunduh.');
+  }
+
+  function backupJSON() {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Backup_YSTD_StockTracker_${todayISO()}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('File backup (.json) berhasil diunduh.');
+  }
+
+  function restoreJSON(file) {
+    if (!file || mode !== 'demo') return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(reader.result);
+        if (!parsed || !parsed.months || typeof parsed.months !== 'object') throw new Error('Invalid');
+        state = parsed;
+        if (!state.months[state.activeMonth]) state.activeMonth = Object.keys(state.months).sort().pop();
+        saveDemoState();
+        renderAll();
+        showToast('Data berhasil dipulihkan!');
+      } catch {
+        showToast('Gagal memulihkan: file backup tidak valid.');
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  async function loadSeedProductsIntoActiveMonth() {
+    if (!confirm('Tambahkan 30 produk contoh ke bulan ini?')) return;
+    const md = getActiveMonthData();
+    if (mode === 'demo') {
+      state = createDefaultDemoState();
+      saveDemoState();
+      renderAll();
+      showToast('Data dikembalikan ke 30 produk contoh.');
+      return;
+    }
+
+    setSyncBadge('syncing', 'Menambah contoh...');
+    const startIdx = md.products.length;
+    const { data, error } = await sb
+      .from('products')
+      .insert(SEED_PRODUCTS.map((p, i) => ({
+        tenant_id: activeTenant.id,
+        month_id: md.id,
+        name: p.name,
+        category: p.category,
+        harga_stor: p.stor,
+        harga_jual: p.jual,
+        stok_awal: p.stokAwal,
+        barang_laku: p.laku,
+        sort_order: startIdx + i
+      })))
+      .select();
+    setSyncBadge('', 'Cloud ✓');
+    if (error) {
+      showToast('Gagal memuat contoh: ' + error.message);
+      return;
+    }
+    for (const p of (data || [])) {
+      md.products.push({
+        id: p.id, name: p.name, category: p.category,
+        stor: p.harga_stor, jual: p.harga_jual, stokAwal: p.stok_awal, laku: p.barang_laku, sortOrder: p.sort_order
+      });
+    }
+    renderAll();
+    showToast('30 produk contoh ditambahkan.');
+  }
+
+  // ================= AUTH ACTIONS =================
+  function updateAuthFormUI() {
+    const isSignup = authMode === 'signup';
+    $('#btnEmailSubmit').textContent = isSignup ? 'Daftar Akun Baru' : 'Masuk';
+    $('#authSwitchPrompt').textContent = isSignup ? 'Sudah punya akun?' : 'Belum punya akun?';
+    $('#btnToggleAuthMode').textContent = isSignup ? 'Masuk' : 'Daftar Gratis';
+    $('#authPassword').setAttribute('autocomplete', isSignup ? 'new-password' : 'current-password');
+    setAuthNotice('');
+  }
+
+  async function handleGoogleLogin() {
+    if (!sb) {
+      setAuthNotice('Konfigurasi Supabase belum diisi di config.js. Anda bisa langsung mencoba Mode Demo di bawah.');
+      return;
+    }
+    setAuthNotice('');
+    const { error } = await sb.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: window.location.origin + window.location.pathname }
+    });
+    if (error) setAuthNotice('Gagal login Google: ' + error.message);
+  }
+
+  async function handleEmailAuth(e) {
+    e.preventDefault();
+    if (!sb) {
+      setAuthNotice('Konfigurasi Supabase belum diisi di config.js. Silakan gunakan Mode Demo di bawah.');
+      return;
+    }
+    const email = $('#authEmail').value.trim();
+    const password = $('#authPassword').value;
+    if (!email || !password) return;
+
+    const btn = $('#btnEmailSubmit');
+    btn.disabled = true;
+    setAuthNotice('');
+
+    try {
+      if (authMode === 'signup') {
+        const { data, error } = await sb.auth.signUp({
+          email,
+          password,
+          options: { emailRedirectTo: window.location.origin + window.location.pathname }
+        });
+        if (error) throw error;
+        if (data.session) {
+          currentUser = data.session.user;
+          await loadCloudWorkspace();
+        } else {
+          setAuthNotice('Pendaftaran berhasil! Cek kotak masuk email Anda untuk verifikasi, lalu silakan masuk.', true);
+        }
+      } else {
+        const { data, error } = await sb.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+        currentUser = data.user;
+        await loadCloudWorkspace();
+      }
+    } catch (err) {
+      setAuthNotice(err.message || 'Gagal autentikasi. Periksa email & kata sandi Anda.');
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  async function handleLogout() {
+    closeModal('accountModal');
+    if (sb && mode === 'cloud') {
+      await sb.auth.signOut();
+    }
+    currentUser = null;
+    activeTenant = null;
+    state = null;
+    showScreen('authScreen');
+  }
+
+  // ================= EVENT BINDINGS =================
+  function bindEvents() {
+    $$('.nav-btn, .bnav-btn').forEach((btn) => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    document.addEventListener('click', (e) => {
+      const goto = e.target.closest('[data-goto]');
+      if (goto) { switchTab(goto.dataset.goto); return; }
+
+      const stepBtn = e.target.closest('[data-step]');
+      if (stepBtn) { adjustSold(stepBtn.dataset.id, Number(stepBtn.dataset.step)); return; }
+
+      const editBtn = e.target.closest('[data-edit]');
+      if (editBtn) {
+        const p = getActiveMonthData().products.find((item) => item.id === editBtn.dataset.edit);
+        if (p) openProductModal(p);
+        return;
+      }
+
+      const delBtn = e.target.closest('[data-del]');
+      if (delBtn) { deleteProduct(delBtn.dataset.del); return; }
+
+      const delTx = e.target.closest('[data-del-tx]');
+      if (delTx) { deleteCashflow(delTx.dataset.delTx); return; }
+
+      const pickMonth = e.target.closest('[data-pick-month]');
+      if (pickMonth) {
+        state.activeMonth = pickMonth.dataset.pickMonth;
+        saveDemoState();
+        renderAll();
+        return;
+      }
+
+      const closeBtn = e.target.closest('[data-close-modal]');
+      if (closeBtn) { closeModal(closeBtn.dataset.closeModal); return; }
+
+      if (e.target.classList.contains('modal-backdrop')) e.target.classList.add('hidden');
+    });
+
+    // Theme toggles
+    $('#btnThemeTop').addEventListener('click', toggleTheme);
+    $('#btnThemeSidebar').addEventListener('click', toggleTheme);
+    $('#btnThemeAuth').addEventListener('click', toggleTheme);
+
+    // Auth & Onboarding
+    $('#btnGoogleLogin').addEventListener('click', handleGoogleLogin);
+    $('#emailAuthForm').addEventListener('submit', handleEmailAuth);
+    $('#btnToggleAuthMode').addEventListener('click', () => {
+      authMode = authMode === 'signin' ? 'signup' : 'signin';
+      updateAuthFormUI();
+    });
+    $('#btnEnterDemo').addEventListener('click', enterDemoMode);
+    $('#onboardingForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = $('#onboardStoreName').value.trim();
+      if (!name) return;
+      bootstrapNewTenant(name, $('#onboardWithSeed').checked);
+    });
+    $('#btnOnboardLogout').addEventListener('click', handleLogout);
+
+    // Account modal
+    $('#btnAccountMenu').addEventListener('click', openAccountModal);
+    $('#storeSettingsForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      renameStore($('#settingStoreName').value);
+    });
+    $('#btnOpenHelpFromAcc').addEventListener('click', () => {
+      closeModal('accountModal');
+      openModal('helpModal');
+    });
+    $('#btnLogout').addEventListener('click', handleLogout);
+
+    // Month dropdown
+    $('#monthSelect').addEventListener('change', (e) => {
+      state.activeMonth = e.target.value;
+      saveDemoState();
+      renderAll();
+    });
+
+    // Search & Filters
+    $('#dashboardSearch').addEventListener('input', renderDashboard);
+    $('#stockSearch').addEventListener('input', renderStock);
+    $('#categoryFilter').addEventListener('change', renderStock);
+    $('#statusFilter').addEventListener('change', renderStock);
+
+    $$('[data-view]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        stockViewMode = btn.dataset.view;
+        $$('[data-view]').forEach((b) => b.classList.toggle('active', b === btn));
+        renderStock();
+      });
+    });
+
+    $$('[data-cffilter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        cashFilter = btn.dataset.cffilter;
+        $$('[data-cffilter]').forEach((b) => b.classList.toggle('active', b === btn));
+        renderCashflow();
+      });
+    });
+
+    // Product form
+    $('#btnAddProduct').addEventListener('click', () => openProductModal(null));
+    $('#btnOpenAddProductHero').addEventListener('click', () => openProductModal(null));
+    $('#prodStor').addEventListener('input', updateMarginPreview);
+    $('#prodJual').addEventListener('input', updateMarginPreview);
+    $('#productForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      saveProductFromForm();
+    });
+
+    // Cashflow form
+    $('#btnAddCash').addEventListener('click', openCashModal);
+    $('#cashForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      addCashflowFromForm();
+    });
+    $('#btnMarkStorPaid').addEventListener('click', toggleStorPaid);
+
+    // New Month
+    $('#btnStartNewMonth').addEventListener('click', openNewMonthModal);
+    $('#btnNewMonthSidebar').addEventListener('click', openNewMonthModal);
+    $('#newMonthForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const key = $('#newMonthInput').value;
+      if (key) createNewMonth(key, $('#carryOverStock').checked);
+    });
+
+    // Export & Backup
+    $('#btnExportCsv').addEventListener('click', exportCSV);
+    $('#btnPrintRecap').addEventListener('click', () => window.print());
+    $('#btnBackupJson').addEventListener('click', backupJSON);
+    $('#inputRestoreJson').addEventListener('change', (e) => {
+      restoreJSON(e.target.files[0]);
+      e.target.value = '';
+    });
+    $('#btnResetDemo').addEventListener('click', loadSeedProductsIntoActiveMonth);
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') $$('.modal-backdrop').forEach((m) => m.classList.add('hidden'));
+    });
+  }
+
+  // ================= BOOTSTRAP =================
+  async function init() {
+    applyTheme(localStorage.getItem(THEME_KEY) || 'dark');
+    bindEvents();
+    initSupabaseClient();
+
+    if (!sb) {
+      // Supabase belum dikonfigurasi -> tampilkan layar Login dengan tombol Mode Demo
+      setLoading(false);
+      showScreen('authScreen');
+      return;
+    }
+
+    try {
+      const { data: { session } } = await sb.auth.getSession();
+      if (session && session.user) {
+        currentUser = session.user;
+        await loadCloudWorkspace();
+      } else {
+        setLoading(false);
+        showScreen('authScreen');
+      }
+
+      sb.auth.onAuthStateChange(async (event, session) => {
+        if (event === 'SIGNED_IN' && session && session.user && (!currentUser || currentUser.id !== session.user.id)) {
+          currentUser = session.user;
+          await loadCloudWorkspace();
+        } else if (event === 'SIGNED_OUT') {
+          currentUser = null;
+          activeTenant = null;
+          state = null;
+          showScreen('authScreen');
+        }
+      });
+    } catch (err) {
+      console.error(err);
+      setLoading(false);
+      showScreen('authScreen');
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', init);
+})();
