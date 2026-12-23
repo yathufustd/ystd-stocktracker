@@ -38,6 +38,9 @@
   let lastDeletedProduct = null;
   let pendingStepConfirm = null;
   let workspaceLoadInFlight = false;
+  let tourActive = false;
+  let tourStepIdx = 0;
+  const TOUR_KEY_PREFIX = 'ystd_tour_done_v1_';
   const soldSyncTimers = new Map();
   const pendingSoldUpdates = new Map();
   const CACHE_PREFIX = 'ystd_ws_cache_v1_';
@@ -432,6 +435,7 @@
       showScreen('appShell');
       setLoading(false);
       renderAll(true);
+      maybeStartFirstTimeTour();
     } finally {
       workspaceLoadInFlight = false;
     }
@@ -470,6 +474,7 @@
 
       await loadCloudWorkspace();
       showToast(`Ruang toko "${storeName}" siap digunakan!`);
+      startInteractiveTour(true);
     } catch (err) {
       setLoading(false);
       showToast('Gagal membuat toko: ' + (err.message || err));
@@ -2361,6 +2366,148 @@
     showToast('Daftar tenant (.csv) berhasil diunduh.');
   }
 
+  // ================= INTERACTIVE STEP-BY-STEP GUIDE TOUR =================
+  const TOUR_STEPS = [
+    {
+      selector: '#btnOpenAddProductHero',
+      title: '1. Tambah Produk Pertama Anda',
+      desc: 'Klik tombol Tambah Produk ini untuk memasukkan nama barang, kategori, harga modal, harga jual, dan stok awal Anda.'
+    },
+    {
+      selector: '.kpi-grid-featured',
+      title: '2. Ringkasan Omzet, Stok, Laba & HPP',
+      desc: 'Keempat kartu ini otomatis menghitung Omzet, Sisa Stok, Laba Bersih, dan HPP secara langsung setiap ada penjualan.'
+    },
+    {
+      selector: '#dashboardSearch',
+      title: '3. Cari & Catat Barang Laku Cepat',
+      desc: 'Ketik nama produk di sini, lalu ketuk tombol + saat barang terjual. Setiap perubahan dilengkapi verifikasi ringan agar data tetap aman.'
+    },
+    {
+      selector: () => (window.innerWidth <= 780 ? '.bottom-nav' : '.sidebar-nav'),
+      title: '4. Menu Produk, Arus Kas & Rekap',
+      desc: 'Gunakan menu ini untuk mengatur daftar Produk, mencatat pemasukan atau pengeluaran di Arus Kas, dan melihat Rekap Bulanan.'
+    },
+    {
+      selector: '#btnAccountMenu',
+      title: '5. Pengaturan Toko & Akun',
+      desc: 'Klik ikon ini kapan saja untuk mengganti nama toko, mengelola Multi Kasir, mengecek status paket, atau mengulang panduan ini.'
+    }
+  ];
+
+  function hasCompletedTour() {
+    if (!currentUser) return true;
+    try {
+      return localStorage.getItem(TOUR_KEY_PREFIX + currentUser.id) === '1';
+    } catch {
+      return false;
+    }
+  }
+
+  function markTourCompleted() {
+    if (!currentUser) return;
+    try {
+      localStorage.setItem(TOUR_KEY_PREFIX + currentUser.id, '1');
+    } catch { /* ignore */ }
+  }
+
+  function maybeStartFirstTimeTour() {
+    if (!currentUser || !state || tourActive || hasCompletedTour()) return;
+    const md = getActiveMonthData();
+    if (md && md.products.length === 0) {
+      setTimeout(() => startInteractiveTour(false), 380);
+    }
+  }
+
+  function startInteractiveTour(force = false) {
+    if (!state) return;
+    if (!force && hasCompletedTour()) return;
+    if (activeTab !== 'dashboard') switchTab('dashboard');
+    tourActive = true;
+    tourStepIdx = 0;
+    $('#tourOverlay').classList.remove('hidden');
+    positionTourStep();
+  }
+
+  function endInteractiveTour() {
+    tourActive = false;
+    $('#tourOverlay').classList.add('hidden');
+    markTourCompleted();
+  }
+
+  function getTourTargetEl(step) {
+    const sel = typeof step.selector === 'function' ? step.selector() : step.selector;
+    return sel ? document.querySelector(sel) : null;
+  }
+
+  function positionTourStep() {
+    if (!tourActive) return;
+    const step = TOUR_STEPS[tourStepIdx];
+    if (!step) { endInteractiveTour(); return; }
+
+    const target = getTourTargetEl(step);
+    const spotlight = $('#tourSpotlight');
+    const hand = $('#tourHand');
+    const card = $('#tourCard');
+
+    $('#tourStepPill').textContent = `Langkah ${tourStepIdx + 1} / ${TOUR_STEPS.length}`;
+    $('#tourTitle').textContent = step.title;
+    $('#tourDesc').textContent = step.desc;
+    $('#btnTourPrev').classList.toggle('hidden', tourStepIdx === 0);
+    $('#btnTourNext').textContent = tourStepIdx === TOUR_STEPS.length - 1 ? 'Mulai Pakai!' : 'Lanjut';
+
+    if (!target) {
+      spotlight.style.cssText = 'top:50%;left:50%;width:0;height:0;opacity:0;';
+      hand.classList.add('hidden');
+      card.style.top = '50%';
+      card.style.left = '50%';
+      card.style.transform = 'translate(-50%, -50%)';
+      return;
+    }
+
+    target.scrollIntoView({ behavior: 'auto', block: 'center', inline: 'nearest' });
+    const rect = target.getBoundingClientRect();
+    const pad = 6;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+
+    const sTop = Math.max(4, rect.top - pad);
+    const sLeft = Math.max(4, rect.left - pad);
+    const sW = Math.min(vw - sLeft - 4, rect.width + pad * 2);
+    const sH = Math.min(vh - sTop - 4, rect.height + pad * 2);
+
+    spotlight.style.opacity = '1';
+    spotlight.style.top = `${sTop}px`;
+    spotlight.style.left = `${sLeft}px`;
+    spotlight.style.width = `${sW}px`;
+    spotlight.style.height = `${sH}px`;
+
+    // Position animated pointing hand near bottom-right / center-bottom of target
+    hand.classList.remove('hidden');
+    const handX = Math.min(vw - 42, Math.max(12, rect.left + Math.min(rect.width * 0.72, rect.width - 14)));
+    const handY = Math.min(vh - 42, Math.max(12, rect.top + Math.min(rect.height * 0.65, rect.height - 4)));
+    hand.style.left = `${handX}px`;
+    hand.style.top = `${handY}px`;
+
+    // Smartly place tooltip card below or above spotlight without ever clipping viewport
+    card.style.transform = 'none';
+    const cardW = Math.min(340, vw - 24);
+    const cardH = card.offsetHeight || 165;
+    let cardLeft = rect.left + rect.width / 2 - cardW / 2;
+    cardLeft = Math.max(12, Math.min(vw - cardW - 12, cardLeft));
+
+    let cardTop = sTop + sH + 16;
+    if (cardTop + cardH > vh - 14) {
+      cardTop = sTop - cardH - 16;
+    }
+    if (cardTop < 12) {
+      cardTop = Math.max(12, vh - cardH - 16);
+    }
+
+    card.style.left = `${cardLeft}px`;
+    card.style.top = `${cardTop}px`;
+  }
+
   // ================= EVENT BINDINGS =================
   function bindEvents() {
     $$('.nav-btn, .bnav-btn').forEach((btn) => {
@@ -2471,10 +2618,29 @@
       e.preventDefault();
       renameStore($('#settingStoreName').value);
     });
+    $('#btnReplayTourFromAcc').addEventListener('click', () => {
+      closeModal('accountModal');
+      startInteractiveTour(true);
+    });
     $('#btnOpenHelpFromAcc').addEventListener('click', () => {
       closeModal('accountModal');
       openModal('helpModal');
     });
+
+    // Interactive Tour Controls
+    $('#btnTourSkip').addEventListener('click', endInteractiveTour);
+    $('#btnTourPrev').addEventListener('click', () => {
+      if (tourStepIdx > 0) { tourStepIdx--; positionTourStep(); }
+    });
+    $('#btnTourNext').addEventListener('click', () => {
+      if (tourStepIdx < TOUR_STEPS.length - 1) {
+        tourStepIdx++;
+        positionTourStep();
+      } else {
+        endInteractiveTour();
+      }
+    });
+    window.addEventListener('resize', debounce(() => { if (tourActive) positionTourStep(); }, 80));
     $('#btnOpenSuperadminFromAcc').addEventListener('click', () => {
       closeModal('accountModal');
       switchTab('superadmin');
@@ -2677,6 +2843,18 @@
     $('#btnResetDemo').addEventListener('click', resetAllStockToZero);
 
     document.addEventListener('keydown', (e) => {
+      if (tourActive) {
+        if (e.key === 'Escape') endInteractiveTour();
+        else if (e.key === 'ArrowRight' || e.key === 'Enter') {
+          e.preventDefault();
+          if (tourStepIdx < TOUR_STEPS.length - 1) { tourStepIdx++; positionTourStep(); }
+          else endInteractiveTour();
+        } else if (e.key === 'ArrowLeft' && tourStepIdx > 0) {
+          tourStepIdx--;
+          positionTourStep();
+        }
+        return;
+      }
       if (e.key === 'Escape') $$('.modal-backdrop').forEach((m) => m.classList.add('hidden'));
     });
   }

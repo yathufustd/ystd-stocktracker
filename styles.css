@@ -2425,6 +2425,98 @@ html[data-theme="light"] .plan-compare-row .pro-col {
   font-size: 0.92rem;
 }
 
+/* ================= INTERACTIVE ONBOARDING GUIDE TOUR ================= */
+.tour-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  pointer-events: auto;
+}
+
+.tour-spotlight {
+  position: fixed;
+  border-radius: 16px;
+  border: 2.5px solid var(--accent-lime);
+  box-shadow: 0 0 0 9999px rgba(5, 5, 7, 0.72), 0 0 0 6px rgba(221, 247, 89, 0.25);
+  transition: top 0.22s ease, left 0.22s ease, width 0.22s ease, height 0.22s ease;
+  pointer-events: none;
+}
+
+.tour-hand {
+  position: fixed;
+  z-index: 97;
+  pointer-events: none;
+  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.45));
+  transition: top 0.22s ease, left 0.22s ease;
+  animation: handPointerBounce 0.9s ease-in-out infinite;
+}
+
+@keyframes handPointerBounce {
+  0%, 100% { transform: translate(0, 0) rotate(-14deg); }
+  50% { transform: translate(-5px, -7px) rotate(-8deg); }
+}
+
+.tour-card {
+  position: fixed;
+  z-index: 98;
+  width: min(340px, calc(100vw - 24px));
+  background: var(--surface);
+  color: var(--text);
+  border: 1.5px solid var(--border-strong);
+  border-radius: 18px;
+  padding: 16px;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.5);
+  transition: top 0.22s ease, left 0.22s ease;
+}
+
+.tour-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.tour-skip-btn {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  padding: 4px 6px;
+  border-radius: 8px;
+}
+
+.tour-skip-btn:hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+
+.tour-title {
+  margin: 0 0 6px;
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.tour-desc {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.tour-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.btn-primary.small {
+  padding: 8px 14px;
+  font-size: 0.82rem;
+}
+
 @media (max-width: 520px) {
   .btn-upgrade-chip span {
     display: none;

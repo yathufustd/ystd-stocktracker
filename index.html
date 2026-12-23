@@ -693,7 +693,8 @@
       <div class="modal-footer-stack">
         <button type="button" class="btn-upgrade full-width free-only hidden" id="btnUpgradeFromAcc">Upgrade ke Pro</button>
         <button type="button" class="btn-primary full-width superadmin-only hidden" id="btnOpenSuperadminFromAcc">Buka Panel Super Admin</button>
-        <button type="button" class="btn-secondary full-width" id="btnOpenHelpFromAcc">Panduan Cara Pakai</button>
+        <button type="button" class="btn-secondary full-width" id="btnReplayTourFromAcc">Mulai Panduan Interaktif</button>
+        <button type="button" class="btn-secondary full-width" id="btnOpenHelpFromAcc">Panduan Singkat</button>
         <button type="button" class="btn-danger-ghost full-width" id="btnLogout">Keluar / Ganti Akun</button>
       </div>
     </div>
@@ -1071,6 +1072,31 @@
       <div class="modal-actions" style="margin-top:16px">
         <button type="button" class="btn-secondary" data-close-modal="confirmStepModal">Batal</button>
         <button type="button" class="btn-primary" id="btnConfirmStepOk">Ya, Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= INTERACTIVE STEP-BY-STEP ONBOARDING GUIDE ================= -->
+  <div id="tourOverlay" class="tour-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="tourTitle">
+    <div id="tourSpotlight" class="tour-spotlight"></div>
+    <div id="tourHand" class="tour-hand" aria-hidden="true">
+      <svg width="34" height="34" viewBox="0 0 24 24" fill="#DDF759" stroke="#0A0B0E" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M18 11V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2"/>
+        <path d="M14 10V4a2 2 0 0 0-2-2 2 2 0 0 0-2 2v2"/>
+        <path d="M10 10.5V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2v8"/>
+        <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>
+      </svg>
+    </div>
+    <div id="tourCard" class="tour-card">
+      <div class="tour-card-top">
+        <span id="tourStepPill" class="sa-badge pro">Langkah 1 / 5</span>
+        <button type="button" class="tour-skip-btn" id="btnTourSkip">Lewati</button>
+      </div>
+      <h3 id="tourTitle" class="tour-title"></h3>
+      <p id="tourDesc" class="tour-desc"></p>
+      <div class="tour-actions">
+        <button type="button" class="btn-secondary small" id="btnTourPrev">Kembali</button>
+        <button type="button" class="btn-primary small" id="btnTourNext">Lanjut</button>
       </div>
     </div>
   </div>
