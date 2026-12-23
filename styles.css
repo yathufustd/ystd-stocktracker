@@ -2988,3 +2988,33 @@ html[data-theme="light"] .restock-mini-btn {
 html[data-theme="light"] .quick-restock-btn {
   color: #0D8579;
 }
+
+/* ================= STOKARS (DEDICATED SUPER ADMIN APP) ================= */
+.sa-brand-mark {
+  background: var(--accent-teal);
+  color: var(--ink-on-accent);
+}
+
+.sa-mobile-brand {
+  color: var(--accent-teal);
+}
+
+.sa-topbar-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sa-topbar-title {
+  font-size: 1.05rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.sa-avatar-badge {
+  background: linear-gradient(135deg, var(--accent-teal), var(--accent-green));
+}
+
+.sa-bottom-nav {
+  max-width: 300px;
+}

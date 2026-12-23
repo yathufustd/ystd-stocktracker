@@ -1,0 +1,20 @@
+{
+  "id": "/superadmin",
+  "name": "StokarS",
+  "short_name": "StokarS",
+  "description": "StokarS | Panel Super Admin khusus pemantauan dan otoritas penuh tenant Stokar.",
+  "start_url": "/superadmin",
+  "scope": "/superadmin",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#050507",
+  "theme_color": "#050507",
+  "icons": [
+    {
+      "src": "/icon-superadmin.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

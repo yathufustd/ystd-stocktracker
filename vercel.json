@@ -1,5 +1,9 @@
 {
   "cleanUrls": true,
+  "rewrites": [
+    { "source": "/superadmin", "destination": "/superadmin.html" },
+    { "source": "/superadmin/", "destination": "/superadmin.html" }
+  ],
   "headers": [
     {
       "source": "/(.*)",
@@ -10,7 +14,7 @@
       ]
     },
     {
-      "source": "/(.*)\\.(html|css|js)",
+      "source": "/(.*)\\.(html|css|js|webmanifest)",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }
       ]

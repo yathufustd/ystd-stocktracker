@@ -1,6 +1,6 @@
 -- ==========================================================================
--- YSTD StockTracker — Super Admin Schema & Secure RPCs
--- Khusus akun superadmin: yathufustd@gmail.com
+-- StokarS | Super Admin Schema & Secure RPCs
+-- Khusus akun superadmin: yathufustd@gmail.com & wildan.rizkyhrp@gmail.com
 -- Jalankan file ini di Supabase SQL Editor (https://supabase.com/dashboard)
 -- ==========================================================================
 
@@ -22,7 +22,9 @@ CREATE TABLE IF NOT EXISTS private.superadmin_emails (
 REVOKE ALL ON TABLE private.superadmin_emails FROM PUBLIC, anon, authenticated;
 
 INSERT INTO private.superadmin_emails (email)
-VALUES ('yathufustd@gmail.com')
+VALUES
+  ('yathufustd@gmail.com'),
+  ('wildan.rizkyhrp@gmail.com')
 ON CONFLICT (email) DO NOTHING;
 
 -- 3. Fungsi verifikasi Super Admin berbasis auth.uid() & email terverifikasi di auth.users
