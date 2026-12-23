@@ -222,10 +222,12 @@
 
   function openUpgradeModal(reason = '') {
     const cfg = window.YSTD_CONFIG || {};
-    const monthly = cfg.PRICING?.monthly || 29000;
-    const yearly = cfg.PRICING?.yearly || 249000;
-    $('#priceMonthlyLabel').textContent = formatRp(monthly);
-    $('#priceYearlyLabel').textContent = formatRp(yearly);
+    const monthly = cfg.PRICING?.monthly || 19000;
+    const yearly = cfg.PRICING?.yearly || 149000;
+    $('#priceMonthlyLabel').textContent = `Rp${monthly.toLocaleString('id-ID')}/bulan`;
+    $('#priceMonthlyDaily').textContent = 'Rp640/hari';
+    $('#priceYearlyLabel').textContent = `Rp${yearly.toLocaleString('id-ID')}/tahun`;
+    $('#priceYearlyDaily').textContent = 'Rp410/hari';
 
     const box = $('#upgradeReasonBox');
     if (reason) {
@@ -1051,7 +1053,6 @@
     const store = state?.storeName || 'YSTD StockTracker';
     $('#sidebarStoreName').textContent = store;
     $('#dashboardStoreTitle').textContent = store;
-    $('#avatarInitials').textContent = getInitials(store);
   }
 
   function renderMonthSelector() {
@@ -1117,7 +1118,8 @@
     if (q) {
       list = list.filter((p) => p.name.toLowerCase().includes(q) || (p.category || '').toLowerCase().includes(q));
     } else {
-      list = [...list].sort((a, b) => b.laku - a.laku || (b.stokAwal - b.laku) - (a.stokAwal - a.laku)).slice(0, 12);
+      // Keep original product order strictly fixed so items never jump when pressing + or -
+      list = list.slice(0, 12);
     }
 
     const wrap = $('#quickSellList');

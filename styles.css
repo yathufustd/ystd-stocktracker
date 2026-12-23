@@ -2260,9 +2260,10 @@ html[data-theme="light"] .sa-badge.active {
 }
 
 .plan-cycle-price {
-  font-size: 1.2rem;
+  font-size: clamp(0.95rem, 2.8vw, 1.12rem);
   font-weight: 800;
   letter-spacing: -0.02em;
+  white-space: nowrap;
 }
 
 .plan-cycle-sub {
