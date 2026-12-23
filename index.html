@@ -81,7 +81,7 @@
       <form id="onboardingForm" class="modal-form">
         <div class="field">
           <label for="onboardStoreName">Nama Toko / Usaha</label>
-          <input type="text" id="onboardStoreName" placeholder="Contoh: Pustaka Al-Islam" maxlength="80" required />
+          <input type="text" id="onboardStoreName" placeholder="Contoh: My Great Shop" maxlength="80" required />
         </div>
         <button type="submit" class="btn-primary full-width" id="btnOnboardSubmit">Buat Ruang Toko</button>
         <button type="button" class="btn-secondary full-width" id="btnOnboardLogout">Keluar Akun</button>
@@ -657,16 +657,12 @@
         <input type="hidden" id="prodId" />
         <div class="field">
           <label for="prodName">Nama Produk</label>
-          <input type="text" id="prodName" placeholder="Contoh: Madu Hutan 500 gr" required />
+          <input type="text" id="prodName" placeholder="Contoh: Produk Unggulan 1 kg" required />
         </div>
         <div class="field">
-          <label for="prodCategory">Kategori / Kelompok</label>
-          <input type="text" id="prodCategory" list="categorySuggestions" placeholder="Contoh: Herbal & Umum" />
-          <datalist id="categorySuggestions">
-            <option value="Herbal & Umum"></option>
-            <option value="Madu Akasia"></option>
-            <option value="Madu Sialang"></option>
-          </datalist>
+          <label for="prodCategory">Kategori</label>
+          <input type="text" id="prodCategory" list="categorySuggestions" placeholder="Contoh: Umum" />
+          <datalist id="categorySuggestions"></datalist>
         </div>
         <div class="field-row">
           <div class="field">
@@ -825,7 +821,7 @@
         </div>
         <div class="field">
           <label for="saAddName">Nama Toko / Tenant</label>
-          <input type="text" id="saAddName" placeholder="Contoh: Toko Herbal Berkah" maxlength="80" required />
+          <input type="text" id="saAddName" placeholder="Contoh: My Great Shop" maxlength="80" required />
         </div>
         <div class="field-row">
           <div class="field">

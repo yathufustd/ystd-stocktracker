@@ -209,7 +209,7 @@
       monthsMap[mk].products.push({
         id: p.id,
         name: p.name,
-        category: p.category || 'Herbal & Umum',
+        category: p.category || 'Umum',
         stor: p.harga_stor,
         jual: p.harga_jual,
         stokAwal: p.stok_awal,
@@ -402,7 +402,7 @@
     $('#productModalTitle').textContent = product ? 'Ubah Data Produk' : 'Tambah Produk Baru';
     $('#prodId').value = product ? product.id : '';
     $('#prodName').value = product ? product.name : '';
-    $('#prodCategory').value = product ? product.category : 'Herbal & Umum';
+    $('#prodCategory').value = product ? product.category : '';
     $('#prodStor').value = product ? product.stor : '';
     $('#prodJual').value = product ? product.jual : '';
     $('#prodStokAwal').value = product ? product.stokAwal : '';
@@ -470,7 +470,7 @@
   async function saveProductFromForm() {
     const id = $('#prodId').value;
     const name = $('#prodName').value.trim();
-    const category = $('#prodCategory').value.trim() || 'Herbal & Umum';
+    const category = $('#prodCategory').value.trim() || 'Umum';
     const stor = Math.max(0, Number($('#prodStor').value) || 0);
     const jual = Math.max(0, Number($('#prodJual').value) || 0);
     const stokAwal = Math.max(0, Math.round(Number($('#prodStokAwal').value) || 0));
