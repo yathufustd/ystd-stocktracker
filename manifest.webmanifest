@@ -1,7 +1,7 @@
 {
-  "name": "YSTD StockTracker",
-  "short_name": "YSTD Stock",
-  "description": "Aplikasi pencatat stok, omzet, HPP, arus kas, dan rekap bulanan.",
+  "name": "Stokar - Catat & Profit",
+  "short_name": "Stokar",
+  "description": "Stokar - Catat & Profit. Aplikasi pencatat stok, omzet, HPP, transaksi, dan rekap bulanan.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

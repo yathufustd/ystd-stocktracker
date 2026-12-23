@@ -1,6 +1,6 @@
 /* ==========================================================================
-   YSTD StockTracker | Ultra-Lightweight CSS
-   Font: DM Sans | Rounded Rectangle Style + Dark/Light Theme
+   Stokar (Catat & Profit) | Ultra-Lightweight CSS
+   Font: DM Sans | Notched Card Style + Dark/Light Theme
    ========================================================================== */
 
 :root {
@@ -2032,9 +2032,17 @@ html[data-theme="light"] .toast button {
 
 .auth-brand h1 {
   margin: 0;
-  font-size: 1.55rem;
+  font-size: 1.7rem;
   font-weight: 800;
   letter-spacing: -0.03em;
+}
+
+.auth-brand .brand-tagline {
+  margin: 4px 0 0;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  letter-spacing: 0.01em;
 }
 
 .auth-brand p {

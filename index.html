@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#050507" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="YSTD Stock" />
-  <title>YSTD StockTracker</title>
+  <meta name="apple-mobile-web-app-title" content="Stokar" />
+  <title>Stokar | Catat &amp; Profit</title>
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="icon" href="/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="/icon.svg" />
@@ -16,14 +16,14 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="preconnect" href="https://yerfedvcymqjhywrxcbc.supabase.co" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700;9..40,800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261224c" />
+  <link rel="stylesheet" href="styles.css?v=20261224d" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" defer></script>
-  <script src="config.js?v=20261224c" defer></script>
-  <script src="app.js?v=20261224c" defer></script>
+  <script src="config.js?v=20261224d" defer></script>
+  <script src="app.js?v=20261224d" defer></script>
 </head>
 <body>
   <!-- ================= SCREEN 1: AUTH / LOGIN ================= -->
-  <section id="authScreen" class="auth-screen hidden" aria-label="Masuk ke YSTD StockTracker">
+  <section id="authScreen" class="auth-screen hidden" aria-label="Masuk ke Stokar">
     <div class="auth-top-actions">
       <button class="icon-chip" id="btnThemeAuth" type="button" title="Ganti Tema Dark / Light" aria-label="Ganti Tema Dark atau Light">
         <span class="theme-icon-slot"></span>
@@ -39,7 +39,8 @@
             <rect x="17.4" y="8" width="2.6" height="8" rx="1.3" fill="currentColor"/>
           </svg>
         </div>
-        <h1>YSTD StockTracker</h1>
+        <h1>Stokar</h1>
+        <p class="brand-tagline">Catat &amp; Profit</p>
       </div>
 
       <div id="authNotice" class="auth-notice hidden"></div>
@@ -83,7 +84,7 @@
           </svg>
         </div>
         <h1>Selamat Datang!</h1>
-        <p>Satu langkah lagi, beri nama ruang toko Anda di <strong>YSTD StockTracker</strong>. Stok awal dimulai dari 0.</p>
+        <p>Satu langkah lagi, beri nama ruang toko Anda di <strong>Stokar</strong>. Stok awal dimulai dari 0.</p>
       </div>
 
       <form id="onboardingForm" class="modal-form">
@@ -129,8 +130,8 @@
             </svg>
           </div>
           <div class="brand-text">
-            <span class="brand-name">YSTD StockTracker</span>
-            <span class="brand-sub" id="sidebarStoreName">Memuat toko...</span>
+            <span class="brand-name">Stokar</span>
+            <span class="brand-sub" id="sidebarStoreName">Catat &amp; Profit</span>
           </div>
         </div>
         <button class="sidebar-toggle-btn" id="btnToggleSidebar" type="button" title="Perkecil / Perbesar sidebar" aria-label="Perkecil atau perbesar panel kiri">
@@ -220,7 +221,7 @@
           <div id="newMonthBanner" class="month-reminder-strip hidden"></div>
 
           <div class="greeting-row">
-            <h1 class="greeting-title" id="dashboardStoreTitle">YSTD StockTracker</h1>
+            <h1 class="greeting-title" id="dashboardStoreTitle">Stokar</h1>
           </div>
 
           <!-- 4 Notched KPI Cards (Foto 1 Top-Right Concentric Circle Cutout Style) -->
@@ -462,7 +463,7 @@
           </div>
 
           <div class="print-only-header">
-            <h2 id="printTitle">YSTD StockTracker | Laporan Rekap Bulanan</h2>
+            <h2 id="printTitle">Stokar | Laporan Rekap Bulanan</h2>
             <p id="printPeriodLabel"></p>
           </div>
 
@@ -834,7 +835,7 @@
       </div>
       <form id="adminAddTenantForm" class="modal-form">
         <p class="helper-box">
-          Pilih atau ketik email pemilik toko yang sudah pernah login / daftar di YSTD StockTracker.
+          Pilih atau ketik email pemilik toko yang sudah pernah login / daftar di Stokar.
         </p>
         <div class="field">
           <label for="saAddEmail">Email Pemilik Toko</label>
@@ -1054,7 +1055,7 @@
       </div>
       <div class="confirm-step-body">
         <p class="muted-text" id="installPwaDesc" style="line-height:1.5">
-          Pasang <strong>YSTD StockTracker</strong> ke layar utama HP Anda agar akses lebih cepat seperti aplikasi bawaan, tanpa memenuhi memori.
+          Pasang <strong>Stokar</strong> ke layar utama HP Anda agar akses lebih cepat seperti aplikasi bawaan, tanpa memenuhi memori.
         </p>
         <div id="installPwaManualSteps" class="helper-box hidden"></div>
       </div>
@@ -1113,7 +1114,7 @@
   <!-- Loading Overlay -->
   <div id="loadingOverlay" class="loading-overlay">
     <div class="spinner" aria-hidden="true"></div>
-    <span id="loadingText">Memuat YSTD StockTracker...</span>
+    <span id="loadingText">Memuat Stokar...</span>
   </div>
 
   <!-- Toast Notification -->

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   YSTD StockTracker | Multitenant SaaS Engine (Supabase + Offline Demo Mode)
+   Stokar (Catat & Profit) | Multitenant SaaS Engine (Supabase)
    Ultra-lightweight Vanilla JS, Optimistic UI, Strict Tenant Isolation
    ========================================================================== */
 
@@ -177,7 +177,7 @@
     }
   }
 
-  function setLoading(show, text = 'Memuat YSTD StockTracker...') {
+  function setLoading(show, text = 'Memuat Stokar...') {
     $('#loadingText').textContent = text;
     $('#loadingOverlay').classList.toggle('hidden', !show);
   }
@@ -244,7 +244,7 @@
     const installBtn = $('#btnConfirmInstallPwa');
 
     if (isStandalonePwa()) {
-      showToast('Aplikasi YSTD StockTracker sudah terinstal di perangkat Anda.');
+      showToast('Aplikasi Stokar sudah terinstal di perangkat Anda.');
       return;
     }
 
@@ -277,7 +277,7 @@
     deferredInstallPrompt = null;
     closeModal('installPwaModal');
     if (choice && choice.outcome === 'accepted') {
-      showToast('Aplikasi YSTD StockTracker berhasil diinstal!');
+      showToast('Aplikasi Stokar berhasil diinstal!');
     }
   }
 
@@ -323,7 +323,7 @@
       return;
     }
     const email = cfg.UPGRADE_EMAIL || 'yathufustd@gmail.com';
-    window.location.href = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent('Upgrade ke Pro - YSTD StockTracker')}&body=${encodeURIComponent(msg)}`;
+    window.location.href = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent('Upgrade ke Pro - Stokar')}&body=${encodeURIComponent(msg)}`;
   }
 
   function setSyncBadge() {
@@ -408,7 +408,7 @@
         clearWorkspaceCache();
         setLoading(false);
         showScreen('authScreen');
-        setAuthNotice('Akses toko Anda sedang nonaktif. Hubungi admin YSTD StockTracker.');
+        setAuthNotice('Akses toko Anda sedang nonaktif. Hubungi admin Stokar.');
         return;
       }
 
@@ -1187,7 +1187,7 @@
 
   // ================= RENDERING =================
   function renderBrandAndAccount() {
-    const store = state?.storeName || 'YSTD StockTracker';
+    const store = state?.storeName || 'Stokar';
     $('#sidebarStoreName').textContent = store;
     $('#dashboardStoreTitle').textContent = store;
   }
@@ -1509,8 +1509,8 @@
     const label = formatMonthLabel(state.activeMonth);
 
     $('#recapMonthTitle').textContent = `Ringkasan ${label}`;
-    $('#printTitle').textContent = `${state.storeName || 'YSTD StockTracker'} | Laporan Rekap Bulanan`;
-    $('#printPeriodLabel').textContent = `Periode: ${label} | YSTD StockTracker | Dicetak ${new Date().toLocaleDateString('id-ID')}`;
+    $('#printTitle').textContent = `${state.storeName || 'Stokar'} | Laporan Rekap Bulanan`;
+    $('#printPeriodLabel').textContent = `Periode: ${label} | Stokar (Catat & Profit) | Dicetak ${new Date().toLocaleDateString('id-ID')}`;
 
     const keys = Object.keys(state.months).sort();
     const series = keys.map((k) => ({ key: k, stats: computeMonthStats(state.months[k]) }));
@@ -1632,10 +1632,10 @@
   }
 
   function safeFileSlug(str) {
-    return String(str || 'YSTD_StockTracker')
+    return String(str || 'Stokar')
       .trim()
       .replace(/[^a-zA-Z0-9]+/g, '_')
-      .replace(/^_+|_+$/g, '') || 'YSTD_StockTracker';
+      .replace(/^_+|_+$/g, '') || 'Stokar';
   }
 
   // ================= EXPORT EXCEL (.xlsx) WITH APP THEME =================
@@ -1661,11 +1661,11 @@
       const md = getActiveMonthData();
       const stats = computeMonthStats(md);
       const label = formatMonthLabel(state.activeMonth);
-      const store = state.storeName || 'YSTD StockTracker';
+      const store = state.storeName || 'Stokar';
       const printed = new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
 
       const wb = new ExcelJS.Workbook();
-      wb.creator = 'YSTD StockTracker';
+      wb.creator = 'Stokar';
       wb.created = new Date();
 
       const FONT_NAME = 'DM Sans';
@@ -1704,7 +1704,7 @@
 
       ws.mergeCells('A2:K2');
       const subCell = ws.getCell('A2');
-      subCell.value = `YSTD StockTracker | Periode: ${label} | Tanggal Unduh: ${printed}`;
+      subCell.value = `Stokar (Catat & Profit) | Periode: ${label} | Tanggal Unduh: ${printed}`;
       subCell.font = { name: FONT_NAME, size: 10, bold: false, color: { argb: 'FFC2C6D0' } };
       subCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF16181F' } };
       subCell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
@@ -1942,7 +1942,7 @@
       const md = getActiveMonthData();
       const stats = computeMonthStats(md);
       const label = formatMonthLabel(state.activeMonth);
-      const store = state.storeName || 'YSTD StockTracker';
+      const store = state.storeName || 'Stokar';
       const printed = new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
 
       const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
@@ -1959,7 +1959,7 @@
       doc.setTextColor(221, 247, 89);
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(8.5);
-      doc.text('YSTD STOCKTRACKER | LAPORAN REKAP BULANAN', margin + 8, 19);
+      doc.text('STOKAR (CATAT & PROFIT) | LAPORAN REKAP BULANAN', margin + 8, 19);
 
       doc.setTextColor(255, 255, 255);
       doc.setFontSize(15);
@@ -2134,7 +2134,7 @@
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(7.5);
         doc.setTextColor(130, 136, 150);
-        doc.text(`YSTD StockTracker | ${store} | ${label}`, margin, 290);
+        doc.text(`Stokar (Catat & Profit) | ${store} | ${label}`, margin, 290);
         doc.text(`Halaman ${i} dari ${pageCount}`, pageW - margin, 290, { align: 'right' });
       }
 
@@ -2496,7 +2496,7 @@
       showToast('Gagal backup semua tenant: ' + error.message);
       return;
     }
-    downloadJsonFile(data, `Backup_ALL_Tenants_YSTD_${todayISO()}.json`);
+    downloadJsonFile(data, `Backup_ALL_Tenants_Stokar_${todayISO()}.json`);
     showToast('Backup seluruh data tenant (.json) berhasil diunduh.');
   }
 
@@ -2535,7 +2535,7 @@
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `Tenants_YSTD_StockTracker_${todayISO()}.csv`;
+    a.download = `Tenants_Stokar_${todayISO()}.csv`;
     a.click();
     URL.revokeObjectURL(url);
     showToast('Daftar tenant (.csv) berhasil diunduh.');
