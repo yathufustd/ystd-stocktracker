@@ -1227,9 +1227,8 @@
       nmBanner.classList.add('hidden');
     }
 
-    // 2. KPI Cards (Omzet Hero + 3 Square 1:1 Cards with minimal clean labels)
+    // 2. KPI Cards (Omzet Hero + 3 Notched Cards matching Foto 1)
     $('#kpiOmzet').textContent = formatRpCompact(stats.omzet);
-    $('#kpiLakuCount').textContent = `${stats.totalLaku} pcs terjual`;
 
     $('#kpiSisaStok').textContent = `${stats.totalSisaStok} pcs`;
     $('#kpiProdukCount').textContent = `${stats.productCount} jenis produk`;

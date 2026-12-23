@@ -457,64 +457,99 @@ button {
   grid-column: 1 / -1;
 }
 
-.kpi-hero .kpi-body {
-  min-height: 132px;
+/* Concentric Top-Right Notched Card Shape (Foto 1 Exact Geometry) */
+.kpi-notched {
+  --notch-size: 56px;
+  --notch-arc: 31px;
+  --notch-fillet: 20px;
+  --circle-size: 46px;
+  border-radius: 24px;
+  overflow: visible;
+  box-shadow: none !important;
+}
+
+.kpi-notched .kpi-body {
+  border-radius: 24px;
+  min-height: 136px;
   height: 100%;
-  padding: 16px 18px;
-  justify-content: space-between;
-  gap: 10px;
+  padding: 18px 20px;
+  justify-content: flex-end;
 }
 
-.kpi-hero-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+.kpi-notched .kpi-notch {
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: var(--notch-size);
+  height: var(--notch-size);
+  background: var(--bg);
+  border-bottom-left-radius: var(--notch-arc);
+  z-index: 2;
+  pointer-events: none;
 }
 
-.kpi-hero .kpi-icon-badge {
-  margin-bottom: 0;
+.kpi-notched .kpi-notch::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: calc(var(--notch-fillet) * -1);
+  width: var(--notch-fillet);
+  height: var(--notch-fillet);
+  background: radial-gradient(circle at 0 100%, transparent calc(var(--notch-fillet) - 0.5px), var(--bg) var(--notch-fillet));
 }
 
-.kpi-hero-pill {
-  margin-top: 0;
-  padding: 5px 11px;
-  border-radius: 9px;
-  background: rgba(10, 11, 14, 0.12);
-  opacity: 0.9;
-  font-size: 0.78rem;
-  font-weight: 700;
+.kpi-notched .kpi-notch::after {
+  content: '';
+  position: absolute;
+  bottom: calc(var(--notch-fillet) * -1);
+  right: 0;
+  width: var(--notch-fillet);
+  height: var(--notch-fillet);
+  background: radial-gradient(circle at 0 100%, transparent calc(var(--notch-fillet) - 0.5px), var(--bg) var(--notch-fillet));
 }
 
-.kpi-hero-bottom {
+.kpi-notched .kpi-icon-badge {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: var(--circle-size);
+  height: var(--circle-size);
+  border-radius: 50%;
+  background: var(--card-bg);
+  color: var(--ink-on-accent);
+  margin: 0;
+  z-index: 3;
+}
+
+/* Omzet Hero: Enlarged Rp Vertically Centered */
+.kpi-hero.kpi-notched .kpi-body {
+  justify-content: center;
+  padding: 18px 72px 18px 22px;
+}
+
+.kpi-hero-center {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-}
-
-.kpi-hero .kpi-label {
-  margin-top: 0;
-  font-size: 0.92rem;
+  justify-content: center;
+  gap: 3px;
 }
 
 .kpi-hero .kpi-value {
-  margin-top: 2px;
-  font-size: clamp(1.7rem, 3.2vw, 2.25rem);
+  margin-top: 0;
+  font-size: clamp(2.05rem, 4vw, 2.75rem);
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
 }
 
-/* 3 Bottom Responsive KPI Cards (Same Height as Omzet Bar) */
-.kpi-square .kpi-body {
-  min-height: 132px;
-  height: 100%;
-  padding: 16px 18px;
-  justify-content: space-between;
-  gap: 12px;
+.kpi-hero .kpi-meta {
+  margin-top: 0;
+  font-size: 0.96rem;
+  font-weight: 700;
+  opacity: 0.82;
 }
 
-.kpi-square .kpi-icon-badge {
-  margin-bottom: 0;
-}
-
+/* 3 Bottom Responsive Notched KPI Cards (Same Height as Omzet Bar) */
 .kpi-square-text {
   display: flex;
   flex-direction: column;
@@ -523,13 +558,15 @@ button {
 
 .kpi-square .kpi-value {
   margin-top: 0;
-  font-size: clamp(1.1rem, 2.2vw, 1.55rem);
-  line-height: 1.15;
+  font-size: clamp(1.35rem, 2.5vw, 1.85rem);
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.03em;
 }
 
 .kpi-square .kpi-meta {
   margin-top: 0;
-  font-size: 0.82rem;
+  font-size: 0.88rem;
   font-weight: 700;
   opacity: 0.82;
 }
@@ -1868,26 +1905,36 @@ html[data-theme="light"] .toast button {
     padding: 15px;
     min-height: 136px;
   }
-  .kpi-grid-featured .kpi-card.kpi-square .kpi-body {
-    padding: 12px 10px;
+  .kpi-notched {
+    --notch-size: 40px;
+    --notch-arc: 22px;
+    --notch-fillet: 14px;
+    --circle-size: 33px;
+    border-radius: 18px;
+  }
+  .kpi-notched .kpi-body {
+    border-radius: 18px;
     min-height: 112px;
+    padding: 12px 11px;
   }
-  .kpi-grid-featured .kpi-card.kpi-square .kpi-icon-badge {
-    width: 30px;
-    height: 30px;
-    border-radius: 9px;
-    margin-bottom: 0;
-  }
-  .kpi-grid-featured .kpi-card.kpi-square .kpi-icon-badge svg {
+  .kpi-notched .kpi-icon-badge svg {
     width: 15px;
     height: 15px;
   }
-  .kpi-grid-featured .kpi-card.kpi-square .kpi-value {
-    font-size: clamp(0.86rem, 3.3vw, 1.12rem);
-    margin-top: 0;
+  .kpi-hero.kpi-notched .kpi-body {
+    padding: 14px 52px 14px 16px;
   }
-  .kpi-grid-featured .kpi-card.kpi-square .kpi-meta {
-    font-size: clamp(0.66rem, 2.4vw, 0.76rem);
+  .kpi-hero .kpi-value {
+    font-size: clamp(1.65rem, 6.4vw, 2.1rem);
+  }
+  .kpi-hero .kpi-meta {
+    font-size: 0.82rem;
+  }
+  .kpi-square .kpi-value {
+    font-size: clamp(1.02rem, 3.8vw, 1.32rem);
+  }
+  .kpi-square .kpi-meta {
+    font-size: clamp(0.68rem, 2.5vw, 0.78rem);
   }
   .add-30-btn {
     padding: 10px 8px;
@@ -1898,10 +1945,6 @@ html[data-theme="light"] .toast button {
     width: 14px;
     height: 14px;
     flex-shrink: 0;
-  }
-  .kpi-hero .kpi-body {
-    padding: 13px 15px;
-    min-height: 112px;
   }
   .toast {
     bottom: calc(90px + env(safe-area-inset-bottom, 0px));

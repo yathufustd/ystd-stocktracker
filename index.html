@@ -16,10 +16,10 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="preconnect" href="https://yerfedvcymqjhywrxcbc.supabase.co" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700;9..40,800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261224b" />
+  <link rel="stylesheet" href="styles.css?v=20261224c" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" defer></script>
-  <script src="config.js?v=20261224b" defer></script>
-  <script src="app.js?v=20261224b" defer></script>
+  <script src="config.js?v=20261224c" defer></script>
+  <script src="app.js?v=20261224c" defer></script>
 </head>
 <body>
   <!-- ================= SCREEN 1: AUTH / LOGIN ================= -->
@@ -223,30 +223,29 @@
             <h1 class="greeting-title" id="dashboardStoreTitle">YSTD StockTracker</h1>
           </div>
 
-          <!-- 4 Rounded-Rectangle KPI Cards: Full-Width Omzet + 3 Square 1:1 Cards Below -->
+          <!-- 4 Notched KPI Cards (Foto 1 Top-Right Concentric Circle Cutout Style) -->
           <div class="kpi-grid kpi-grid-featured">
-            <!-- Hero Full-Width Card: Acid Lime (#DDF759) -->
-            <article class="kpi-card kpi-lime kpi-hero" data-goto="stock">
+            <!-- Hero Full-Width Card: Omzet (Acid Lime #DDF759) -->
+            <article class="kpi-card kpi-lime kpi-hero kpi-notched" data-goto="stock">
+              <div class="kpi-notch" aria-hidden="true"></div>
+              <div class="kpi-icon-badge" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 5L5 19"/><circle cx="7.5" cy="7.5" r="2.2"/><circle cx="16.5" cy="16.5" r="2.2"/></svg>
+              </div>
               <div class="kpi-body">
-                <div class="kpi-hero-top">
-                  <div class="kpi-icon-badge">
-                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 5L5 19"/><circle cx="7.5" cy="7.5" r="2.2"/><circle cx="16.5" cy="16.5" r="2.2"/></svg>
-                  </div>
-                  <div class="kpi-meta kpi-hero-pill" id="kpiLakuCount">0 pcs terjual</div>
-                </div>
-                <div class="kpi-hero-bottom">
-                  <div class="kpi-label">Omzet</div>
+                <div class="kpi-hero-center">
                   <div class="kpi-value" id="kpiOmzet">Rp 0</div>
+                  <div class="kpi-meta">Omzet</div>
                 </div>
               </div>
             </article>
 
-            <!-- Bottom Square 1:1 Card 1: Stok (Coral #FF7A59) -->
-            <article class="kpi-card kpi-coral kpi-square" data-goto="stock">
+            <!-- Bottom Card 1: Stok (Coral #FF7A59) -->
+            <article class="kpi-card kpi-coral kpi-square kpi-notched" data-goto="stock">
+              <div class="kpi-notch" aria-hidden="true"></div>
+              <div class="kpi-icon-badge" aria-hidden="true">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg>
+              </div>
               <div class="kpi-body">
-                <div class="kpi-icon-badge">
-                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg>
-                </div>
                 <div class="kpi-square-text">
                   <div class="kpi-value" id="kpiSisaStok">0 pcs</div>
                   <div class="kpi-meta" id="kpiProdukCount">0 jenis produk</div>
@@ -254,12 +253,13 @@
               </div>
             </article>
 
-            <!-- Bottom Square 1:1 Card 2: Laba Bersih (Neon Green #92F65B) -->
-            <article class="kpi-card kpi-green kpi-square" data-goto="cashflow">
+            <!-- Bottom Card 2: Laba Bersih (Neon Green #92F65B) -->
+            <article class="kpi-card kpi-green kpi-square kpi-notched" data-goto="cashflow">
+              <div class="kpi-notch" aria-hidden="true"></div>
+              <div class="kpi-icon-badge" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
+              </div>
               <div class="kpi-body">
-                <div class="kpi-icon-badge">
-                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
-                </div>
                 <div class="kpi-square-text">
                   <div class="kpi-value" id="kpiProfit">Rp 0</div>
                   <div class="kpi-meta" id="kpiProfitSub">Laba Bersih</div>
@@ -267,12 +267,13 @@
               </div>
             </article>
 
-            <!-- Bottom Square 1:1 Card 3: HPP (Turquoise #3CD1C1) -->
-            <article class="kpi-card kpi-teal kpi-square" data-goto="recap">
+            <!-- Bottom Card 3: HPP (Turquoise #3CD1C1) -->
+            <article class="kpi-card kpi-teal kpi-square kpi-notched" data-goto="recap">
+              <div class="kpi-notch" aria-hidden="true"></div>
+              <div class="kpi-icon-badge" aria-hidden="true">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg>
+              </div>
               <div class="kpi-body">
-                <div class="kpi-icon-badge">
-                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg>
-                </div>
                 <div class="kpi-square-text">
                   <div class="kpi-value" id="kpiTotalStor">Rp 0</div>
                   <div class="kpi-meta" id="kpiKasSaldo">HPP</div>
