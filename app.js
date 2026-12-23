@@ -175,17 +175,7 @@
   }
 
   function buildUpgradeMessage() {
-    const cycle = document.querySelector('input[name="upgradeCycle"]:checked')?.value || 'yearly';
-    const cfg = window.YSTD_CONFIG || {};
-    const monthly = cfg.PRICING?.monthly || 29000;
-    const yearly = cfg.PRICING?.yearly || 249000;
-    const planText = cycle === 'yearly'
-      ? `Pro Tahunan (${formatRp(yearly)}/tahun)`
-      : `Pro Bulanan (${formatRp(monthly)}/bulan)`;
-    const store = activeTenant?.name || state?.storeName || '-';
-    const email = currentUser?.email || '-';
-    const tid = activeTenant?.id || '-';
-    return `Halo Admin YSTD StockTracker, saya ingin Upgrade ke Paket ${planText}.\nNama Toko: ${store}\nEmail Akun: ${email}\nID Tenant: ${tid}`;
+    return 'Halo, saya mau upgrade paket saya ke versi Pro. Boleh info detail harga dan cara pembayarannya?';
   }
 
   function proceedUpgradeRequest() {

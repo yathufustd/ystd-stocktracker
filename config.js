@@ -6,8 +6,8 @@ window.YSTD_CONFIG = {
   SUPABASE_URL: 'https://yerfedvcymqjhywrxcbc.supabase.co',
   SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_9yRiBdhnv1kUJzdxEy0Sgw_JgLsrz9r',
   APP_NAME: 'YSTD StockTracker',
-  // Isi nomor WA format internasional tanpa tanda + (contoh: '6281234567890') untuk tombol Upgrade via WA
-  UPGRADE_WHATSAPP: '',
+  // Nomor WA format internasional tanpa tanda + untuk tombol Upgrade via WA
+  UPGRADE_WHATSAPP: '6285183188155',
   UPGRADE_EMAIL: 'yathufustd@gmail.com',
   PRICING: {
     monthly: 29000,
