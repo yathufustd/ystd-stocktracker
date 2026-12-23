@@ -1045,7 +1045,7 @@
             </div>
 
             <div class="prod-metrics">
-              <div><span class="pm-label">Harga Stor</span><span class="pm-val">${formatRp(p.stor)}</span></div>
+              <div><span class="pm-label">Harga Modal</span><span class="pm-val">${formatRp(p.stor)}</span></div>
               <div><span class="pm-label">Harga Jual</span><span class="pm-val">${formatRp(p.jual)}</span></div>
               <div><span class="pm-label">Laba Terjual</span><span class="pm-val text-green">${laba > 0 ? formatRp(laba) : '-'}</span></div>
             </div>
@@ -1287,7 +1287,7 @@
     const lines = [
       [`${store} (YSTD StockTracker) - Rekap Bulanan`, label],
       [],
-      ['PRODUK', 'KATEGORI', 'HARGA STOR', 'HARGA JUAL', 'STOK AWAL', 'BARANG LAKU', 'STOK AKHIR', 'TOTAL UANG (STOR)', 'OMZET JUAL', 'LABA']
+      ['PRODUK', 'KATEGORI', 'HARGA MODAL', 'HARGA JUAL', 'STOK AWAL', 'BARANG LAKU', 'STOK AKHIR', 'TOTAL UANG (STOR)', 'OMZET JUAL', 'LABA']
     ];
 
     for (const p of md.products) {
