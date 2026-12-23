@@ -1,5 +1,5 @@
 // Stokar (Catat & Profit) | Lightweight Service Worker for PWA Installability
-const CACHE_NAME = 'stokar-shell-v3';
+const CACHE_NAME = 'stokar-shell-v4';
 const SHELL_ASSETS = ['/', '/index.html', '/icon.svg', '/manifest.webmanifest'];
 
 self.addEventListener('install', (e) => {
