@@ -2390,6 +2390,41 @@ html[data-theme="light"] .plan-compare-row .pro-col {
   margin-top: 4px;
 }
 
+.confirm-sheet {
+  max-width: 360px;
+}
+
+.confirm-step-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.9rem;
+}
+
+.confirm-prod-name {
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+.confirm-diff-box {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  background: var(--surface-2);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+
+.confirm-diff-box span {
+  display: block;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+.confirm-diff-box strong {
+  font-size: 0.92rem;
+}
+
 @media (max-width: 520px) {
   .btn-upgrade-chip span {
     display: none;

@@ -1060,6 +1060,21 @@
     </div>
   </div>
 
+  <!-- Lightweight Confirm Modal for + / - Barang Laku -->
+  <div class="modal-backdrop hidden" id="confirmStepModal" role="dialog" aria-modal="true" aria-labelledby="confirmStepTitle">
+    <div class="modal-sheet confirm-sheet">
+      <div class="modal-head" style="margin-bottom:10px">
+        <h2 id="confirmStepTitle">Konfirmasi Perubahan</h2>
+        <button type="button" class="icon-close" data-close-modal="confirmStepModal" aria-label="Tutup">&times;</button>
+      </div>
+      <div id="confirmStepBody" class="confirm-step-body"></div>
+      <div class="modal-actions" style="margin-top:16px">
+        <button type="button" class="btn-secondary" data-close-modal="confirmStepModal">Batal</button>
+        <button type="button" class="btn-primary" id="btnConfirmStepOk">Ya, Simpan</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Loading Overlay -->
   <div id="loadingOverlay" class="loading-overlay">
     <div class="spinner" aria-hidden="true"></div>

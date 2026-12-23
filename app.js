@@ -36,6 +36,7 @@
   let saDetailTenantId = null;
   let toastTimer = null;
   let lastDeletedProduct = null;
+  let pendingStepConfirm = null;
   let workspaceLoadInFlight = false;
   const soldSyncTimers = new Map();
   const pendingSoldUpdates = new Map();
@@ -686,8 +687,9 @@
   }
 
   // ================= MUTATIONS (OPTIMISTIC + CLOUD SYNC) =================
-  function adjustSold(productId, delta) {
+  function requestAdjustSold(productId, delta) {
     const md = getActiveMonthData();
+    if (!md) return;
     const p = md.products.find((item) => item.id === productId);
     if (!p) return;
 
@@ -697,6 +699,41 @@
       showToast(`Stok ${p.name} sudah habis! Tambah stok awal di menu Edit jika ada restock.`);
       return;
     }
+
+    const curSisa = Math.max(0, p.stokAwal - p.laku);
+    const nextSisa = Math.max(0, p.stokAwal - nextLaku);
+    const isAdd = delta > 0;
+
+    pendingStepConfirm = { productId, delta };
+    $('#confirmStepTitle').textContent = isAdd ? 'Tambah Barang Laku?' : 'Kurangi Barang Laku?';
+    $('#confirmStepBody').innerHTML = `
+      <div class="confirm-prod-name">${escHtml(p.name)}</div>
+      <div class="confirm-diff-box">
+        <div>
+          <span>Barang Laku</span>
+          <strong>${p.laku} &rarr; ${nextLaku}</strong>
+        </div>
+        <div>
+          <span>Sisa Stok</span>
+          <strong>${curSisa} &rarr; ${nextSisa}</strong>
+        </div>
+      </div>
+    `;
+    const okBtn = $('#btnConfirmStepOk');
+    okBtn.textContent = isAdd ? 'Ya, Tambah (+1)' : 'Ya, Kurangi (-1)';
+    okBtn.className = isAdd ? 'btn-primary' : 'btn-danger-solid';
+    openModal('confirmStepModal');
+    setTimeout(() => okBtn.focus(), 30);
+  }
+
+  function adjustSold(productId, delta) {
+    const md = getActiveMonthData();
+    if (!md) return;
+    const p = md.products.find((item) => item.id === productId);
+    if (!p) return;
+
+    const nextLaku = p.laku + delta;
+    if (nextLaku < 0 || nextLaku > p.stokAwal) return;
 
     p.laku = nextLaku;
     saveWorkspaceCache();
@@ -2343,7 +2380,7 @@
       }
 
       const stepBtn = e.target.closest('[data-step]');
-      if (stepBtn) { adjustSold(stepBtn.dataset.id, Number(stepBtn.dataset.step)); return; }
+      if (stepBtn) { requestAdjustSold(stepBtn.dataset.id, Number(stepBtn.dataset.step)); return; }
 
       const editBtn = e.target.closest('[data-edit]');
       if (editBtn) {
@@ -2595,6 +2632,15 @@
         $$('[data-cffilter]').forEach((b) => b.classList.toggle('active', b === btn));
         renderCashflow();
       });
+    });
+
+    // Confirm lightweight + / - sold change
+    $('#btnConfirmStepOk').addEventListener('click', () => {
+      if (!pendingStepConfirm) return;
+      const { productId, delta } = pendingStepConfirm;
+      pendingStepConfirm = null;
+      closeModal('confirmStepModal');
+      adjustSold(productId, delta);
     });
 
     // Product form
