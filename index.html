@@ -506,19 +506,6 @@
               </table>
             </div>
           </div>
-
-          <div class="surface-card no-print">
-            <h2 class="section-title">Cadangkan &amp; Pengaturan Data</h2>
-            <p class="section-desc" id="backupDesc">Data tersimpan aman. Anda tetap bisa mengunduh salinan backup kapan saja.</p>
-            <div class="backup-actions">
-              <button class="btn-secondary" id="btnBackupJson" type="button">Backup Data (.json)</button>
-              <label class="btn-secondary file-btn" id="lblRestoreJson">
-                <span>Pulihkan Backup</span>
-                <input type="file" id="inputRestoreJson" accept=".json" hidden />
-              </label>
-              <button class="btn-danger-ghost" id="btnResetDemo" type="button">Reset Semua Stok ke 0</button>
-            </div>
-          </div>
         </section>
 
         <!-- ================= TAB 5: SUPER ADMIN CONSOLE ================= -->
@@ -624,6 +611,15 @@
                 </thead>
                 <tbody id="saUsersTableBody"></tbody>
               </table>
+            </div>
+          </div>
+
+          <!-- Super Admin Only: Global Backup Card -->
+          <div class="surface-card no-print" style="margin-top:16px">
+            <h2 class="section-title">Cadangkan Seluruh Data Tenant</h2>
+            <p class="section-desc">Khusus Super Admin. Unduh salinan lengkap seluruh profil tenant, anggota, bulan, produk, dan transaksi arus kas dalam satu file JSON.</p>
+            <div class="backup-actions">
+              <button class="btn-primary" id="btnAdminBackupAll" type="button">Backup Semua Tenant (.json)</button>
             </div>
           </div>
         </section>
@@ -986,6 +982,7 @@
       <dl class="recap-dl" id="saDetailBody" style="margin-top:0"></dl>
       <div class="modal-actions" style="margin-top:16px">
         <button type="button" class="btn-secondary" data-close-modal="adminDetailTenantModal">Tutup</button>
+        <button type="button" class="btn-secondary" id="btnSaDetailBackup">Backup (.json)</button>
         <button type="button" class="btn-primary" id="btnSaDetailToEdit">Kelola Tenant</button>
       </div>
     </div>

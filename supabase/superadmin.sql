@@ -302,3 +302,68 @@ $$;
 
 REVOKE ALL ON FUNCTION public.admin_delete_tenant(uuid, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.admin_delete_tenant(uuid, text) TO authenticated;
+
+-- 10. RPC: Super Admin Backup Seluruh Data Semua Tenant & Transaksi (JSON Lengkap)
+CREATE OR REPLACE FUNCTION public.admin_backup_all()
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  IF NOT private.is_superadmin() THEN
+    RAISE EXCEPTION 'Akses ditolak: khusus Super Admin';
+  END IF;
+
+  RETURN jsonb_build_object(
+    'exported_at', now(),
+    'app', 'YSTD StockTracker',
+    'scope', 'all_tenants',
+    'tenants', COALESCE((SELECT jsonb_agg(row_to_json(t)) FROM public.tenants t), '[]'::jsonb),
+    'tenant_members', COALESCE((SELECT jsonb_agg(row_to_json(tm)) FROM public.tenant_members tm), '[]'::jsonb),
+    'months', COALESCE((SELECT jsonb_agg(row_to_json(m)) FROM public.months m), '[]'::jsonb),
+    'products', COALESCE((SELECT jsonb_agg(row_to_json(p)) FROM public.products p), '[]'::jsonb),
+    'cashflows', COALESCE((SELECT jsonb_agg(row_to_json(c)) FROM public.cashflows c), '[]'::jsonb)
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.admin_backup_all() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_backup_all() TO authenticated;
+
+-- 11. RPC: Super Admin Backup 1 Tenant Spesifik & Seluruh Transaksinya (JSON Lengkap)
+CREATE OR REPLACE FUNCTION public.admin_backup_tenant(p_tenant_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_tenant jsonb;
+BEGIN
+  IF NOT private.is_superadmin() THEN
+    RAISE EXCEPTION 'Akses ditolak: khusus Super Admin';
+  END IF;
+
+  SELECT to_jsonb(t) INTO v_tenant FROM public.tenants t WHERE t.id = p_tenant_id;
+  IF v_tenant IS NULL THEN
+    RAISE EXCEPTION 'Tenant tidak ditemukan';
+  END IF;
+
+  RETURN jsonb_build_object(
+    'exported_at', now(),
+    'app', 'YSTD StockTracker',
+    'scope', 'single_tenant',
+    'tenant', v_tenant,
+    'tenant_members', COALESCE((SELECT jsonb_agg(row_to_json(tm)) FROM public.tenant_members tm WHERE tm.tenant_id = p_tenant_id), '[]'::jsonb),
+    'months', COALESCE((SELECT jsonb_agg(row_to_json(m)) FROM public.months m WHERE m.tenant_id = p_tenant_id), '[]'::jsonb),
+    'products', COALESCE((SELECT jsonb_agg(row_to_json(p)) FROM public.products p WHERE p.tenant_id = p_tenant_id), '[]'::jsonb),
+    'cashflows', COALESCE((SELECT jsonb_agg(row_to_json(c)) FROM public.cashflows c WHERE c.tenant_id = p_tenant_id), '[]'::jsonb)
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.admin_backup_tenant(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_backup_tenant(uuid) TO authenticated;

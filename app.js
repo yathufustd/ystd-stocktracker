@@ -1052,8 +1052,6 @@
     $('#sidebarStoreName').textContent = store;
     $('#dashboardStoreTitle').textContent = store;
     $('#avatarInitials').textContent = getInitials(store);
-    $('#lblRestoreJson').classList.add('hidden');
-    $('#backupDesc').textContent = 'Data otomatis tersimpan aman di server. Anda juga bisa mengunduh salinan backup (.json).';
   }
 
   function renderMonthSelector() {
@@ -1987,45 +1985,6 @@
     }
   }
 
-  function backupJSON() {
-    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `Backup_YSTD_StockTracker_${todayISO()}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast('File backup (.json) berhasil diunduh.');
-  }
-
-  async function resetAllStockToZero() {
-    const md = getActiveMonthData();
-    if (!md || md.products.length === 0) {
-      showToast('Belum ada produk di bulan ini untuk di-reset.');
-      return;
-    }
-    if (!confirm('Reset semua stok awal dan barang laku di bulan ini menjadi 0?')) return;
-    for (const p of md.products) {
-      p.stokAwal = 0;
-      p.laku = 0;
-    }
-
-    setSyncBadge('syncing', 'Mereset stok...');
-    const { error } = await sb
-      .from('products')
-      .update({ stok_awal: 0, barang_laku: 0, updated_at: new Date().toISOString() })
-      .eq('tenant_id', activeTenant.id)
-      .eq('month_id', md.id);
-    setSyncBadge('', 'Tersinkronisasi ke cloud');
-    if (error) {
-      showToast('Gagal mereset stok: ' + error.message);
-      await loadCloudWorkspace();
-      return;
-    }
-    renderAll();
-    showToast('Semua stok di bulan ini berhasil di-reset ke 0.');
-  }
-
   // ================= AUTH ACTIONS =================
   async function handleGoogleLogin() {
     if (!sb) {
@@ -2348,6 +2307,50 @@
     }
     showToast(`Tenant "${t.name}" sekarang ${nextActive ? 'Aktif' : 'Nonaktif'}.`);
     await loadSuperadminData();
+  }
+
+  function downloadJsonFile(payload, filename) {
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function adminBackupAllTenants() {
+    if (!sb || !isSuperadmin) return;
+    const btn = $('#btnAdminBackupAll');
+    const orig = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Menyiapkan Backup...';
+    const { data, error } = await sb.rpc('admin_backup_all');
+    btn.disabled = false;
+    btn.textContent = orig;
+    if (error) {
+      showToast('Gagal backup semua tenant: ' + error.message);
+      return;
+    }
+    downloadJsonFile(data, `Backup_ALL_Tenants_YSTD_${todayISO()}.json`);
+    showToast('Backup seluruh data tenant (.json) berhasil diunduh.');
+  }
+
+  async function adminBackupSingleTenant(tenantId) {
+    if (!sb || !isSuperadmin || !tenantId) return;
+    const t = saTenants.find((item) => item.id === tenantId);
+    const btn = $('#btnSaDetailBackup');
+    const orig = btn ? btn.textContent : '';
+    if (btn) { btn.disabled = true; btn.textContent = 'Menyiapkan...'; }
+    const { data, error } = await sb.rpc('admin_backup_tenant', { p_tenant_id: tenantId });
+    if (btn) { btn.disabled = false; btn.textContent = orig; }
+    if (error) {
+      showToast('Gagal backup tenant: ' + error.message);
+      return;
+    }
+    const slug = safeFileSlug(t?.name || tenantId.slice(0, 8));
+    downloadJsonFile(data, `Backup_Tenant_${slug}_${todayISO()}.json`);
+    showToast(`Backup data tenant "${t?.name || ''}" berhasil diunduh.`);
   }
 
   function exportSuperadminCsv() {
@@ -2705,6 +2708,7 @@
     // Super Admin controls & modals
     $('#btnAdminRefresh').addEventListener('click', loadSuperadminData);
     $('#btnAdminExportCsv').addEventListener('click', exportSuperadminCsv);
+    $('#btnAdminBackupAll').addEventListener('click', adminBackupAllTenants);
     $('#btnAdminAddTenant').addEventListener('click', () => openAdminAddModal(''));
     $('#saSearch').addEventListener('input', debounce(renderSuperadmin, 90));
     $('#saFilter').addEventListener('change', renderSuperadmin);
@@ -2782,6 +2786,10 @@
       closeModal('adminDeleteTenantModal');
       showToast('Tenant berhasil dihapus permanen.');
       await loadSuperadminData();
+    });
+
+    $('#btnSaDetailBackup').addEventListener('click', () => {
+      if (saDetailTenantId) adminBackupSingleTenant(saDetailTenantId);
     });
 
     $('#btnSaDetailToEdit').addEventListener('click', () => {
@@ -2890,11 +2898,9 @@
       if (key) createNewMonth(key, $('#carryOverStock').checked);
     });
 
-    // Export & Backup
+    // Export
     $('#btnExportCsv').addEventListener('click', exportExcel);
     $('#btnPrintRecap').addEventListener('click', exportPDF);
-    $('#btnBackupJson').addEventListener('click', backupJSON);
-    $('#btnResetDemo').addEventListener('click', resetAllStockToZero);
 
     document.addEventListener('keydown', (e) => {
       if (tourActive) {
