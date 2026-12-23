@@ -204,33 +204,25 @@
             <svg class="search-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
           </div>
 
-          <!-- 4 Rounded-Rectangle KPI Cards -->
-          <div class="kpi-grid">
-            <!-- Card 1: Acid Lime (#DDF759) -->
-            <article class="kpi-card kpi-lime" data-goto="stock">
+          <!-- 4 Rounded-Rectangle KPI Cards: Full-Width Omzet + 3 Cards Below -->
+          <div class="kpi-grid kpi-grid-featured">
+            <!-- Hero Full-Width Card: Acid Lime (#DDF759) -->
+            <article class="kpi-card kpi-lime kpi-hero" data-goto="stock">
               <div class="kpi-body">
-                <div class="kpi-icon-badge">
-                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 5L5 19"/><circle cx="7.5" cy="7.5" r="2.2"/><circle cx="16.5" cy="16.5" r="2.2"/></svg>
+                <div class="kpi-hero-top">
+                  <div class="kpi-icon-badge">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 5L5 19"/><circle cx="7.5" cy="7.5" r="2.2"/><circle cx="16.5" cy="16.5" r="2.2"/></svg>
+                  </div>
+                  <div class="kpi-meta kpi-hero-pill" id="kpiLakuCount">0 pcs terjual</div>
                 </div>
-                <div class="kpi-value" id="kpiOmzet">Rp 0</div>
-                <div class="kpi-label">Penjualan (Omzet)</div>
-                <div class="kpi-meta" id="kpiLakuCount">0 pcs terjual</div>
+                <div class="kpi-hero-bottom">
+                  <div class="kpi-label">Penjualan (Omzet)</div>
+                  <div class="kpi-value" id="kpiOmzet">Rp 0</div>
+                </div>
               </div>
             </article>
 
-            <!-- Card 2: Neon Green (#92F65B) -->
-            <article class="kpi-card kpi-green" data-goto="cashflow">
-              <div class="kpi-body">
-                <div class="kpi-icon-badge">
-                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-                </div>
-                <div class="kpi-value" id="kpiProfit">Rp 0</div>
-                <div class="kpi-label">Laba Bersih</div>
-                <div class="kpi-meta" id="kpiProfitSub">Untung jual &amp; kas</div>
-              </div>
-            </article>
-
-            <!-- Card 3: Coral (#FF7A59) -->
+            <!-- Bottom Card 1: Sisa Stok (Coral #FF7A59) -->
             <article class="kpi-card kpi-coral" data-goto="stock">
               <div class="kpi-body">
                 <div class="kpi-icon-badge">
@@ -242,7 +234,19 @@
               </div>
             </article>
 
-            <!-- Card 4: Turquoise (#3CD1C1) -->
+            <!-- Bottom Card 2: Laba Bersih (Neon Green #92F65B) -->
+            <article class="kpi-card kpi-green" data-goto="cashflow">
+              <div class="kpi-body">
+                <div class="kpi-icon-badge">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                </div>
+                <div class="kpi-value" id="kpiProfit">Rp 0</div>
+                <div class="kpi-label">Laba Bersih</div>
+                <div class="kpi-meta" id="kpiProfitSub">Untung jual &amp; kas</div>
+              </div>
+            </article>
+
+            <!-- Bottom Card 3: Total Uang Stor (Turquoise #3CD1C1) -->
             <article class="kpi-card kpi-teal" data-goto="recap">
               <div class="kpi-body">
                 <div class="kpi-icon-badge">

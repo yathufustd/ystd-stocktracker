@@ -406,6 +406,57 @@ button {
   margin-bottom: 22px;
 }
 
+.kpi-grid-featured {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.kpi-hero {
+  grid-column: 1 / -1;
+}
+
+.kpi-hero .kpi-body {
+  min-height: 132px;
+  padding: 20px 22px;
+  gap: 12px;
+}
+
+.kpi-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.kpi-hero .kpi-icon-badge {
+  margin-bottom: 0;
+}
+
+.kpi-hero-pill {
+  margin-top: 0;
+  padding: 5px 11px;
+  border-radius: 9px;
+  background: rgba(10, 11, 14, 0.12);
+  opacity: 0.9;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.kpi-hero-bottom {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.kpi-hero .kpi-label {
+  margin-top: 0;
+  font-size: 0.92rem;
+}
+
+.kpi-hero .kpi-value {
+  margin-top: 2px;
+  font-size: clamp(1.7rem, 3.2vw, 2.25rem);
+}
+
 .kpi-card {
   --card-bg: var(--accent-lime);
   position: relative;
@@ -1626,6 +1677,9 @@ html[data-theme="light"] .toast button {
   .kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .kpi-grid-featured {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
   .recap-two-col {
     grid-template-columns: 1fr;
   }
@@ -1654,9 +1708,40 @@ html[data-theme="light"] .toast button {
   .kpi-grid {
     gap: 12px;
   }
+  .kpi-grid-featured {
+    gap: 10px;
+  }
   .kpi-body {
     padding: 15px;
     min-height: 136px;
+  }
+  .kpi-grid-featured .kpi-card:not(.kpi-hero) .kpi-body {
+    padding: 12px 10px;
+    min-height: 124px;
+  }
+  .kpi-grid-featured .kpi-card:not(.kpi-hero) .kpi-icon-badge {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    margin-bottom: 10px;
+  }
+  .kpi-grid-featured .kpi-card:not(.kpi-hero) .kpi-icon-badge svg {
+    width: 15px;
+    height: 15px;
+  }
+  .kpi-grid-featured .kpi-card:not(.kpi-hero) .kpi-value {
+    font-size: clamp(0.92rem, 3.3vw, 1.18rem);
+    margin-top: 2px;
+  }
+  .kpi-grid-featured .kpi-card:not(.kpi-hero) .kpi-label {
+    font-size: 0.74rem;
+  }
+  .kpi-grid-featured .kpi-card:not(.kpi-hero) .kpi-meta {
+    font-size: 0.66rem;
+  }
+  .kpi-hero .kpi-body {
+    padding: 16px 18px;
+    min-height: 118px;
   }
   .toast {
     bottom: calc(var(--bottom-nav-h) + 14px);
