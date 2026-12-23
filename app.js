@@ -40,7 +40,7 @@
   let workspaceLoadInFlight = false;
   let tourActive = false;
   let tourStepIdx = 0;
-  const TOUR_KEY_PREFIX = 'ystd_tour_done_v1_';
+  const TOUR_KEY_PREFIX = 'ystd_tour_done_v2_';
   const soldSyncTimers = new Map();
   const pendingSoldUpdates = new Map();
   const CACHE_PREFIX = 'ystd_ws_cache_v1_';
@@ -2377,29 +2377,46 @@
   // ================= INTERACTIVE STEP-BY-STEP GUIDE TOUR =================
   const TOUR_STEPS = [
     {
+      tab: 'dashboard',
       selector: '#btnOpenAddProductHero',
       title: '1. Tambah Produk Pertama Anda',
       desc: 'Klik tombol Tambah Produk ini untuk memasukkan nama barang, kategori, harga modal, harga jual, dan stok awal Anda.'
     },
     {
+      tab: 'dashboard',
       selector: '.kpi-grid-featured',
       title: '2. Ringkasan Omzet, Stok, Laba & HPP',
       desc: 'Keempat kartu ini otomatis menghitung Omzet, Sisa Stok, Laba Bersih, dan HPP secara langsung setiap ada penjualan.'
     },
     {
+      tab: 'dashboard',
       selector: '#dashboardSearch',
       title: '3. Cari & Catat Barang Laku Cepat',
       desc: 'Ketik nama produk di sini, lalu ketuk tombol + saat barang terjual. Setiap perubahan dilengkapi verifikasi ringan agar data tetap aman.'
     },
     {
+      tab: 'dashboard',
       selector: () => (window.innerWidth <= 780 ? '.bottom-nav' : '.sidebar-nav'),
-      title: '4. Menu Produk, Arus Kas & Rekap',
-      desc: 'Gunakan menu ini untuk mengatur daftar Produk, mencatat pemasukan atau pengeluaran di Arus Kas, dan melihat Rekap Bulanan.'
+      title: '4. Navigasi Menu Utama',
+      desc: 'Gunakan menu ini untuk berpindah cepat antara Beranda, Produk, Arus Kas, dan Rekap Bulanan.'
     },
     {
+      tab: 'cashflow',
+      selector: '#btnAddCash',
+      title: '5. Kelola Arus Kas Harian',
+      desc: 'Di tab Arus Kas, penjualan dan HPP masuk otomatis. Klik Catat Kas untuk mencatat pemasukan lain atau pengeluaran operasional seperti plastik dan ongkir.'
+    },
+    {
+      tab: 'recap',
+      selector: '#tab-recap .action-row',
+      title: '6. Rekap Bulanan, Unduh & Tutup Buku',
+      desc: 'Di tab Rekap Bulanan, pantau grafik tren dan produk terlaris, unduh laporan Excel atau PDF, lalu klik Mulai Bulan Baru saat pergantian bulan.'
+    },
+    {
+      tab: 'dashboard',
       selector: '#btnAccountMenu',
-      title: '5. Pengaturan Toko & Akun',
-      desc: 'Klik ikon ini kapan saja untuk mengganti nama toko, mengelola Multi Kasir, mengecek status paket, atau mengulang Tutorial ini.'
+      title: '7. Pengaturan Toko, Akun & Tutorial',
+      desc: 'Klik ikon ini kapan saja untuk mengganti nama toko, mengelola Multi Kasir, melihat status paket, atau mengulang Tutorial ini.'
     }
   ];
 
@@ -2427,7 +2444,6 @@
   function startInteractiveTour(force = false) {
     if (!state) return;
     if (!force && hasCompletedTour()) return;
-    if (activeTab !== 'dashboard') switchTab('dashboard');
     tourActive = true;
     tourStepIdx = 0;
     $('#tourOverlay').classList.remove('hidden');
@@ -2438,6 +2454,7 @@
     tourActive = false;
     $('#tourOverlay').classList.add('hidden');
     markTourCompleted();
+    if (activeTab !== 'dashboard' && state) switchTab('dashboard');
   }
 
   function getTourTargetEl(step) {
@@ -2450,12 +2467,26 @@
     const step = TOUR_STEPS[tourStepIdx];
     if (!step) { endInteractiveTour(); return; }
 
+    // Automatically switch to the step's tab (supports Arus Kas & Rekap Bulanan on desktop + mobile)
+    if (step.tab && activeTab !== step.tab) {
+      switchTab(step.tab);
+      requestAnimationFrame(() => requestAnimationFrame(renderTourHighlight));
+      return;
+    }
+    renderTourHighlight();
+  }
+
+  function renderTourHighlight() {
+    if (!tourActive) return;
+    const step = TOUR_STEPS[tourStepIdx];
+    if (!step) { endInteractiveTour(); return; }
+
     const target = getTourTargetEl(step);
     const spotlight = $('#tourSpotlight');
     const hand = $('#tourHand');
     const card = $('#tourCard');
 
-    $('#tourStepPill').textContent = `Langkah ${tourStepIdx + 1} / ${TOUR_STEPS.length}`;
+    $('#tourStepPill').textContent = `Tutorial ${tourStepIdx + 1} / ${TOUR_STEPS.length}`;
     $('#tourTitle').textContent = step.title;
     $('#tourDesc').textContent = step.desc;
     $('#btnTourPrev').classList.toggle('hidden', tourStepIdx === 0);
@@ -2470,9 +2501,15 @@
       return;
     }
 
-    target.scrollIntoView({ behavior: 'auto', block: 'center', inline: 'nearest' });
+    const isMobile = window.innerWidth <= 780;
+    const isBottomNav = target.classList.contains('bottom-nav');
+
+    if (!isBottomNav) {
+      target.scrollIntoView({ behavior: 'auto', block: 'center', inline: 'nearest' });
+    }
+
     const rect = target.getBoundingClientRect();
-    const pad = 6;
+    const pad = isMobile ? 4 : 6;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
 
@@ -2487,26 +2524,36 @@
     spotlight.style.width = `${sW}px`;
     spotlight.style.height = `${sH}px`;
 
-    // Position animated pointing hand near bottom-right / center-bottom of target
+    // Position animated pointing hand neatly on desktop & mobile screens
     hand.classList.remove('hidden');
-    const handX = Math.min(vw - 42, Math.max(12, rect.left + Math.min(rect.width * 0.72, rect.width - 14)));
-    const handY = Math.min(vh - 42, Math.max(12, rect.top + Math.min(rect.height * 0.65, rect.height - 4)));
+    const handX = Math.min(vw - 44, Math.max(12, rect.left + Math.min(rect.width * 0.75, rect.width - 14)));
+    const handY = isBottomNav
+      ? Math.max(12, rect.top - 16)
+      : Math.min(vh - 44, Math.max(12, rect.top + Math.min(rect.height * 0.65, rect.height - 4)));
     hand.style.left = `${handX}px`;
     hand.style.top = `${handY}px`;
 
-    // Smartly place tooltip card below or above spotlight without ever clipping viewport
+    // Measure card after text update, clamp cleanly inside mobile & desktop safe bounds
     card.style.transform = 'none';
-    const cardW = Math.min(340, vw - 24);
-    const cardH = card.offsetHeight || 165;
+    const cardRect = card.getBoundingClientRect();
+    const cardW = cardRect.width || Math.min(340, vw - 24);
+    const cardH = cardRect.height || 170;
+    const bottomSafe = isMobile && !isBottomNav ? vh - 80 : vh - 14;
+
     let cardLeft = rect.left + rect.width / 2 - cardW / 2;
     cardLeft = Math.max(12, Math.min(vw - cardW - 12, cardLeft));
 
-    let cardTop = sTop + sH + 16;
-    if (cardTop + cardH > vh - 14) {
-      cardTop = sTop - cardH - 16;
-    }
-    if (cardTop < 12) {
-      cardTop = Math.max(12, vh - cardH - 16);
+    let cardTop;
+    if (isBottomNav) {
+      cardTop = Math.max(12, sTop - cardH - 18);
+    } else {
+      cardTop = sTop + sH + 14;
+      if (cardTop + cardH > bottomSafe) {
+        cardTop = sTop - cardH - 14;
+      }
+      if (cardTop < 12) {
+        cardTop = Math.max(12, Math.min(bottomSafe - cardH, (vh - cardH) / 2));
+      }
     }
 
     card.style.left = `${cardLeft}px`;
@@ -2645,7 +2692,8 @@
         endInteractiveTour();
       }
     });
-    window.addEventListener('resize', debounce(() => { if (tourActive) positionTourStep(); }, 80));
+    window.addEventListener('resize', debounce(() => { if (tourActive) renderTourHighlight(); }, 80));
+    window.addEventListener('orientationchange', () => { if (tourActive) setTimeout(renderTourHighlight, 140); });
     $('#btnOpenSuperadminFromAcc').addEventListener('click', () => {
       closeModal('accountModal');
       switchTab('superadmin');
