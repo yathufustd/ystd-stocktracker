@@ -1,0 +1,19 @@
+{
+  "name": "YSTD StockTracker",
+  "short_name": "YSTD Stock",
+  "description": "Aplikasi pencatat stok, omzet, HPP, arus kas, dan rekap bulanan.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#050507",
+  "theme_color": "#050507",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

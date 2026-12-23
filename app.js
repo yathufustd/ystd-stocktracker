@@ -37,10 +37,14 @@
   let toastTimer = null;
   let lastDeletedProduct = null;
   let pendingStepConfirm = null;
+  let pendingCustomConfirm = null;
+  let deferredInstallPrompt = null;
   let workspaceLoadInFlight = false;
   let tourActive = false;
   let tourStepIdx = 0;
   const TOUR_KEY_PREFIX = 'ystd_tour_done_v2_';
+  const PWA_PROMPTED_PREFIX = 'ystd_pwa_prompted_v1_';
+  const MONTH_REMINDER_DISMISS_KEY = 'ystd_month_rem_dismiss_';
   const soldSyncTimers = new Map();
   const pendingSoldUpdates = new Map();
   const CACHE_PREFIX = 'ystd_ws_cache_v1_';
@@ -214,10 +218,76 @@
     return days !== null && days < 0;
   }
 
+  function isOwnerRole() {
+    return activeRole === 'owner';
+  }
+
   function updatePlanVisibility() {
     const pro = isProPlan();
-    $$('.free-only').forEach((el) => el.classList.toggle('hidden', pro));
+    const owner = isOwnerRole();
+    $$('.owner-only').forEach((el) => el.classList.toggle('hidden', !owner));
+    $$('.free-only').forEach((el) => {
+      const needOwner = el.classList.contains('owner-only');
+      el.classList.toggle('hidden', pro || (needOwner && !owner));
+    });
     $$('.pro-lock-icon').forEach((el) => el.classList.toggle('hidden', pro));
+  }
+
+  function isStandalonePwa() {
+    return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  }
+
+  function openInstallPwaModal(fromAutoSuggest = false) {
+    const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent || '');
+    const manualBox = $('#installPwaManualSteps');
+    const installBtn = $('#btnConfirmInstallPwa');
+
+    if (isStandalonePwa()) {
+      showToast('Aplikasi YSTD StockTracker sudah terinstal di perangkat Anda.');
+      return;
+    }
+
+    if (deferredInstallPrompt) {
+      manualBox.classList.add('hidden');
+      installBtn.classList.remove('hidden');
+    } else if (isIos) {
+      manualBox.innerHTML = '<strong>Cara Instal di iPhone / Safari:</strong><br/>1. Ketuk ikon <strong>Bagikan (Share)</strong> di bagian bawah browser.<br/>2. Pilih <strong>Tambahkan ke Layar Utama (Add to Home Screen)</strong>, lalu ketuk <strong>Tambah</strong>.';
+      manualBox.classList.remove('hidden');
+      installBtn.classList.add('hidden');
+    } else {
+      manualBox.innerHTML = '<strong>Cara Instal di HP / Browser:</strong><br/>1. Ketuk menu titik tiga (<strong>&#8942;</strong>) di pojok kanan atas browser Chrome.<br/>2. Pilih <strong>Instal aplikasi</strong> atau <strong>Tambahkan ke layar utama</strong>.';
+      manualBox.classList.remove('hidden');
+      installBtn.classList.add('hidden');
+    }
+
+    if (fromAutoSuggest && currentUser) {
+      try { localStorage.setItem(PWA_PROMPTED_PREFIX + currentUser.id, '1'); } catch { /* ignore */ }
+    }
+    openModal('installPwaModal');
+  }
+
+  async function triggerNativePwaInstall() {
+    if (!deferredInstallPrompt) {
+      closeModal('installPwaModal');
+      return;
+    }
+    deferredInstallPrompt.prompt();
+    const choice = await deferredInstallPrompt.userChoice;
+    deferredInstallPrompt = null;
+    closeModal('installPwaModal');
+    if (choice && choice.outcome === 'accepted') {
+      showToast('Aplikasi YSTD StockTracker berhasil diinstal!');
+    }
+  }
+
+  function maybeSuggestInstallPwa() {
+    if (!currentUser || isStandalonePwa()) return;
+    const isMobile = /android|iphone|ipad|ipod|mobile/i.test(navigator.userAgent || '') || window.innerWidth <= 780;
+    if (!isMobile) return;
+    try {
+      if (localStorage.getItem(PWA_PROMPTED_PREFIX + currentUser.id) === '1') return;
+    } catch { /* ignore */ }
+    setTimeout(() => openInstallPwaModal(true), 350);
   }
 
   function openUpgradeModal(reason = '') {
@@ -594,13 +664,15 @@
     $('#accEmailLabel').textContent = currentUser ? currentUser.email : '-';
     const pro = isProPlan();
     const days = getDaysRemaining();
-    const planLabel = pro ? 'Pro' : 'Gratis (Trial 60 Hari)';
+    const planLabel = pro ? 'Pro' : 'Free';
+    const roleTag = activeRole === 'staff' ? ' | Pengelola' : '';
     const expText = days !== null ? ` | Sisa ${Math.max(0, days)} hari` : '';
-    $('#accPlanLabel').textContent = `Paket: ${planLabel}${expText}`;
+    $('#accProStar').classList.toggle('hidden', !pro);
+    $('#accPlanLabel').textContent = `${planLabel}${expText}${roleTag}`;
     $('#settingStoreName').value = state?.storeName || 'Toko Saya';
-    $('#settingStoreName').disabled = activeRole !== 'owner';
-    $('#btnSaveStoreName').classList.toggle('hidden', activeRole !== 'owner');
-    $('#btnLogout').textContent = 'Keluar Akun (Logout)';
+    $('#settingStoreName').disabled = !isOwnerRole();
+    $('#btnSaveStoreName').classList.toggle('hidden', !isOwnerRole());
+    $('#btnLogout').textContent = 'Logout';
     openModal('accountModal');
     await loadTenantMembers();
   }
@@ -610,11 +682,10 @@
     const pro = isProPlan();
     const maxUsers = pro ? PLAN_LIMITS.pro.maxUsers : PLAN_LIMITS.free.maxUsers;
     const listEl = $('#staffList');
-    listEl.innerHTML = `<div class="muted-text" style="font-size:0.8rem">Memuat anggota...</div>`;
+    listEl.innerHTML = `<div class="muted-text" style="font-size:0.8rem">Memuat user...</div>`;
 
     const { data, error } = await sb.rpc('tenant_list_members', { p_tenant_id: activeTenant.id });
     if (error) {
-      // Fallback if plans_and_staff.sql hasn't been executed yet
       tenantMembers = [{ user_id: currentUser?.id, email: currentUser?.email, full_name: currentUser?.email, role: activeRole }];
     } else {
       tenantMembers = data || [];
@@ -627,7 +698,7 @@
 
     listEl.innerHTML = tenantMembers.map((m) => {
       const isOwner = m.role === 'owner';
-      const canRemove = activeRole === 'owner' && !isOwner;
+      const canRemove = isOwnerRole() && !isOwner;
       return `
         <div class="staff-row">
           <div>
@@ -635,16 +706,16 @@
             <div class="muted-text" style="font-size:0.74rem">${escHtml(m.email || '')}</div>
           </div>
           <div style="display:flex;align-items:center;gap:6px">
-            <span class="sa-badge ${isOwner ? 'active' : 'free'}">${isOwner ? 'Pemilik' : 'Kasir'}</span>
-            ${canRemove ? `<button type="button" class="mini-icon-btn danger" data-remove-staff="${m.user_id}" title="Hapus kasir">&times;</button>` : ''}
+            <span class="sa-badge ${isOwner ? 'active' : 'free'}">${isOwner ? 'Pemilik' : 'Pengelola'}</span>
+            ${canRemove ? `<button type="button" class="mini-icon-btn danger" data-remove-staff="${m.user_id}" title="Hapus user">&times;</button>` : ''}
           </div>
         </div>
       `;
     }).join('');
 
-    const canAdd = activeRole === 'owner' && pro && count < maxUsers;
+    const canAdd = isOwnerRole() && pro && count < maxUsers;
     $('#addStaffForm').classList.toggle('hidden', !canAdd);
-    $('#staffUpgradeHint').classList.toggle('hidden', pro || activeRole !== 'owner');
+    $('#staffUpgradeHint').classList.toggle('hidden', pro || !isOwnerRole());
   }
 
   function openProductModal(product = null) {
@@ -680,14 +751,21 @@
     setTimeout(() => $('#cashAmount').focus(), 40);
   }
 
-  function openNewMonthModal() {
-    if (!isProPlan() && Object.keys(state.months).length >= PLAN_LIMITS.free.maxMonths) {
-      openUpgradeModal(`Paket Gratis terbatas maksimal ${PLAN_LIMITS.free.maxMonths} bulan arsip rekap. Upgrade ke Pro untuk arsip bulanan unlimited.`);
+  function openNewMonthModal(prefillKey = '') {
+    if (!isOwnerRole()) {
+      showToast('Hanya Pemilik toko yang dapat memulai bulan baru.');
       return;
     }
-    const [y, m] = state.activeMonth.split('-').map(Number);
-    const nextDate = new Date(y, m, 1);
-    const nextKey = `${nextDate.getFullYear()}-${String(nextDate.getMonth() + 1).padStart(2, '0')}`;
+    if (!isProPlan() && Object.keys(state.months).length >= PLAN_LIMITS.free.maxMonths) {
+      openUpgradeModal(`Free terbatas maksimal ${PLAN_LIMITS.free.maxMonths} bulan arsip rekap. Upgrade ke Pro untuk arsip bulanan unlimited.`);
+      return;
+    }
+    let nextKey = prefillKey;
+    if (!nextKey) {
+      const [y, m] = state.activeMonth.split('-').map(Number);
+      const nextDate = new Date(y, m, 1);
+      nextKey = `${nextDate.getFullYear()}-${String(nextDate.getMonth() + 1).padStart(2, '0')}`;
+    }
     $('#newMonthInput').value = nextKey;
     $('#carryOverStock').checked = true;
     openModal('newMonthModal');
@@ -711,6 +789,7 @@
     const nextSisa = Math.max(0, p.stokAwal - nextLaku);
     const isAdd = delta > 0;
 
+    pendingCustomConfirm = null;
     pendingStepConfirm = { productId, delta };
     $('#confirmStepTitle').textContent = isAdd ? 'Tambah Barang Laku?' : 'Kurangi Barang Laku?';
     $('#confirmStepBody').innerHTML = `
@@ -829,6 +908,10 @@
   }
 
   async function deleteProduct(productId) {
+    if (!isOwnerRole()) {
+      showToast('Hanya Pemilik toko yang dapat menghapus produk.');
+      return;
+    }
     const md = getActiveMonthData();
     const idx = md.products.findIndex((item) => item.id === productId);
     if (idx === -1) return;
@@ -906,6 +989,10 @@
   }
 
   async function deleteCashflow(txId) {
+    if (!isOwnerRole()) {
+      showToast('Hanya Pemilik toko yang dapat menghapus catatan arus kas.');
+      return;
+    }
     const md = getActiveMonthData();
     const prev = [...(md.cashflows || [])];
     md.cashflows = prev.filter((t) => t.id !== txId);
@@ -921,6 +1008,34 @@
     } else {
       showToast('Catatan kas dihapus.');
     }
+  }
+
+  function requestToggleStorPaid() {
+    if (!isOwnerRole()) {
+      showToast('Hanya Pemilik toko yang dapat mengubah status setor.');
+      return;
+    }
+    const md = getActiveMonthData();
+    if (!md) return;
+    const stats = computeMonthStats(md);
+    const willBePaid = !md.storPaid;
+
+    pendingStepConfirm = null;
+    pendingCustomConfirm = () => toggleStorPaid();
+
+    $('#confirmStepTitle').textContent = willBePaid ? 'Tandai Sudah Setor?' : 'Batalkan Status Setor?';
+    $('#confirmStepBody').innerHTML = `
+      <p class="muted-text" style="margin:0;line-height:1.5">
+        ${willBePaid
+          ? `Konfirmasi bahwa HPP bulan <strong>${formatMonthLabel(state.activeMonth)}</strong> sebesar <strong style="color:var(--text)">${formatRp(stats.totalStor)}</strong> sudah disetor?`
+          : `Kembalikan status setor HPP bulan <strong>${formatMonthLabel(state.activeMonth)}</strong> menjadi belum disetor?`}
+      </p>
+    `;
+    const okBtn = $('#btnConfirmStepOk');
+    okBtn.textContent = willBePaid ? 'Ya, Sudah Setor' : 'Ya, Batalkan';
+    okBtn.className = willBePaid ? 'btn-primary' : 'btn-danger-solid';
+    openModal('confirmStepModal');
+    setTimeout(() => okBtn.focus(), 30);
   }
 
   async function toggleStorPaid() {
@@ -1065,33 +1180,53 @@
 
   function renderDashboard() {
     const md = getActiveMonthData();
+    if (!md) return;
     const stats = computeMonthStats(md);
-    const label = formatMonthLabel(state.activeMonth);
 
-    $('#dashboardSubtitle').textContent = `YSTD StockTracker | Periode ${label}`;
+    // 1. New Month Reminder Notification (every start of a new calendar month)
+    const nmBanner = $('#newMonthBanner');
+    const curCalKey = currentMonthKey();
+    const latestKey = Object.keys(state.months).sort().pop();
+    const isDismissed = sessionStorage.getItem(MONTH_REMINDER_DISMISS_KEY + curCalKey) === '1';
+    const dayOfMonth = new Date().getDate();
+    const needsNewMonth = !state.months[curCalKey] && curCalKey > (latestKey || '');
+    const startOfMonthOnOldTab = dayOfMonth <= 5 && state.activeMonth < curCalKey && !state.months[curCalKey];
+
+    if ((needsNewMonth || startOfMonthOnOldTab) && !isDismissed && isOwnerRole()) {
+      nmBanner.innerHTML = `
+        <span>Sudah memasuki bulan <strong>${formatMonthLabel(curCalKey)}</strong>. Mulai Bulan Baru agar sisa stok otomatis terbawa.</span>
+        <div class="month-reminder-actions">
+          <button type="button" class="btn-primary small" data-start-cal-month="${curCalKey}">Mulai Bulan Baru</button>
+          <button type="button" class="mini-icon-btn" data-dismiss-month-rem="${curCalKey}" aria-label="Tutup">&times;</button>
+        </div>
+      `;
+      nmBanner.classList.remove('hidden');
+    } else {
+      nmBanner.classList.add('hidden');
+    }
+
+    // 2. KPI Cards (Omzet Hero + 3 Square 1:1 Cards with minimal clean labels)
     $('#kpiOmzet').textContent = formatRpCompact(stats.omzet);
     $('#kpiLakuCount').textContent = `${stats.totalLaku} pcs terjual`;
-
-    $('#kpiProfit').textContent = formatRpCompact(stats.labaBersih);
-    $('#kpiProfitSub').textContent = stats.cashOut > 0 || stats.cashIn > 0
-      ? `Margin ${formatRpCompact(stats.marginJual)}`
-      : `Margin bersih penjualan`;
 
     $('#kpiSisaStok').textContent = `${stats.totalSisaStok} pcs`;
     $('#kpiProdukCount').textContent = `${stats.productCount} jenis produk`;
 
-    $('#kpiTotalStor').textContent = formatRpCompact(stats.totalStor);
-    $('#kpiKasSaldo').textContent = md.storPaid ? 'Sudah disetor' : 'Total modal';
+    $('#kpiProfit').textContent = formatRpCompact(stats.labaBersih);
+    $('#kpiProfitSub').textContent = 'Laba Bersih';
 
-    // Trial / Plan Banner on Dashboard
+    $('#kpiTotalStor').textContent = formatRpCompact(stats.totalStor);
+    $('#kpiKasSaldo').textContent = 'HPP';
+
+    // 3. Trial / Plan Banner on Dashboard (only shown to Owner on Free)
     const trialBanner = $('#trialBanner');
-    if (!isProPlan() && activeTenant) {
+    if (!isProPlan() && activeTenant && isOwnerRole()) {
       const days = getDaysRemaining();
       const daysText = days !== null ? `Sisa <strong>${Math.max(0, days)} hari</strong> trial` : 'Trial 60 hari';
       const prodUsed = md.products.length;
       trialBanner.className = 'trial-strip' + (days !== null && days <= 7 ? ' warning' : '');
       trialBanner.innerHTML = `
-        <span><strong>Paket Gratis</strong> | ${daysText} | Produk ${prodUsed}/${PLAN_LIMITS.free.maxProducts} | Rekap maks. ${PLAN_LIMITS.free.maxMonths} bln</span>
+        <span><strong>Free</strong> | ${daysText} | Produk ${prodUsed}/${PLAN_LIMITS.free.maxProducts} | Rekap maks. ${PLAN_LIMITS.free.maxMonths} bln</span>
         <button type="button" class="text-link-btn" data-open-upgrade="1">Upgrade ke Pro &rarr;</button>
       `;
       trialBanner.classList.remove('hidden');
@@ -1216,9 +1351,7 @@
                 <button type="button" class="mini-icon-btn" data-edit="${p.id}" title="Edit / Restock" aria-label="Edit ${escHtml(p.name)}">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
                 </button>
-                <button type="button" class="mini-icon-btn danger" data-del="${p.id}" title="Hapus produk" aria-label="Hapus ${escHtml(p.name)}">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
-                </button>
+                ${isOwnerRole() ? `<button type="button" class="mini-icon-btn danger" data-del="${p.id}" title="Hapus produk" aria-label="Hapus ${escHtml(p.name)}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg></button>` : ''}
               </div>
             </div>
 
@@ -1278,7 +1411,7 @@
             <td class="center">
               <div class="prod-actions" style="justify-content:center">
                 <button type="button" class="mini-icon-btn" data-edit="${p.id}" title="Edit">&#9998;</button>
-                <button type="button" class="mini-icon-btn danger" data-del="${p.id}" title="Hapus">&times;</button>
+                ${isOwnerRole() ? `<button type="button" class="mini-icon-btn danger" data-del="${p.id}" title="Hapus">&times;</button>` : ''}
               </div>
             </td>
           </tr>
@@ -1342,7 +1475,7 @@
           </div>
           <div class="tx-right">
             <span class="tx-amount ${isIn ? 'in' : 'out'}">${isIn ? '+' : '-'}${formatRp(tx.amount)}</span>
-            <button type="button" class="mini-icon-btn danger" data-del-tx="${tx.id}" title="Hapus catatan" aria-label="Hapus catatan">&times;</button>
+            ${isOwnerRole() ? `<button type="button" class="mini-icon-btn danger" data-del-tx="${tx.id}" title="Hapus catatan" aria-label="Hapus catatan">&times;</button>` : ''}
           </div>
         </div>
       `;
@@ -1486,8 +1619,12 @@
 
   // ================= EXPORT EXCEL (.xlsx) WITH APP THEME =================
   async function exportExcel() {
+    if (!isOwnerRole()) {
+      showToast('Fitur Unduh Excel khusus untuk Pemilik toko.');
+      return;
+    }
     if (!isProPlan()) {
-      openUpgradeModal('Fitur Unduh Excel (.xlsx) khusus untuk Paket Pro. Upgrade sekarang untuk ekspor laporan bulanan rapi ke Excel.');
+      openUpgradeModal('Fitur Unduh Excel (.xlsx) khusus untuk Pro. Upgrade sekarang untuk ekspor laporan bulanan rapi ke Excel.');
       return;
     }
     const btn = $('#btnExportCsv');
@@ -1761,8 +1898,12 @@
 
   // ================= EXPORT PDF (.pdf) WITH APP THEME =================
   async function exportPDF() {
+    if (!isOwnerRole()) {
+      showToast('Fitur Unduh PDF khusus untuk Pemilik toko.');
+      return;
+    }
     if (!isProPlan()) {
-      openUpgradeModal('Fitur Unduh PDF khusus untuk Paket Pro. Upgrade sekarang untuk mengunduh laporan PDF berdesain profesional.');
+      openUpgradeModal('Fitur Unduh PDF khusus untuk Pro. Upgrade sekarang untuk mengunduh laporan PDF berdesain profesional.');
       return;
     }
     const btn = $('#btnPrintRecap');
@@ -2396,14 +2537,14 @@
     {
       tab: 'dashboard',
       selector: '#dashboardSearch',
-      title: '3. Cari & Catat Barang Laku Cepat',
+      title: '3. Cari Produk & Catat Penjualan',
       desc: 'Ketik nama produk di sini, lalu ketuk tombol + saat barang terjual. Setiap perubahan dilengkapi verifikasi ringan agar data tetap aman.'
     },
     {
       tab: 'dashboard',
       selector: () => (window.innerWidth <= 780 ? '.bottom-nav' : '.sidebar-nav'),
       title: '4. Navigasi Menu Utama',
-      desc: 'Gunakan menu ini untuk berpindah cepat antara Beranda, Produk, Arus Kas, dan Rekap Bulanan.'
+      desc: 'Gunakan menu ini untuk berpindah cepat antara Beranda, Produk, Arus Kas, dan Rekap.'
     },
     {
       tab: 'cashflow',
@@ -2413,15 +2554,15 @@
     },
     {
       tab: 'recap',
-      selector: '#tab-recap .action-row',
-      title: '6. Rekap Bulanan, Unduh & Tutup Buku',
-      desc: 'Di tab Rekap Bulanan, pantau grafik tren dan produk terlaris, unduh laporan Excel atau PDF, lalu klik Mulai Bulan Baru saat pergantian bulan.'
+      selector: () => (isOwnerRole() ? '#tab-recap .action-row' : '#monthlyChart'),
+      title: '6. Rekap, Unduh Laporan & Tutup Buku',
+      desc: 'Di tab Rekap, pantau grafik tren bulanan dan produk terlaris, unduh laporan Excel atau PDF, serta klik Mulai Bulan Baru saat pergantian bulan.'
     },
     {
       tab: 'dashboard',
       selector: '#btnAccountMenu',
       title: '7. Pengaturan Toko, Akun & Tutorial',
-      desc: 'Klik ikon ini kapan saja untuk mengganti nama toko, mengelola Multi Kasir, melihat status paket, atau mengulang Tutorial ini.'
+      desc: 'Klik ikon ini kapan saja untuk mengganti nama toko, mengelola User, menginstal aplikasi di HP, atau mengulang Tutorial ini.'
     }
   ];
 
@@ -2455,11 +2596,12 @@
     positionTourStep();
   }
 
-  function endInteractiveTour() {
+  function endInteractiveTour(triggerInstallSuggestion = false) {
     tourActive = false;
     $('#tourOverlay').classList.add('hidden');
     markTourCompleted();
     if (activeTab !== 'dashboard' && state) switchTab('dashboard');
+    if (triggerInstallSuggestion) maybeSuggestInstallPwa();
   }
 
   function getTourTargetEl(step) {
@@ -2577,6 +2719,16 @@
 
       if (e.target.closest('[data-open-upgrade]')) { openUpgradeModal(); return; }
 
+      const startCal = e.target.closest('[data-start-cal-month]');
+      if (startCal) { openNewMonthModal(startCal.dataset.startCalMonth); return; }
+
+      const dismissRem = e.target.closest('[data-dismiss-month-rem]');
+      if (dismissRem) {
+        try { sessionStorage.setItem(MONTH_REMINDER_DISMISS_KEY + dismissRem.dataset.dismissMonthRem, '1'); } catch { /* ignore */ }
+        $('#newMonthBanner').classList.add('hidden');
+        return;
+      }
+
       if (e.target.closest('[data-filter-low]')) {
         $('#statusFilter').value = 'low';
         switchTab('stock');
@@ -2679,13 +2831,14 @@
       closeModal('accountModal');
       startInteractiveTour(true);
     });
-    $('#btnOpenHelpFromAcc').addEventListener('click', () => {
+    $('#btnInstallPwaFromAcc').addEventListener('click', () => {
       closeModal('accountModal');
-      openModal('helpModal');
+      openInstallPwaModal(false);
     });
+    $('#btnConfirmInstallPwa').addEventListener('click', triggerNativePwaInstall);
 
     // Interactive Tour Controls
-    $('#btnTourSkip').addEventListener('click', endInteractiveTour);
+    $('#btnTourSkip').addEventListener('click', () => endInteractiveTour(true));
     $('#btnTourPrev').addEventListener('click', () => {
       if (tourStepIdx > 0) { tourStepIdx--; positionTourStep(); }
     });
@@ -2694,7 +2847,7 @@
         tourStepIdx++;
         positionTourStep();
       } else {
-        endInteractiveTour();
+        endInteractiveTour(true);
       }
     });
     window.addEventListener('resize', debounce(() => { if (tourActive) renderTourHighlight(); }, 80));
@@ -2864,8 +3017,15 @@
       });
     });
 
-    // Confirm lightweight + / - sold change
+    // Confirm lightweight + / - sold change OR custom confirmation (Tandai Sudah Setor)
     $('#btnConfirmStepOk').addEventListener('click', () => {
+      if (pendingCustomConfirm) {
+        const fn = pendingCustomConfirm;
+        pendingCustomConfirm = null;
+        closeModal('confirmStepModal');
+        fn();
+        return;
+      }
       if (!pendingStepConfirm) return;
       const { productId, delta } = pendingStepConfirm;
       pendingStepConfirm = null;
@@ -2889,11 +3049,11 @@
       e.preventDefault();
       addCashflowFromForm();
     });
-    $('#btnMarkStorPaid').addEventListener('click', toggleStorPaid);
+    $('#btnMarkStorPaid').addEventListener('click', requestToggleStorPaid);
 
     // New Month
-    $('#btnStartNewMonth').addEventListener('click', openNewMonthModal);
-    $('#btnNewMonthSidebar').addEventListener('click', openNewMonthModal);
+    $('#btnStartNewMonth').addEventListener('click', () => openNewMonthModal());
+    $('#btnNewMonthSidebar').addEventListener('click', () => openNewMonthModal());
     $('#newMonthForm').addEventListener('submit', (e) => {
       e.preventDefault();
       const key = $('#newMonthInput').value;
@@ -2906,11 +3066,11 @@
 
     document.addEventListener('keydown', (e) => {
       if (tourActive) {
-        if (e.key === 'Escape') endInteractiveTour();
+        if (e.key === 'Escape') endInteractiveTour(true);
         else if (e.key === 'ArrowRight' || e.key === 'Enter') {
           e.preventDefault();
           if (tourStepIdx < TOUR_STEPS.length - 1) { tourStepIdx++; positionTourStep(); }
-          else endInteractiveTour();
+          else endInteractiveTour(true);
         } else if (e.key === 'ArrowLeft' && tourStepIdx > 0) {
           tourStepIdx--;
           positionTourStep();
@@ -2918,6 +3078,18 @@
         return;
       }
       if (e.key === 'Escape') $$('.modal-backdrop').forEach((m) => m.classList.add('hidden'));
+    });
+  }
+
+  // ================= PWA REGISTRATION =================
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+  });
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
     });
   }
 

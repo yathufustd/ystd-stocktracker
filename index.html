@@ -4,7 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#050507" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="YSTD Stock" />
   <title>YSTD StockTracker</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/icon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
@@ -86,7 +92,7 @@
           <input type="text" id="onboardStoreName" placeholder="Contoh: My Great Shop" maxlength="80" required />
         </div>
         <button type="submit" class="btn-primary full-width" id="btnOnboardSubmit">Buat Ruang Toko</button>
-        <button type="button" class="btn-secondary full-width" id="btnOnboardLogout">Keluar Akun</button>
+        <button type="button" class="btn-secondary full-width" id="btnOnboardLogout">Logout</button>
       </form>
     </div>
   </section>
@@ -104,7 +110,7 @@
       <div class="modal-form">
         <button type="button" class="btn-primary full-width" id="btnExpiredUpgrade">Upgrade ke Pro</button>
         <button type="button" class="btn-secondary full-width superadmin-only hidden" id="btnExpiredSuperadmin">Buka Panel Super Admin</button>
-        <button type="button" class="btn-danger-ghost full-width" id="btnExpiredLogout">Keluar Akun</button>
+        <button type="button" class="btn-danger-ghost full-width" id="btnExpiredLogout">Logout</button>
       </div>
     </div>
   </section>
@@ -142,7 +148,7 @@
         </button>
         <button class="nav-btn" data-tab="recap" type="button">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><rect x="5" y="12" width="3.5" height="8" rx="1"/><rect x="10.25" y="7" width="3.5" height="13" rx="1"/><rect x="15.5" y="4" width="3.5" height="16" rx="1"/></svg>
-          <span>Rekap Bulanan</span>
+          <span>Rekap</span>
         </button>
         <button class="nav-btn superadmin-only hidden" data-tab="superadmin" id="navSuperadmin" type="button">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
@@ -151,11 +157,11 @@
       </nav>
 
       <div class="sidebar-footer">
-        <button class="btn-upgrade full-width free-only hidden" id="btnUpgradeSidebar" type="button">
+        <button class="btn-upgrade full-width free-only owner-only hidden" id="btnUpgradeSidebar" type="button">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
           <span>Upgrade ke Pro</span>
         </button>
-        <button class="pill-btn full-width" id="btnNewMonthSidebar" type="button">
+        <button class="pill-btn full-width owner-only" id="btnNewMonthSidebar" type="button">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M12 14v4M10 16h4"/></svg>
           <span>Mulai Bulan Baru</span>
         </button>
@@ -185,7 +191,7 @@
         </div>
 
         <div class="topbar-right">
-          <button class="btn-upgrade-chip free-only hidden" id="btnUpgradeTop" type="button" title="Upgrade ke Paket Pro">
+          <button class="btn-upgrade-chip free-only owner-only hidden" id="btnUpgradeTop" type="button" title="Upgrade ke Paket Pro">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
             <span>Upgrade ke Pro</span>
           </button>
@@ -205,24 +211,14 @@
       <main class="content">
         <!-- ================= TAB 1: BERANDA (DASHBOARD) ================= -->
         <section id="tab-dashboard" class="tab-panel active">
+          <!-- New Month Reminder Notification -->
+          <div id="newMonthBanner" class="month-reminder-strip hidden"></div>
+
           <div class="greeting-row">
-            <div>
-              <h1 class="greeting-title" id="dashboardStoreTitle">YSTD StockTracker</h1>
-              <p class="greeting-sub" id="dashboardSubtitle">YSTD StockTracker | Ringkasan Bulan Ini</p>
-            </div>
-            <button class="btn-primary hero-add-btn" id="btnOpenAddProductHero" type="button" title="Tambah Produk Baru">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-              <span>Tambah Produk</span>
-            </button>
+            <h1 class="greeting-title" id="dashboardStoreTitle">YSTD StockTracker</h1>
           </div>
 
-          <!-- Search Bar -->
-          <div class="search-box">
-            <input type="search" id="dashboardSearch" placeholder="Cari produk..." autocomplete="off" />
-            <svg class="search-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
-          </div>
-
-          <!-- 4 Rounded-Rectangle KPI Cards: Full-Width Omzet + 3 Cards Below -->
+          <!-- 4 Rounded-Rectangle KPI Cards: Full-Width Omzet + 3 Square 1:1 Cards Below -->
           <div class="kpi-grid kpi-grid-featured">
             <!-- Hero Full-Width Card: Acid Lime (#DDF759) -->
             <article class="kpi-card kpi-lime kpi-hero" data-goto="stock">
@@ -240,41 +236,56 @@
               </div>
             </article>
 
-            <!-- Bottom Card 1: Sisa Stok (Coral #FF7A59) -->
-            <article class="kpi-card kpi-coral" data-goto="stock">
+            <!-- Bottom Square 1:1 Card 1: Stok (Coral #FF7A59) -->
+            <article class="kpi-card kpi-coral kpi-square" data-goto="stock">
               <div class="kpi-body">
                 <div class="kpi-icon-badge">
                   <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg>
                 </div>
-                <div class="kpi-value" id="kpiSisaStok">0</div>
-                <div class="kpi-label">Sisa Stok</div>
-                <div class="kpi-meta" id="kpiProdukCount">0 jenis produk</div>
+                <div class="kpi-square-text">
+                  <div class="kpi-value" id="kpiSisaStok">0 pcs</div>
+                  <div class="kpi-meta" id="kpiProdukCount">0 jenis produk</div>
+                </div>
               </div>
             </article>
 
-            <!-- Bottom Card 2: Laba Bersih (Neon Green #92F65B) -->
-            <article class="kpi-card kpi-green" data-goto="cashflow">
+            <!-- Bottom Square 1:1 Card 2: Laba Bersih (Neon Green #92F65B) -->
+            <article class="kpi-card kpi-green kpi-square" data-goto="cashflow">
               <div class="kpi-body">
                 <div class="kpi-icon-badge">
                   <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
                 </div>
-                <div class="kpi-value" id="kpiProfit">Rp 0</div>
-                <div class="kpi-label">Laba Bersih</div>
-                <div class="kpi-meta" id="kpiProfitSub">Untung jual &amp; kas</div>
+                <div class="kpi-square-text">
+                  <div class="kpi-value" id="kpiProfit">Rp 0</div>
+                  <div class="kpi-meta" id="kpiProfitSub">Laba Bersih</div>
+                </div>
               </div>
             </article>
 
-            <!-- Bottom Card 3: HPP (Turquoise #3CD1C1) -->
-            <article class="kpi-card kpi-teal" data-goto="recap">
+            <!-- Bottom Square 1:1 Card 3: HPP (Turquoise #3CD1C1) -->
+            <article class="kpi-card kpi-teal kpi-square" data-goto="recap">
               <div class="kpi-body">
                 <div class="kpi-icon-badge">
                   <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg>
                 </div>
-                <div class="kpi-value" id="kpiTotalStor">Rp 0</div>
-                <div class="kpi-label">HPP</div>
-                <div class="kpi-meta" id="kpiKasSaldo">Total modal</div>
+                <div class="kpi-square-text">
+                  <div class="kpi-value" id="kpiTotalStor">Rp 0</div>
+                  <div class="kpi-meta" id="kpiKasSaldo">HPP</div>
+                </div>
               </div>
             </article>
+          </div>
+
+          <!-- Search (70%) + Tambah Produk (30%) Below Financial Summary -->
+          <div class="search-add-row">
+            <div class="search-box compact">
+              <input type="search" id="dashboardSearch" placeholder="Cari produk..." autocomplete="off" />
+              <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
+            </div>
+            <button class="btn-primary add-30-btn" id="btnOpenAddProductHero" type="button" title="Tambah Produk Baru">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+              <span>Tambah Produk</span>
+            </button>
           </div>
 
           <!-- Trial / Plan Banner -->
@@ -283,15 +294,7 @@
           <!-- Low Stock Alert Strip -->
           <div id="lowStockBanner" class="alert-strip hidden"></div>
 
-          <!-- Quick Sell Panel -->
-          <div class="section-head">
-            <div>
-              <h2 class="section-title">Catat Barang Laku Cepat</h2>
-              <p class="section-desc">Ketuk tombol <strong>+</strong> setiap ada barang terjual. Stok &amp; uang otomatis dihitung.</p>
-            </div>
-            <button class="text-link-btn" data-goto="stock" type="button">Lihat Semua &rarr;</button>
-          </div>
-
+          <!-- Quick Sell List -->
           <div id="quickSellList" class="quick-list"></div>
         </section>
 
@@ -302,20 +305,21 @@
               <h1 class="page-title">Produk</h1>
               <p class="section-desc">Tambah produk baru, ubah stok, atau catat barang laku dengan satu ketukan.</p>
             </div>
-            <div class="action-row">
-              <button class="btn-primary" id="btnAddProduct" type="button">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-                <span>Tambah Produk</span>
-              </button>
-            </div>
           </div>
 
-          <div class="toolbar">
+          <!-- Same 70% Search + 30% Tambah Produk Row at Top -->
+          <div class="search-add-row">
             <div class="search-box compact">
               <input type="search" id="stockSearch" placeholder="Cari produk..." autocomplete="off" />
               <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
             </div>
+            <button class="btn-primary add-30-btn" id="btnAddProduct" type="button">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+              <span>Tambah Produk</span>
+            </button>
+          </div>
 
+          <div class="toolbar">
             <div class="toolbar-controls">
               <select id="categoryFilter" class="select-chip" aria-label="Filter kategori">
                 <option value="all">Semua Kategori</option>
@@ -398,7 +402,7 @@
                 <h3>Ringkasan Penjualan Bulan Ini</h3>
                 <p class="muted-text">Dihitung otomatis setiap Anda menambah angka <strong>Barang Laku</strong>.</p>
               </div>
-              <button class="btn-secondary small" id="btnMarkStorPaid" type="button">Tandai Sudah Setor</button>
+              <button class="btn-secondary small owner-only" id="btnMarkStorPaid" type="button">Tandai Sudah Setor</button>
             </div>
             <div class="auto-sync-metrics">
               <div>
@@ -431,14 +435,14 @@
           <div id="cashflowList" class="tx-list"></div>
         </section>
 
-        <!-- ================= TAB 4: REKAP BULANAN ================= -->
+        <!-- ================= TAB 4: REKAP ================= -->
         <section id="tab-recap" class="tab-panel">
           <div class="section-head wrap-mobile">
             <div>
-              <h1 class="page-title">Rekap Bulanan</h1>
-              <p class="section-desc">Laporan lengkap per bulan, perbandingan tren, ekspor Excel/CSV, dan tutup buku.</p>
+              <h1 class="page-title">Rekap</h1>
+              <p class="section-desc">Laporan lengkap per bulan, perbandingan tren, ekspor Excel/PDF, dan tutup buku.</p>
             </div>
-            <div class="action-row">
+            <div class="action-row owner-only">
               <button class="btn-secondary" id="btnExportCsv" type="button">
                 <span class="pro-lock-icon hidden" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
                 <span>Unduh Excel</span>
@@ -656,10 +660,13 @@
         <button type="button" class="icon-close" data-close-modal="accountModal" aria-label="Tutup">&times;</button>
       </div>
       <div class="account-meta-box">
-        <div>
+        <div class="acc-email-row">
           <strong id="accEmailLabel">Memuat akun...</strong>
-          <div class="muted-text" id="accPlanLabel">Paket: Gratis</div>
+          <span id="accProStar" class="pro-gold-star hidden" title="Pro" aria-label="Pro">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="#F5B731" stroke="#F5B731" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          </span>
         </div>
+        <div class="muted-text" id="accPlanLabel">Free</div>
       </div>
       <form id="storeSettingsForm" class="modal-form" style="margin-top:14px">
         <div class="field">
@@ -669,29 +676,35 @@
         <button type="submit" class="btn-primary full-width" id="btnSaveStoreName">Simpan Nama Toko</button>
       </form>
 
-      <!-- Multi-Kasir / Anggota Toko Section -->
+      <!-- User / Pengelola Toko Section -->
       <div class="staff-section" id="staffSection">
         <div class="staff-head">
-          <strong>Multi Kasir &amp; Anggota</strong>
+          <strong>User</strong>
           <span class="sa-badge free" id="staffQuotaBadge">1 / 1 user</span>
         </div>
         <div id="staffList" class="staff-list"></div>
         <form id="addStaffForm" class="staff-add-row hidden">
-          <input type="email" id="staffEmailInput" placeholder="Email kasir yang sudah terdaftar" required />
+          <input type="email" id="staffEmailInput" placeholder="Email user yang sudah terdaftar" required />
           <button type="submit" class="btn-secondary small" id="btnAddStaffSubmit">+ Tambah</button>
         </form>
         <div id="staffUpgradeHint" class="staff-locked-box hidden">
-          <span>Paket Gratis hanya 1 pemilik saja. Upgrade ke Pro untuk multi kasir hingga 3 user.</span>
+          <span>Free hanya 1 pemilik saja. Upgrade ke Pro untuk akses hingga 3 user pengelola.</span>
           <button type="button" class="text-link-btn" id="btnUpgradeFromStaff">Upgrade ke Pro &rarr;</button>
         </div>
       </div>
 
       <div class="modal-footer-stack">
-        <button type="button" class="btn-upgrade full-width free-only hidden" id="btnUpgradeFromAcc">Upgrade ke Pro</button>
+        <button type="button" class="btn-upgrade full-width free-only owner-only hidden" id="btnUpgradeFromAcc">Upgrade ke Pro</button>
         <button type="button" class="btn-primary full-width superadmin-only hidden" id="btnOpenSuperadminFromAcc">Buka Panel Super Admin</button>
-        <button type="button" class="btn-secondary full-width" id="btnReplayTourFromAcc">Tutorial</button>
-        <button type="button" class="btn-secondary full-width" id="btnOpenHelpFromAcc">Panduan Singkat</button>
-        <button type="button" class="btn-danger-ghost full-width" id="btnLogout">Keluar / Ganti Akun</button>
+        <button type="button" class="btn-secondary full-width" id="btnReplayTourFromAcc">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          <span>Tutorial</span>
+        </button>
+        <button type="button" class="btn-secondary full-width" id="btnInstallPwaFromAcc">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>Instal Aplikasi</span>
+        </button>
+        <button type="button" class="btn-danger-ghost full-width" id="btnLogout">Logout</button>
       </div>
     </div>
   </div>
@@ -806,49 +819,6 @@
           <button type="submit" class="btn-primary">Buat Bulan Baru</button>
         </div>
       </form>
-    </div>
-  </div>
-
-  <!-- Quick Help Modal -->
-  <div class="modal-backdrop hidden" id="helpModal" role="dialog" aria-modal="true" aria-labelledby="helpModalTitle">
-    <div class="modal-sheet">
-      <div class="modal-head">
-        <h2 id="helpModalTitle">Cara Pakai Singkat</h2>
-        <button type="button" class="icon-close" data-close-modal="helpModal" aria-label="Tutup">&times;</button>
-      </div>
-      <div class="help-steps">
-        <div class="help-step">
-          <span class="step-num lime">1</span>
-          <div>
-            <strong>Barang Laku? Ketuk Tombol +</strong>
-            <p>Di halaman Beranda atau Produk, cukup ketuk <strong>+</strong> pada produk yang terjual. Sisa stok, HPP, dan Laba langsung terhitung &amp; tersimpan otomatis.</p>
-          </div>
-        </div>
-        <div class="help-step">
-          <span class="step-num green">2</span>
-          <div>
-            <strong>Tambah atau Hapus Produk</strong>
-            <p>Buka menu <strong>Produk</strong> lalu tekan <strong>+ Tambah Produk</strong> untuk menambah jenis barang baru, atau ketuk ikon edit/hapus di produk yang ada.</p>
-          </div>
-        </div>
-        <div class="help-step">
-          <span class="step-num coral">3</span>
-          <div>
-            <strong>Catat Arus Kas Harian</strong>
-            <p>Buka menu <strong>Arus Kas</strong> jika ada pengeluaran (plastik, ongkir, dll.) atau pemasukan lain di luar penjualan.</p>
-          </div>
-        </div>
-        <div class="help-step">
-          <span class="step-num teal">4</span>
-          <div>
-            <strong>Ganti Bulan &amp; Rekap</strong>
-            <p>Di akhir bulan, buka menu <strong>Rekap</strong> lalu tekan <strong>Mulai Bulan Baru</strong> atau <strong>Unduh Excel</strong> / <strong>Unduh PDF</strong> untuk arsip.</p>
-          </div>
-        </div>
-      </div>
-      <div class="modal-actions">
-        <button type="button" class="btn-primary full-width" data-close-modal="helpModal">Siap, Paham!</button>
-      </div>
     </div>
   </div>
 
@@ -1073,19 +1043,42 @@
     </div>
   </div>
 
+  <!-- PWA Install Modal (Suggested after first-time Tutorial & via Profile -> Instal Aplikasi) -->
+  <div class="modal-backdrop hidden" id="installPwaModal" role="dialog" aria-modal="true" aria-labelledby="installPwaTitle">
+    <div class="modal-sheet confirm-sheet">
+      <div class="modal-head" style="margin-bottom:10px">
+        <h2 id="installPwaTitle">Instal Aplikasi di HP</h2>
+        <button type="button" class="icon-close" data-close-modal="installPwaModal" aria-label="Tutup">&times;</button>
+      </div>
+      <div class="confirm-step-body">
+        <p class="muted-text" id="installPwaDesc" style="line-height:1.5">
+          Pasang <strong>YSTD StockTracker</strong> ke layar utama HP Anda agar akses lebih cepat seperti aplikasi bawaan, tanpa memenuhi memori.
+        </p>
+        <div id="installPwaManualSteps" class="helper-box hidden"></div>
+      </div>
+      <div class="modal-actions" style="margin-top:16px">
+        <button type="button" class="btn-secondary" data-close-modal="installPwaModal">Nanti Saja</button>
+        <button type="button" class="btn-primary" id="btnConfirmInstallPwa">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>Instal Sekarang</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Lightweight Confirm Modal for Logout -->
   <div class="modal-backdrop hidden" id="confirmLogoutModal" role="dialog" aria-modal="true" aria-labelledby="confirmLogoutTitle">
     <div class="modal-sheet confirm-sheet">
       <div class="modal-head" style="margin-bottom:10px">
-        <h2 id="confirmLogoutTitle">Konfirmasi Keluar Akun</h2>
+        <h2 id="confirmLogoutTitle">Konfirmasi Logout</h2>
         <button type="button" class="icon-close" data-close-modal="confirmLogoutModal" aria-label="Tutup">&times;</button>
       </div>
       <div class="confirm-step-body">
-        <p class="muted-text" style="line-height:1.5">Apakah Anda yakin ingin keluar dari akun <strong id="logoutEmailPreview" style="color:var(--text)"></strong>?</p>
+        <p class="muted-text" style="line-height:1.5">Apakah Anda yakin ingin logout dari akun <strong id="logoutEmailPreview" style="color:var(--text)"></strong>?</p>
       </div>
       <div class="modal-actions" style="margin-top:16px">
         <button type="button" class="btn-secondary" data-close-modal="confirmLogoutModal">Batal</button>
-        <button type="button" class="btn-danger-solid" id="btnConfirmLogoutOk">Ya, Keluar</button>
+        <button type="button" class="btn-danger-solid" id="btnConfirmLogoutOk">Ya, Logout</button>
       </div>
     </div>
   </div>
