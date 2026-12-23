@@ -32,14 +32,7 @@
           </svg>
         </div>
         <h1>YSTD StockTracker</h1>
-        <p>Catat stok barang, uang stor, cashflow &amp; rekap bulanan toko Anda — cepat, ringan, dan otomatis tersimpan di cloud.</p>
-      </div>
-
-      <div class="auth-color-dots" aria-hidden="true">
-        <span class="dot lime"></span>
-        <span class="dot green"></span>
-        <span class="dot coral"></span>
-        <span class="dot teal"></span>
+        <p>Catat stok barang, uang stor, cashflow, dan rekap bulanan toko Anda secara cepat, ringan, dan otomatis tersimpan di cloud.</p>
       </div>
 
       <div id="authNotice" class="auth-notice hidden"></div>
@@ -92,7 +85,7 @@
           </svg>
         </div>
         <h1>Selamat Datang!</h1>
-        <p>Satu langkah lagi — beri nama ruang toko Anda di <strong>YSTD StockTracker</strong>.</p>
+        <p>Satu langkah lagi, beri nama ruang toko Anda di <strong>YSTD StockTracker</strong>. Stok awal dimulai dari 0.</p>
       </div>
 
       <form id="onboardingForm" class="modal-form">
@@ -100,10 +93,6 @@
           <label for="onboardStoreName">Nama Toko / Usaha</label>
           <input type="text" id="onboardStoreName" placeholder="Contoh: Pustaka Al-Islam" maxlength="80" required />
         </div>
-        <label class="checkbox-row">
-          <input type="checkbox" id="onboardWithSeed" checked />
-          <span>Isi dengan 30 contoh produk awal (bisa diubah/dihapus kapan saja)</span>
-        </label>
         <button type="submit" class="btn-primary full-width" id="btnOnboardSubmit">Buat Ruang Toko</button>
         <button type="button" class="btn-secondary full-width" id="btnOnboardLogout">Keluar Akun</button>
       </form>
@@ -202,27 +191,23 @@
           <div class="greeting-row">
             <div>
               <h1 class="greeting-title" id="dashboardStoreTitle">YSTD StockTracker</h1>
-              <p class="greeting-sub" id="dashboardSubtitle">YSTD StockTracker &bull; Ringkasan Bulan Ini</p>
+              <p class="greeting-sub" id="dashboardSubtitle">YSTD StockTracker | Ringkasan Bulan Ini</p>
             </div>
             <button class="filter-icon-btn" id="btnOpenAddProductHero" type="button" title="Tambah Produk Baru" aria-label="Tambah Produk Baru">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
             </button>
           </div>
 
-          <!-- Search Bar (Photo 2 Style) -->
+          <!-- Search Bar -->
           <div class="search-box">
             <input type="search" id="dashboardSearch" placeholder="Cari produk untuk catat laku..." autocomplete="off" />
             <svg class="search-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
           </div>
 
-          <!-- 4 Signature Folder-Tab KPI Cards (Photo 2 Colors & Silhouette) -->
+          <!-- 4 Rounded-Rectangle KPI Cards -->
           <div class="kpi-grid">
             <!-- Card 1: Acid Lime (#DDF759) -->
             <article class="kpi-card kpi-lime" data-goto="stock">
-              <div class="kpi-tab-row">
-                <div class="kpi-tab"></div>
-                <svg class="kpi-shoulder" viewBox="0 0 34 26" preserveAspectRatio="none" aria-hidden="true"><path d="M0,0 C15,0 16,26 34,26 L0,26 Z" fill="currentColor"/></svg>
-              </div>
               <div class="kpi-body">
                 <div class="kpi-icon-badge">
                   <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 5L5 19"/><circle cx="7.5" cy="7.5" r="2.2"/><circle cx="16.5" cy="16.5" r="2.2"/></svg>
@@ -235,10 +220,6 @@
 
             <!-- Card 2: Neon Green (#92F65B) -->
             <article class="kpi-card kpi-green" data-goto="cashflow">
-              <div class="kpi-tab-row">
-                <div class="kpi-tab"></div>
-                <svg class="kpi-shoulder" viewBox="0 0 34 26" preserveAspectRatio="none" aria-hidden="true"><path d="M0,0 C15,0 16,26 34,26 L0,26 Z" fill="currentColor"/></svg>
-              </div>
               <div class="kpi-body">
                 <div class="kpi-icon-badge">
                   <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
@@ -251,10 +232,6 @@
 
             <!-- Card 3: Coral (#FF7A59) -->
             <article class="kpi-card kpi-coral" data-goto="stock">
-              <div class="kpi-tab-row">
-                <div class="kpi-tab"></div>
-                <svg class="kpi-shoulder" viewBox="0 0 34 26" preserveAspectRatio="none" aria-hidden="true"><path d="M0,0 C15,0 16,26 34,26 L0,26 Z" fill="currentColor"/></svg>
-              </div>
               <div class="kpi-body">
                 <div class="kpi-icon-badge">
                   <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg>
@@ -267,10 +244,6 @@
 
             <!-- Card 4: Turquoise (#3CD1C1) -->
             <article class="kpi-card kpi-teal" data-goto="recap">
-              <div class="kpi-tab-row">
-                <div class="kpi-tab"></div>
-                <svg class="kpi-shoulder" viewBox="0 0 34 26" preserveAspectRatio="none" aria-hidden="true"><path d="M0,0 C15,0 16,26 34,26 L0,26 Z" fill="currentColor"/></svg>
-              </div>
               <div class="kpi-body">
                 <div class="kpi-icon-badge">
                   <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg>
@@ -448,7 +421,7 @@
           </div>
 
           <div class="print-only-header">
-            <h2 id="printTitle">YSTD StockTracker &mdash; Laporan Rekap Bulanan</h2>
+            <h2 id="printTitle">YSTD StockTracker | Laporan Rekap Bulanan</h2>
             <p id="printPeriodLabel"></p>
           </div>
 
@@ -512,7 +485,7 @@
                 <span>Pulihkan Backup</span>
                 <input type="file" id="inputRestoreJson" accept=".json" hidden />
               </label>
-              <button class="btn-danger-ghost" id="btnResetDemo" type="button">Muat 30 Produk Contoh</button>
+              <button class="btn-danger-ghost" id="btnResetDemo" type="button">Reset Semua Stok ke 0</button>
             </div>
           </div>
         </section>
@@ -521,7 +494,7 @@
         <section id="tab-superadmin" class="tab-panel">
           <div class="section-head wrap-mobile">
             <div>
-              <span class="badge-pill teal" style="margin-bottom:6px">Otoritas Penuh &bull; Super Admin</span>
+              <span class="badge-pill teal" style="margin-bottom:6px">Otoritas Penuh Super Admin</span>
               <h1 class="page-title">Panel Super Admin</h1>
               <p class="section-desc">Pantau seluruh profil tenant, status langganan, tambah/hapus tenant dengan verifikasi, dan audit pengguna.</p>
             </div>
@@ -535,28 +508,20 @@
             </div>
           </div>
 
-          <!-- 4 Super Admin KPI Cards (Photo 2 Palette) -->
+          <!-- 4 Super Admin Rounded-Rectangle KPI Cards -->
           <div class="kpi-grid">
             <article class="kpi-card kpi-lime">
-              <div class="kpi-tab-row">
-                <div class="kpi-tab"></div>
-                <svg class="kpi-shoulder" viewBox="0 0 34 26" preserveAspectRatio="none" aria-hidden="true"><path d="M0,0 C15,0 16,26 34,26 L0,26 Z" fill="currentColor"/></svg>
-              </div>
               <div class="kpi-body">
                 <div class="kpi-icon-badge">
                   <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/></svg>
                 </div>
                 <div class="kpi-value" id="saTotalTenants">0</div>
                 <div class="kpi-label">Total Tenants</div>
-                <div class="kpi-meta" id="saActiveBreakdown">0 aktif &bull; 0 nonaktif</div>
+                <div class="kpi-meta" id="saActiveBreakdown">0 aktif, 0 nonaktif</div>
               </div>
             </article>
 
             <article class="kpi-card kpi-green">
-              <div class="kpi-tab-row">
-                <div class="kpi-tab"></div>
-                <svg class="kpi-shoulder" viewBox="0 0 34 26" preserveAspectRatio="none" aria-hidden="true"><path d="M0,0 C15,0 16,26 34,26 L0,26 Z" fill="currentColor"/></svg>
-              </div>
               <div class="kpi-body">
                 <div class="kpi-icon-badge">
                   <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
@@ -568,10 +533,6 @@
             </article>
 
             <article class="kpi-card kpi-coral">
-              <div class="kpi-tab-row">
-                <div class="kpi-tab"></div>
-                <svg class="kpi-shoulder" viewBox="0 0 34 26" preserveAspectRatio="none" aria-hidden="true"><path d="M0,0 C15,0 16,26 34,26 L0,26 Z" fill="currentColor"/></svg>
-              </div>
               <div class="kpi-body">
                 <div class="kpi-icon-badge">
                   <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
@@ -583,10 +544,6 @@
             </article>
 
             <article class="kpi-card kpi-teal">
-              <div class="kpi-tab-row">
-                <div class="kpi-tab"></div>
-                <svg class="kpi-shoulder" viewBox="0 0 34 26" preserveAspectRatio="none" aria-hidden="true"><path d="M0,0 C15,0 16,26 34,26 L0,26 Z" fill="currentColor"/></svg>
-              </div>
               <div class="kpi-body">
                 <div class="kpi-icon-badge">
                   <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
@@ -674,7 +631,7 @@
       <div class="account-meta-box">
         <div>
           <strong id="accEmailLabel">Mode Demo (Offline)</strong>
-          <div class="muted-text" id="accPlanLabel">Paket: Gratis &bull; Data lokal perangkat</div>
+          <div class="muted-text" id="accPlanLabel">Paket: Gratis | Data lokal perangkat</div>
         </div>
       </div>
       <form id="storeSettingsForm" class="modal-form" style="margin-top:14px">

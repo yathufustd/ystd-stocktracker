@@ -1,5 +1,5 @@
 /* ==========================================================================
-   YSTD StockTracker — Multitenant SaaS Engine (Supabase + Offline Demo Mode)
+   YSTD StockTracker | Multitenant SaaS Engine (Supabase + Offline Demo Mode)
    Ultra-lightweight Vanilla JS, Optimistic UI, Strict Tenant Isolation
    ========================================================================== */
 
@@ -14,39 +14,8 @@
     'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
   ];
 
-  // 30 Produk Contoh Awal (Total Stor = Rp 638.000)
-  const SEED_PRODUCTS = [
-    { name: 'Angkak Darusyifa',      category: 'Herbal & Umum', stor: 43000, jual: 53000, stokAwal: 2,  laku: 2 },
-    { name: 'Zam-Zam 1 Liter',       category: 'Herbal & Umum', stor: 60000, jual: 80000, stokAwal: 2,  laku: 0 },
-    { name: 'Zam Zam 50 ml',         category: 'Herbal & Umum', stor: 8000,  jual: 10000, stokAwal: 5,  laku: 2 },
-    { name: 'Cuka Kita',             category: 'Herbal & Umum', stor: 37000, jual: 43000, stokAwal: 1,  laku: 0 },
-    { name: 'Habbats 100 kps',       category: 'Herbal & Umum', stor: 40000, jual: 48000, stokAwal: 2,  laku: 0 },
-    { name: 'Trigona 77 100 kps',    category: 'Herbal & Umum', stor: 40000, jual: 48000, stokAwal: 2,  laku: 1 },
-    { name: 'Habbasyifa 90 kps',     category: 'Herbal & Umum', stor: 47000, jual: 55000, stokAwal: 2,  laku: 1 },
-    { name: 'Siwak',                 category: 'Herbal & Umum', stor: 8000,  jual: 10000, stokAwal: 5,  laku: 2 },
-    { name: 'Parfum Arab 6 ml',      category: 'Herbal & Umum', stor: 9000,  jual: 12000, stokAwal: 24, laku: 1 },
-    { name: 'Coker 1 ons',           category: 'Herbal & Umum', stor: 12000, jual: 15000, stokAwal: 10, laku: 1 },
-    { name: 'Kismis 1 ons',          category: 'Herbal & Umum', stor: 12000, jual: 15000, stokAwal: 5,  laku: 1 },
-    { name: 'Sabun Bidara',          category: 'Herbal & Umum', stor: 3500,  jual: 5000,  stokAwal: 5,  laku: 0 },
-    { name: 'Minyak Karo',           category: 'Herbal & Umum', stor: 21000, jual: 25000, stokAwal: 2,  laku: 0 },
-    { name: 'Madu Mint',             category: 'Herbal & Umum', stor: 27000, jual: 32000, stokAwal: 2,  laku: 0 },
-    { name: 'Cuka 100 ml',           category: 'Herbal & Umum', stor: 14000, jual: 17000, stokAwal: 2,  laku: 0 },
-    { name: 'Sari Kurma Az Zahra',   category: 'Herbal & Umum', stor: 25000, jual: 30000, stokAwal: 2,  laku: 0 },
-    { name: 'Truffle',               category: 'Herbal & Umum', stor: 12000, jual: 15000, stokAwal: 6,  laku: 6 },
-    { name: 'Garam Himalaya 250 gr', category: 'Herbal & Umum', stor: 12000, jual: 15000, stokAwal: 5,  laku: 3 },
-    { name: 'Garam Himalaya 500 gr', category: 'Herbal & Umum', stor: 23000, jual: 28000, stokAwal: 2,  laku: 1 },
-    { name: 'Minyak Bidara',         category: 'Herbal & Umum', stor: 10000, jual: 13000, stokAwal: 1,  laku: 0 },
-    { name: 'Zaitun Al Amin',        category: 'Herbal & Umum', stor: 17000, jual: 20000, stokAwal: 5,  laku: 2 },
-    { name: 'Misk Thaharah',         category: 'Herbal & Umum', stor: 13000, jual: 17000, stokAwal: 9,  laku: 0 },
-    { name: 'Kurma',                 category: 'Herbal & Umum', stor: 17000, jual: 20000, stokAwal: 3,  laku: 3 },
-    { name: 'Kacang Arab',           category: 'Herbal & Umum', stor: 11000, jual: 13000, stokAwal: 4,  laku: 3 },
-    { name: 'Akasia 300 gr',         category: 'Madu Akasia',   stor: 23000, jual: 33000, stokAwal: 4,  laku: 1 },
-    { name: 'Akasia 500 gr',         category: 'Madu Akasia',   stor: 35000, jual: 50000, stokAwal: 4,  laku: 1 },
-    { name: 'Akasia 1 kg',           category: 'Madu Akasia',   stor: 65000, jual: 95000, stokAwal: 4,  laku: 1 },
-    { name: 'Sialang 200 gr',        category: 'Madu Sialang',  stor: 28000, jual: 40000, stokAwal: 2,  laku: 1 },
-    { name: 'Sialang 300 gr',        category: 'Madu Sialang',  stor: 40000, jual: 60000, stokAwal: 2,  laku: 0 },
-    { name: 'Sialang 500 gr',        category: 'Madu Sialang',  stor: 65000, jual: 95000, stokAwal: 2,  laku: 0 }
-  ];
+  // Daftar awal kosong agar setiap tenant baru selalu mulai dengan stok 0
+  const SEED_PRODUCTS = [];
 
   // Runtime State
   let sb = null;                  // Supabase client (null if not configured)
@@ -170,12 +139,12 @@
   function createDefaultDemoState() {
     const mk = currentMonthKey();
     return {
-      storeName: 'Pustaka Al-Islam (Demo)',
+      storeName: 'YSTD StockTracker (Demo)',
       activeMonth: mk,
       months: {
         [mk]: {
           id: uid(),
-          products: SEED_PRODUCTS.map((p, i) => ({ ...p, id: uid(), sortOrder: i })),
+          products: [],
           cashflows: [],
           storPaid: false,
           storPaidAt: null
@@ -335,7 +304,7 @@
     renderAll();
   }
 
-  async function bootstrapNewTenant(storeName, withSeed) {
+  async function bootstrapNewTenant(storeName) {
     setLoading(true, 'Menyiapkan ruang toko Anda...');
     try {
       // 1. Insert tenant
@@ -352,31 +321,14 @@
         .insert({ tenant_id: tenant.id, user_id: currentUser.id, role: 'owner' });
       if (mErr) throw mErr;
 
-      // 3. Create initial month
+      // 3. Create initial empty month (0 products, 0 stock)
       const mk = currentMonthKey();
-      const { data: monthRow, error: moErr } = await sb
+      const { error: moErr } = await sb
         .from('months')
         .insert({ tenant_id: tenant.id, month_key: mk })
         .select()
         .single();
       if (moErr) throw moErr;
-
-      // 4. Optional starter seed products
-      if (withSeed) {
-        const rows = SEED_PRODUCTS.map((p, idx) => ({
-          tenant_id: tenant.id,
-          month_id: monthRow.id,
-          name: p.name,
-          category: p.category,
-          harga_stor: p.stor,
-          harga_jual: p.jual,
-          stok_awal: p.stokAwal,
-          barang_laku: p.laku,
-          sort_order: idx
-        }));
-        const { error: pErr } = await sb.from('products').insert(rows);
-        if (pErr) throw pErr;
-      }
 
       await loadCloudWorkspace();
       showToast(`Ruang toko "${storeName}" siap digunakan!`);
@@ -509,7 +461,7 @@
     $('#accEmailLabel').textContent = isCloud ? currentUser.email : 'Mode Demo (Offline)';
     const planLabel = activeTenant?.plan === 'pro' ? 'Pro' : 'Gratis';
     $('#accPlanLabel').textContent = isCloud
-      ? `Paket: ${planLabel} • Tersinkronisasi Cloud`
+      ? `Paket: ${planLabel} | Tersinkronisasi Cloud`
       : 'Data tersimpan lokal di browser ini';
     $('#settingStoreName').value = state?.storeName || 'Toko Saya';
     $('#btnLogout').textContent = isCloud ? 'Keluar Akun (Logout)' : 'Kembali ke Halaman Login';
@@ -951,7 +903,7 @@
     const stats = computeMonthStats(md);
     const label = formatMonthLabel(state.activeMonth);
 
-    $('#dashboardSubtitle').textContent = `YSTD StockTracker • Periode ${label}`;
+    $('#dashboardSubtitle').textContent = `YSTD StockTracker | Periode ${label}`;
     $('#kpiOmzet').textContent = formatRpCompact(stats.omzet);
     $('#kpiLakuCount').textContent = `${stats.totalLaku} pcs terjual`;
 
@@ -972,7 +924,7 @@
       if (stats.emptyCount > 0) parts.push(`<strong>${stats.emptyCount} produk stok habis</strong>`);
       if (stats.lowCount > 0) parts.push(`<strong>${stats.lowCount} produk tersisa 1 pcs</strong>`);
       banner.innerHTML = `
-        <span>Perhatian Stok: ${parts.join(' &bull; ')}</span>
+        <span>Perhatian Stok: ${parts.join(', ')}</span>
         <button type="button" class="text-link-btn" id="btnFilterLowStock">Lihat Stok Tipis &rarr;</button>
       `;
       banner.classList.remove('hidden');
@@ -1079,7 +1031,7 @@
           <article class="prod-card">
             <div class="prod-card-top">
               <div>
-                <span class="prod-cat">${escHtml(p.category || 'Umum')} &bull; <span class="stock-pill ${pillClass}">Sisa ${sisa} / ${p.stokAwal}</span></span>
+                <span class="prod-cat">${escHtml(p.category || 'Umum')} <span class="stock-pill ${pillClass}">Sisa ${sisa} / ${p.stokAwal}</span></span>
                 <h3 class="prod-title">${escHtml(p.name)}</h3>
               </div>
               <div class="prod-actions">
@@ -1207,7 +1159,7 @@
             <div class="tx-icon ${isIn ? 'in' : 'out'}">${isIn ? '+' : '&minus;'}</div>
             <div>
               <div class="tx-desc">${escHtml(tx.desc)}</div>
-              <div class="tx-date">${escHtml(tx.date || '')} &bull; ${isIn ? 'Pemasukan' : 'Pengeluaran'}</div>
+              <div class="tx-date">${escHtml(tx.date || '')} | ${isIn ? 'Pemasukan' : 'Pengeluaran'}</div>
             </div>
           </div>
           <div class="tx-right">
@@ -1225,8 +1177,8 @@
     const label = formatMonthLabel(state.activeMonth);
 
     $('#recapMonthTitle').textContent = `Ringkasan ${label}`;
-    $('#printTitle').textContent = `${state.storeName || 'YSTD StockTracker'} — Laporan Rekap Bulanan`;
-    $('#printPeriodLabel').textContent = `Periode: ${label} • YSTD StockTracker • Dicetak ${new Date().toLocaleDateString('id-ID')}`;
+    $('#printTitle').textContent = `${state.storeName || 'YSTD StockTracker'} | Laporan Rekap Bulanan`;
+    $('#printPeriodLabel').textContent = `Periode: ${label} | YSTD StockTracker | Dicetak ${new Date().toLocaleDateString('id-ID')}`;
 
     const keys = Object.keys(state.months).sort();
     const series = keys.map((k) => ({ key: k, stats: computeMonthStats(state.months[k]) }));
@@ -1270,7 +1222,7 @@
           <span class="top-rank">${i + 1}</span>
           <div class="top-info">
             <div class="top-name">${escHtml(p.name)}</div>
-            <div class="top-sub">${p.laku} pcs laku &bull; Stor ${formatRp(p.laku * p.stor)}</div>
+            <div class="top-sub">${p.laku} pcs laku | Stor ${formatRp(p.laku * p.stor)}</div>
           </div>
           <strong class="text-green">+${formatRp(p.laku * (p.jual - p.stor))}</strong>
         </div>
@@ -1395,46 +1347,35 @@
     reader.readAsText(file);
   }
 
-  async function loadSeedProductsIntoActiveMonth() {
-    if (!confirm('Tambahkan 30 produk contoh ke bulan ini?')) return;
+  async function resetAllStockToZero() {
+    if (!confirm('Reset semua stok awal dan barang laku di bulan ini menjadi 0?')) return;
     const md = getActiveMonthData();
+    for (const p of md.products) {
+      p.stokAwal = 0;
+      p.laku = 0;
+    }
+
     if (mode === 'demo') {
-      state = createDefaultDemoState();
       saveDemoState();
       renderAll();
-      showToast('Data dikembalikan ke 30 produk contoh.');
+      showToast('Semua stok berhasil di-reset ke 0.');
       return;
     }
 
-    setSyncBadge('syncing', 'Menambah contoh...');
-    const startIdx = md.products.length;
-    const { data, error } = await sb
+    setSyncBadge('syncing', 'Mereset stok...');
+    const { error } = await sb
       .from('products')
-      .insert(SEED_PRODUCTS.map((p, i) => ({
-        tenant_id: activeTenant.id,
-        month_id: md.id,
-        name: p.name,
-        category: p.category,
-        harga_stor: p.stor,
-        harga_jual: p.jual,
-        stok_awal: p.stokAwal,
-        barang_laku: p.laku,
-        sort_order: startIdx + i
-      })))
-      .select();
+      .update({ stok_awal: 0, barang_laku: 0, updated_at: new Date().toISOString() })
+      .eq('tenant_id', activeTenant.id)
+      .eq('month_id', md.id);
     setSyncBadge('', 'Cloud ✓');
     if (error) {
-      showToast('Gagal memuat contoh: ' + error.message);
+      showToast('Gagal mereset stok: ' + error.message);
+      await loadCloudWorkspace();
       return;
     }
-    for (const p of (data || [])) {
-      md.products.push({
-        id: p.id, name: p.name, category: p.category,
-        stor: p.harga_stor, jual: p.harga_jual, stokAwal: p.stok_awal, laku: p.barang_laku, sortOrder: p.sort_order
-      });
-    }
     renderAll();
-    showToast('30 produk contoh ditambahkan.');
+    showToast('Semua stok di bulan ini berhasil di-reset ke 0.');
   }
 
   // ================= AUTH ACTIONS =================
@@ -1584,7 +1525,7 @@
     const totalStor = saTenants.reduce((s, t) => s + Number(t.total_stor || 0), 0);
 
     $('#saTotalTenants').textContent = `${totalTenants}`;
-    $('#saActiveBreakdown').textContent = `${activeCount} aktif • ${inactiveCount} nonaktif`;
+    $('#saActiveBreakdown').textContent = `${activeCount} aktif, ${inactiveCount} nonaktif`;
     $('#saProCount').textContent = `${proCount}`;
     $('#saFreeCount').textContent = `${freeCount} paket gratis`;
     $('#saTotalUsers').textContent = `${saUsers.length}`;
@@ -1627,7 +1568,7 @@
               <div>
                 <h3 class="sa-card-title">${escHtml(t.name)}</h3>
                 <div class="sa-owner-line">
-                  <strong>${escHtml(t.owner_name || 'Tanpa Nama')}</strong> &bull; ${escHtml(t.owner_email || '-')}
+                  <strong>${escHtml(t.owner_name || 'Tanpa Nama')}</strong> (${escHtml(t.owner_email || '-')})
                 </div>
               </div>
               <div class="sa-badges">
@@ -1638,9 +1579,9 @@
             </div>
 
             <div class="sa-profile-rows">
-              <div>Login via: <strong>${escHtml((t.owner_provider || 'email').toUpperCase())}</strong> &bull; Daftar: <strong>${formatDateID(t.created_at)}</strong></div>
+              <div>Login via: <strong>${escHtml((t.owner_provider || 'email').toUpperCase())}</strong> | Daftar: <strong>${formatDateID(t.created_at)}</strong></div>
               <div>Login terakhir: <strong>${formatDateTimeID(t.owner_last_sign_in)}</strong></div>
-              <div>Masa berlaku: <strong>${t.plan_expires_at ? formatDateID(t.plan_expires_at) : 'Tidak dibatasi'}</strong> &bull; Anggota: <strong>${t.member_count || 1}</strong></div>
+              <div>Masa berlaku: <strong>${t.plan_expires_at ? formatDateID(t.plan_expires_at) : 'Tidak dibatasi'}</strong> | Anggota: <strong>${t.member_count || 1}</strong></div>
             </div>
 
             ${t.admin_notes ? `<div class="sa-note-box"><strong>Catatan:</strong> ${escHtml(t.admin_notes)}</div>` : ''}
@@ -1702,7 +1643,7 @@
     const t = saTenants.find((item) => item.id === tenantId);
     if (!t) return;
     $('#saEditId').value = t.id;
-    $('#saEditOwnerSummary').innerHTML = `<strong>${escHtml(t.owner_name || '-')}</strong><div class="muted-text">${escHtml(t.owner_email || '-')} &bull; ID: ${escHtml(t.id.slice(0, 8))}...</div>`;
+    $('#saEditOwnerSummary').innerHTML = `<strong>${escHtml(t.owner_name || '-')}</strong><div class="muted-text">${escHtml(t.owner_email || '-')} | ID: ${escHtml(t.id.slice(0, 8))}...</div>`;
     $('#saEditName').value = t.name;
     $('#saEditPlan').value = t.plan || 'free';
     $('#saEditStatus').value = t.is_active ? 'true' : 'false';
@@ -1728,7 +1669,7 @@
       <div class="recap-dl-row"><dt>Paket Langganan</dt><dd>${t.plan === 'pro' ? 'PRO' : 'GRATIS'}</dd></div>
       <div class="recap-dl-row"><dt>Jatuh Tempo</dt><dd>${t.plan_expires_at ? formatDateID(t.plan_expires_at) : 'Tidak dibatasi'}</dd></div>
       <div class="recap-dl-row"><dt>Anggota / Bulan / Produk</dt><dd>${t.member_count || 1} / ${t.month_count || 0} / ${t.product_count || 0}</dd></div>
-      <div class="recap-dl-row"><dt>Total Terjual / Omzet</dt><dd>${t.total_laku || 0} pcs • ${formatRp(t.total_omzet || 0)}</dd></div>
+      <div class="recap-dl-row"><dt>Total Terjual / Omzet</dt><dd>${t.total_laku || 0} pcs / ${formatRp(t.total_omzet || 0)}</dd></div>
       <div class="recap-dl-row"><dt>Total Uang Stor</dt><dd>${formatRp(t.total_stor || 0)}</dd></div>
       <div class="recap-dl-row"><dt>Catatan Admin</dt><dd style="white-space:normal;text-align:right">${escHtml(t.admin_notes || '-')}</dd></div>
     `;
@@ -1872,7 +1813,7 @@
       e.preventDefault();
       const name = $('#onboardStoreName').value.trim();
       if (!name) return;
-      bootstrapNewTenant(name, $('#onboardWithSeed').checked);
+      bootstrapNewTenant(name);
     });
     $('#btnOnboardLogout').addEventListener('click', handleLogout);
 
@@ -2045,7 +1986,7 @@
       restoreJSON(e.target.files[0]);
       e.target.value = '';
     });
-    $('#btnResetDemo').addEventListener('click', loadSeedProductsIntoActiveMonth);
+    $('#btnResetDemo').addEventListener('click', resetAllStockToZero);
 
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') $$('.modal-backdrop').forEach((m) => m.classList.add('hidden'));
