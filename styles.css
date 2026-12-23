@@ -1007,14 +1007,55 @@ html[data-theme="light"] .text-link-btn {
   align-items: center;
 }
 
+.select-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
 .select-chip {
-  background: var(--surface);
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+  height: 39px;
+  background: transparent;
+  color: var(--text);
   border: 1px solid var(--border-strong);
   border-radius: 12px;
-  padding: 10px 12px;
+  padding: 0 34px 0 13px;
   font-size: 0.84rem;
   font-weight: 600;
+  line-height: 1;
   cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.select-chip:hover {
+  background: var(--surface);
+  border-color: color-mix(in srgb, var(--text) 28%, transparent);
+}
+
+.select-chip:focus-visible {
+  outline: none;
+  border-color: var(--accent-lime);
+}
+
+.select-chip option {
+  background-color: var(--surface);
+  color: var(--text);
+}
+
+.select-chevron {
+  position: absolute;
+  right: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: var(--text-muted);
+}
+
+.select-wrap:hover .select-chevron {
+  color: var(--text);
 }
 
 .segmented {
@@ -1623,18 +1664,18 @@ html[data-theme="light"] .tx-amount.in { color: #168F37; }
   bottom: calc(14px + env(safe-area-inset-bottom, 0px));
   left: 50%;
   transform: translateX(-50%);
-  width: calc(100% - 32px);
-  max-width: 340px;
-  height: 64px;
+  width: calc(100% - 28px);
+  max-width: 356px;
+  height: 62px;
   background: #0A0B0E;
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 999px;
   box-shadow: 0 14px 32px rgba(0, 0, 0, 0.36);
   z-index: 30;
-  padding: 6px 8px;
-  grid-template-columns: repeat(4, 1fr);
+  padding: 6px 7px;
   align-items: center;
-  justify-items: center;
+  justify-content: space-between;
+  gap: 4px;
 }
 
 html[data-theme="dark"] .bottom-nav {
@@ -1644,22 +1685,38 @@ html[data-theme="dark"] .bottom-nav {
 }
 
 .bnav-btn {
-  width: 50px;
-  height: 50px;
-  display: grid;
-  place-items: center;
-  color: rgba(255, 255, 255, 0.68);
-  border-radius: 50%;
-  transition: background-color 0.18s ease, color 0.18s ease, transform 0.12s ease;
+  min-width: 48px;
+  height: 48px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  color: rgba(255, 255, 255, 0.7);
+  border-radius: 999px;
+  transition: background-color 0.18s ease, color 0.18s ease, padding 0.18s ease, transform 0.12s ease;
+}
+
+.bnav-label {
+  display: none;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
 }
 
 .bnav-btn:active {
-  transform: scale(0.92);
+  transform: scale(0.94);
 }
 
 .bnav-btn.active {
   background: var(--accent-coral);
   color: #FFFFFF;
+  padding: 0 16px;
+}
+
+.bnav-btn.active .bnav-label {
+  display: inline;
 }
 
 html[data-theme="light"] .bnav-btn.active {
@@ -1922,7 +1979,7 @@ html[data-theme="light"] .toast button {
     place-items: center;
   }
   .bottom-nav {
-    display: grid;
+    display: flex;
   }
   .topbar {
     padding: 12px 16px;
@@ -2790,4 +2847,144 @@ html[data-theme="light"] .plan-compare-row .pro-col {
     padding: 0;
     justify-content: center;
   }
+}
+
+/* ================= UX POLISH: OFFLINE BAR, RESTOCK, QUICK QTY & MORE ================= */
+.offline-strip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 14px;
+  background: color-mix(in srgb, var(--accent-coral) 20%, var(--surface));
+  border-bottom: 1px solid color-mix(in srgb, var(--accent-coral) 45%, transparent);
+  color: var(--text);
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.offline-strip svg {
+  color: var(--accent-coral);
+  flex-shrink: 0;
+}
+
+.quick-more-wrap {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.qty-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.qty-chip {
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  color: var(--text);
+  font-size: 0.8rem;
+  font-weight: 700;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.qty-chip:hover {
+  background: var(--surface-3);
+}
+
+.qty-chip.active {
+  background: var(--accent-lime);
+  color: var(--ink-on-accent);
+  border-color: transparent;
+}
+
+.confirm-qty-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.confirm-qty-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.confirm-qty-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.confirm-qty-input {
+  width: 72px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 0.88rem;
+  font-weight: 800;
+  text-align: center;
+  outline: none;
+}
+
+.confirm-qty-input:focus {
+  border-color: var(--accent-lime);
+}
+
+.restock-mini-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--accent-teal) 18%, transparent);
+  color: var(--accent-teal);
+  border: 1px solid color-mix(in srgb, var(--accent-teal) 38%, transparent);
+  font-size: 0.74rem;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: background-color 0.14s ease;
+}
+
+.restock-mini-btn:hover {
+  background: color-mix(in srgb, var(--accent-teal) 28%, transparent);
+}
+
+html[data-theme="light"] .restock-mini-btn {
+  color: #0D8579;
+}
+
+.quick-restock-btn {
+  padding: 2px 8px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--accent-teal) 20%, transparent);
+  color: var(--accent-teal);
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+html[data-theme="light"] .quick-restock-btn {
+  color: #0D8579;
 }

@@ -16,10 +16,10 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="preconnect" href="https://yerfedvcymqjhywrxcbc.supabase.co" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700;9..40,800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261224e" />
+  <link rel="stylesheet" href="styles.css?v=20261224f" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" defer></script>
-  <script src="config.js?v=20261224e" defer></script>
-  <script src="app.js?v=20261224e" defer></script>
+  <script src="config.js?v=20261224f" defer></script>
+  <script src="app.js?v=20261224f" defer></script>
 </head>
 <body>
   <!-- ================= SCREEN 1: AUTH / LOGIN ================= -->
@@ -214,6 +214,12 @@
         </div>
       </header>
 
+      <!-- Lightweight Offline Status Banner (only shown when internet is disconnected) -->
+      <div id="offlineBanner" class="offline-strip hidden" role="status" aria-live="polite">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="1" y1="1" x2="23" y2="23"/><path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"/><path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"/><path d="M10.71 5.05A16 16 0 0 1 22.58 9"/><path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
+        <span>Anda sedang offline. Sambungkan kembali internet agar perubahan dapat tersimpan.</span>
+      </div>
+
       <!-- Main Scrollable Content -->
       <main class="content">
         <!-- ================= TAB 1: BERANDA (DASHBOARD) ================= -->
@@ -304,6 +310,7 @@
 
           <!-- Quick Sell List -->
           <div id="quickSellList" class="quick-list"></div>
+          <div id="quickSellMore" class="quick-more-wrap hidden"></div>
         </section>
 
         <!-- ================= TAB 2: PRODUK ================= -->
@@ -329,15 +336,21 @@
 
           <div class="toolbar">
             <div class="toolbar-controls">
-              <select id="categoryFilter" class="select-chip" aria-label="Filter kategori">
-                <option value="all">Semua Kategori</option>
-              </select>
-              <select id="statusFilter" class="select-chip" aria-label="Filter status stok">
-                <option value="all">Semua Status</option>
-                <option value="sold">Ada Terjual</option>
-                <option value="low">Stok Menipis (&le; 1)</option>
-                <option value="empty">Stok Habis (0)</option>
-              </select>
+              <div class="select-wrap">
+                <select id="categoryFilter" class="select-chip" aria-label="Filter kategori">
+                  <option value="all">Semua Kategori</option>
+                </select>
+                <svg class="select-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+              </div>
+              <div class="select-wrap">
+                <select id="statusFilter" class="select-chip" aria-label="Filter status stok">
+                  <option value="all">Semua Status</option>
+                  <option value="sold">Ada Terjual</option>
+                  <option value="low">Stok Menipis (&le; 1)</option>
+                  <option value="empty">Stok Habis (0)</option>
+                </select>
+                <svg class="select-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+              </div>
               <div class="segmented" role="group" aria-label="Mode tampilan">
                 <button type="button" class="seg-btn active" data-view="cards" id="btnViewCards">Kartu</button>
                 <button type="button" class="seg-btn" data-view="table" id="btnViewTable">Tabel</button>
@@ -592,14 +605,17 @@
               <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
             </div>
             <div class="toolbar-controls">
-              <select id="saFilter" class="select-chip" aria-label="Filter tenant">
-                <option value="all">Semua Tenant</option>
-                <option value="active">Aktif Saja</option>
-                <option value="inactive">Nonaktif / Suspend</option>
-                <option value="pro">Paket Pro</option>
-                <option value="free">Paket Gratis</option>
-                <option value="expired">Jatuh Tempo</option>
-              </select>
+              <div class="select-wrap">
+                <select id="saFilter" class="select-chip" aria-label="Filter tenant">
+                  <option value="all">Semua Tenant</option>
+                  <option value="active">Aktif Saja</option>
+                  <option value="inactive">Nonaktif / Suspend</option>
+                  <option value="pro">Paket Pro</option>
+                  <option value="free">Paket Gratis</option>
+                  <option value="expired">Jatuh Tempo</option>
+                </select>
+                <svg class="select-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+              </div>
               <div class="segmented" role="group" aria-label="Tampilan admin">
                 <button type="button" class="seg-btn active" data-saview="tenants">Tenants</button>
                 <button type="button" class="seg-btn" data-saview="users">Akun User</button>
@@ -641,16 +657,20 @@
     <!-- Mobile Floating Bottom Navigation (Capsule Dock Style) -->
     <nav class="bottom-nav" aria-label="Navigasi bawah">
       <button class="bnav-btn active" data-tab="dashboard" type="button" title="Beranda" aria-label="Beranda">
-        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1v-9.5z"/></svg>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1v-9.5z"/></svg>
+        <span class="bnav-label">Beranda</span>
       </button>
       <button class="bnav-btn" data-tab="cashflow" type="button" title="Transaksi" aria-label="Transaksi">
-        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="15.5" y2="12"/><line x1="4" y1="18" x2="11" y2="18"/></svg>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="15.5" y2="12"/><line x1="4" y1="18" x2="11" y2="18"/></svg>
+        <span class="bnav-label">Transaksi</span>
       </button>
       <button class="bnav-btn" data-tab="stock" type="button" title="Produk" aria-label="Produk">
-        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 10h18"/><path d="M9 10v10"/></svg>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 10h18"/><path d="M9 10v10"/></svg>
+        <span class="bnav-label">Produk</span>
       </button>
       <button class="bnav-btn" data-tab="recap" type="button" title="Rekap" aria-label="Rekap">
-        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><rect x="5" y="12" width="3.5" height="8" rx="1"/><rect x="10.25" y="7" width="3.5" height="13" rx="1"/><rect x="15.5" y="4" width="3.5" height="16" rx="1"/></svg>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><rect x="5" y="12" width="3.5" height="8" rx="1"/><rect x="10.25" y="7" width="3.5" height="13" rx="1"/><rect x="15.5" y="4" width="3.5" height="16" rx="1"/></svg>
+        <span class="bnav-label">Rekap</span>
       </button>
     </nav>
   </div>
@@ -700,6 +720,10 @@
       <div class="modal-footer-stack">
         <button type="button" class="btn-upgrade full-width free-only owner-only hidden" id="btnUpgradeFromAcc">Upgrade ke Pro</button>
         <button type="button" class="btn-primary full-width superadmin-only hidden" id="btnOpenSuperadminFromAcc">Buka Panel Super Admin</button>
+        <button type="button" class="btn-secondary full-width owner-only" id="btnNewMonthFromAcc">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M12 14v4M10 16h4"/></svg>
+          <span>Mulai Bulan Baru</span>
+        </button>
         <button type="button" class="btn-secondary full-width" id="btnReplayTourFromAcc">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
           <span>Tutorial</span>
@@ -734,22 +758,22 @@
         <div class="field-row">
           <div class="field">
             <label for="prodStor">Harga Modal (Rp)</label>
-            <input type="number" id="prodStor" min="0" step="500" placeholder="43000" required />
+            <input type="text" inputmode="numeric" autocomplete="off" data-rp-input="1" id="prodStor" placeholder="43.000" required />
           </div>
           <div class="field">
             <label for="prodJual">Harga Jual (Rp)</label>
-            <input type="number" id="prodJual" min="0" step="500" placeholder="53000" required />
+            <input type="text" inputmode="numeric" autocomplete="off" data-rp-input="1" id="prodJual" placeholder="53.000" required />
           </div>
         </div>
         <div class="margin-preview" id="prodMarginPreview">Estimasi laba per item: <strong>Rp 0</strong></div>
         <div class="field-row">
           <div class="field">
             <label for="prodStokAwal">Stok Awal</label>
-            <input type="number" id="prodStokAwal" min="0" step="1" placeholder="5" required />
+            <input type="number" inputmode="numeric" id="prodStokAwal" min="0" step="1" placeholder="5" required />
           </div>
           <div class="field">
             <label for="prodLaku">Barang Laku</label>
-            <input type="number" id="prodLaku" min="0" step="1" value="0" required />
+            <input type="number" inputmode="numeric" id="prodLaku" min="0" step="1" value="0" required />
           </div>
         </div>
         <div class="modal-actions">
@@ -760,7 +784,36 @@
     </div>
   </div>
 
-  <!-- Transaksi Add Modal -->
+  <!-- Quick Restock Modal (+Stok Masuk) -->
+  <div class="modal-backdrop hidden" id="restockModal" role="dialog" aria-modal="true" aria-labelledby="restockModalTitle">
+    <div class="modal-sheet confirm-sheet">
+      <div class="modal-head" style="margin-bottom:10px">
+        <h2 id="restockModalTitle">Restock Barang Masuk</h2>
+        <button type="button" class="icon-close" data-close-modal="restockModal" aria-label="Tutup">&times;</button>
+      </div>
+      <form id="restockForm" class="modal-form">
+        <input type="hidden" id="restockProdId" />
+        <div class="confirm-prod-name" id="restockProdName"></div>
+        <div class="confirm-diff-box" id="restockDiffBox"></div>
+        <div class="field">
+          <label for="restockQty">Jumlah Stok Masuk (+)</label>
+          <input type="number" inputmode="numeric" id="restockQty" min="1" step="1" value="5" required />
+          <div class="qty-chip-row" id="restockQuickChips">
+            <button type="button" class="qty-chip" data-restock-preset="5">+5</button>
+            <button type="button" class="qty-chip" data-restock-preset="10">+10</button>
+            <button type="button" class="qty-chip" data-restock-preset="20">+20</button>
+            <button type="button" class="qty-chip" data-restock-preset="50">+50</button>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" data-close-modal="restockModal">Batal</button>
+          <button type="submit" class="btn-primary" id="btnRestockSubmit">Simpan Restock</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Transaksi Add / Edit Modal -->
   <div class="modal-backdrop hidden" id="cashModal" role="dialog" aria-modal="true" aria-labelledby="cashModalTitle">
     <div class="modal-sheet">
       <div class="modal-head">
@@ -768,6 +821,7 @@
         <button type="button" class="icon-close" data-close-modal="cashModal" aria-label="Tutup">&times;</button>
       </div>
       <form id="cashForm" class="modal-form">
+        <input type="hidden" id="cashId" />
         <div class="type-toggle">
           <label class="type-option">
             <input type="radio" name="cashType" value="out" checked />
@@ -780,7 +834,7 @@
         </div>
         <div class="field">
           <label for="cashAmount">Jumlah Uang (Rp)</label>
-          <input type="number" id="cashAmount" min="1" step="500" placeholder="Contoh: 25000" required />
+          <input type="text" inputmode="numeric" autocomplete="off" data-rp-input="1" id="cashAmount" placeholder="Contoh: 25.000" required />
         </div>
         <div class="field">
           <label for="cashDesc">Keterangan</label>

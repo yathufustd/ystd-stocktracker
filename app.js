@@ -37,6 +37,7 @@
   let saDetailTenantId = null;
   let toastTimer = null;
   let lastDeletedProduct = null;
+  let lastDeletedCashflow = null;
   let pendingStepConfirm = null;
   let pendingCustomConfirm = null;
   let deferredInstallPrompt = null;
@@ -148,6 +149,52 @@
     if (abs >= 1_000_000_000) return `${sign}Rp ${(abs / 1_000_000_000).toFixed(1).replace('.0', '')}M`;
     if (abs >= 10_000_000) return `${sign}Rp ${(abs / 1_000_000).toFixed(1).replace('.0', '')}jt`;
     return formatRp(n);
+  }
+
+  function parseRpInput(val) {
+    const digits = String(val ?? '').replace(/\D/g, '');
+    return digits ? parseInt(digits, 10) : 0;
+  }
+
+  function formatRpInputValue(num, allowZero = false) {
+    if (num === '' || num === null || num === undefined) return '';
+    const n = Math.max(0, Math.round(Number(num) || 0));
+    if (n === 0 && !allowZero) return '';
+    return n.toLocaleString('id-ID');
+  }
+
+  function formatLiveRupiahInput(el) {
+    if (!el) return;
+    const raw = el.value;
+    const selStart = el.selectionStart ?? raw.length;
+    const digitsBeforeCaret = raw.slice(0, selStart).replace(/\D/g, '').length;
+    const allDigits = raw.replace(/\D/g, '');
+    if (!allDigits) {
+      el.value = '';
+      return;
+    }
+    const cleanNum = parseInt(allDigits, 10);
+    const formatted = cleanNum.toLocaleString('id-ID');
+    el.value = formatted;
+
+    // Restore caret position right after the same count of digits
+    let seen = 0;
+    let newPos = formatted.length;
+    for (let i = 0; i < formatted.length; i++) {
+      if (/\d/.test(formatted[i])) seen++;
+      if (seen === digitsBeforeCaret) {
+        newPos = i + 1;
+        break;
+      }
+    }
+    if (digitsBeforeCaret === 0) newPos = 0;
+    try { el.setSelectionRange(newPos, newPos); } catch { /* ignore */ }
+  }
+
+  function updateOnlineStatus() {
+    const el = $('#offlineBanner');
+    if (!el) return;
+    el.classList.toggle('hidden', navigator.onLine !== false);
   }
 
   function escHtml(str) {
@@ -752,8 +799,8 @@
     $('#prodId').value = product ? product.id : '';
     $('#prodName').value = product ? product.name : '';
     $('#prodCategory').value = product ? product.category : '';
-    $('#prodStor').value = product ? product.stor : '';
-    $('#prodJual').value = product ? product.jual : '';
+    $('#prodStor').value = product ? formatRpInputValue(product.stor, true) : '';
+    $('#prodJual').value = product ? formatRpInputValue(product.jual, true) : '';
     $('#prodStokAwal').value = product ? product.stokAwal : '';
     $('#prodLaku').value = product ? product.laku : 0;
     updateMarginPreview();
@@ -762,13 +809,94 @@
   }
 
   function updateMarginPreview() {
-    const diff = (Number($('#prodJual').value) || 0) - (Number($('#prodStor').value) || 0);
+    const diff = parseRpInput($('#prodJual').value) - parseRpInput($('#prodStor').value);
     $('#prodMarginPreview').innerHTML = `Estimasi laba per item: <strong>${formatRp(diff)}</strong>`;
   }
 
-  function openCashModal() {
+  function openRestockModal(productId) {
+    const md = getActiveMonthData();
+    if (!md) return;
+    const p = md.products.find((item) => item.id === productId);
+    if (!p) return;
+    $('#restockProdId').value = p.id;
+    $('#restockProdName').textContent = p.name;
+    $('#restockQty').value = '5';
+    updateRestockPreview();
+    openModal('restockModal');
+    setTimeout(() => {
+      const inp = $('#restockQty');
+      if (inp) { inp.focus(); inp.select(); }
+    }, 40);
+  }
+
+  function updateRestockPreview() {
+    const pid = $('#restockProdId').value;
+    const md = getActiveMonthData();
+    const p = md ? md.products.find((item) => item.id === pid) : null;
+    if (!p) return;
+    const qty = Math.max(0, Math.round(Number($('#restockQty').value) || 0));
+    const curSisa = Math.max(0, p.stokAwal - p.laku);
+    const nextAwal = p.stokAwal + qty;
+    const nextSisa = curSisa + qty;
+    $('#restockDiffBox').innerHTML = `
+      <div>
+        <span>Stok Awal</span>
+        <strong>${p.stokAwal} &rarr; ${nextAwal}</strong>
+      </div>
+      <div>
+        <span>Sisa Stok</span>
+        <strong>${curSisa} &rarr; ${nextSisa}</strong>
+      </div>
+    `;
+    $$('[data-restock-preset]').forEach((b) => {
+      b.classList.toggle('active', Number(b.dataset.restockPreset) === qty);
+    });
+  }
+
+  async function saveRestockFromForm() {
+    const pid = $('#restockProdId').value;
+    const qty = Math.max(1, Math.round(Number($('#restockQty').value) || 0));
+    const md = getActiveMonthData();
+    const p = md ? md.products.find((item) => item.id === pid) : null;
+    if (!p || qty <= 0) return;
+
+    const btn = $('#btnRestockSubmit');
+    if (btn) btn.disabled = true;
+    const nextAwal = p.stokAwal + qty;
+    setSyncBadge('syncing', 'Menyimpan restock...');
+    const { error } = await sb
+      .from('products')
+      .update({ stok_awal: nextAwal, updated_at: new Date().toISOString() })
+      .eq('id', p.id)
+      .eq('tenant_id', activeTenant.id);
+    if (btn) btn.disabled = false;
+
+    if (error) {
+      setSyncBadge('error', 'Gagal sinkronisasi');
+      showToast('Gagal menyimpan restock: ' + error.message);
+      return;
+    }
+    p.stokAwal = nextAwal;
+    setSyncBadge('', 'Tersinkronisasi ke cloud');
+    closeModal('restockModal');
+    renderAll();
+    showToast(`Restock +${qty} pcs untuk "${p.name}" tersimpan.`);
+  }
+
+  function openCashModal(tx = null) {
+    if (tx && !isOwnerRole()) {
+      showToast('Hanya Pemilik toko yang dapat mengubah catatan transaksi.');
+      return;
+    }
     $('#cashForm').reset();
-    $('#cashDate').value = todayISO();
+    $('#cashId').value = tx ? tx.id : '';
+    $('#cashModalTitle').textContent = tx ? 'Ubah Transaksi' : 'Catat Transaksi';
+    const typeVal = tx ? tx.type : 'out';
+    const radio = document.querySelector(`input[name="cashType"][value="${typeVal}"]`);
+    if (radio) radio.checked = true;
+    $('#cashAmount').value = tx ? formatRpInputValue(tx.amount, false) : '';
+    $('#cashDesc').value = tx ? tx.desc : '';
+    $('#cashDate').value = tx && tx.date ? tx.date : todayISO();
     openModal('cashModal');
     setTimeout(() => $('#cashAmount').focus(), 40);
   }
@@ -794,44 +922,91 @@
   }
 
   // ================= MUTATIONS (OPTIMISTIC + CLOUD SYNC) =================
+  function updateStepConfirmUI() {
+    if (!pendingStepConfirm) return;
+    const md = getActiveMonthData();
+    const p = md ? md.products.find((item) => item.id === pendingStepConfirm.productId) : null;
+    if (!p) return;
+
+    const { direction, maxQty } = pendingStepConfirm;
+    let qty = Math.round(Number(pendingStepConfirm.qty) || 1);
+    if (qty < 1) qty = 1;
+    if (qty > maxQty) qty = maxQty;
+    pendingStepConfirm.qty = qty;
+
+    const curSisa = Math.max(0, p.stokAwal - p.laku);
+    const nextLaku = p.laku + direction * qty;
+    const nextSisa = Math.max(0, p.stokAwal - nextLaku);
+    const isAdd = direction > 0;
+
+    const lakuEl = $('#confirmDiffLaku');
+    const sisaEl = $('#confirmDiffSisa');
+    if (lakuEl) lakuEl.innerHTML = `${p.laku} &rarr; ${nextLaku}`;
+    if (sisaEl) sisaEl.innerHTML = `${curSisa} &rarr; ${nextSisa}`;
+
+    const inp = $('#confirmQtyInput');
+    if (inp && Number(inp.value) !== qty) inp.value = String(qty);
+
+    $$('[data-confirm-qty]').forEach((b) => {
+      b.classList.toggle('active', Number(b.dataset.confirmQty) === qty);
+    });
+
+    const okBtn = $('#btnConfirmStepOk');
+    if (okBtn) {
+      okBtn.textContent = isAdd ? `Ya, Tambah (+${qty})` : `Ya, Kurangi (-${qty})`;
+      okBtn.className = isAdd ? 'btn-primary' : 'btn-danger-solid';
+    }
+  }
+
   function requestAdjustSold(productId, delta) {
     const md = getActiveMonthData();
     if (!md) return;
     const p = md.products.find((item) => item.id === productId);
     if (!p) return;
 
-    const nextLaku = p.laku + delta;
-    if (nextLaku < 0) return;
-    if (nextLaku > p.stokAwal) {
-      showToast(`Stok ${p.name} sudah habis! Tambah stok awal di menu Edit jika ada restock.`);
+    const direction = delta > 0 ? 1 : -1;
+    const curSisa = Math.max(0, p.stokAwal - p.laku);
+    const maxQty = direction > 0 ? curSisa : p.laku;
+
+    if (direction < 0 && maxQty <= 0) return;
+    if (direction > 0 && maxQty <= 0) {
+      showToast(`Stok ${p.name} sudah habis!`, 'Restock', () => openRestockModal(p.id));
       return;
     }
 
-    const curSisa = Math.max(0, p.stokAwal - p.laku);
-    const nextSisa = Math.max(0, p.stokAwal - nextLaku);
-    const isAdd = delta > 0;
+    const isAdd = direction > 0;
+    const presets = [1, 2, 5, 10].filter((v) => v <= maxQty);
 
     pendingCustomConfirm = null;
-    pendingStepConfirm = { productId, delta };
+    pendingStepConfirm = { productId, direction, qty: 1, maxQty };
     $('#confirmStepTitle').textContent = isAdd ? 'Tambah Barang Laku?' : 'Kurangi Barang Laku?';
     $('#confirmStepBody').innerHTML = `
       <div class="confirm-prod-name">${escHtml(p.name)}</div>
       <div class="confirm-diff-box">
         <div>
           <span>Barang Laku</span>
-          <strong>${p.laku} &rarr; ${nextLaku}</strong>
+          <strong id="confirmDiffLaku"></strong>
         </div>
         <div>
           <span>Sisa Stok</span>
-          <strong>${curSisa} &rarr; ${nextSisa}</strong>
+          <strong id="confirmDiffSisa"></strong>
         </div>
       </div>
+      ${maxQty > 1 ? `
+        <div class="confirm-qty-box">
+          <span class="confirm-qty-label">Jumlah (maks. ${maxQty} pcs)</span>
+          <div class="confirm-qty-controls">
+            <div class="qty-chip-row" style="margin-top:0">
+              ${presets.map((v) => `<button type="button" class="qty-chip ${v === 1 ? 'active' : ''}" data-confirm-qty="${v}">${isAdd ? '+' : '-'}${v}</button>`).join('')}
+            </div>
+            <input type="number" inputmode="numeric" id="confirmQtyInput" class="confirm-qty-input" min="1" max="${maxQty}" value="1" aria-label="Jumlah pcs" />
+          </div>
+        </div>
+      ` : ''}
     `;
-    const okBtn = $('#btnConfirmStepOk');
-    okBtn.textContent = isAdd ? 'Ya, Tambah (+1)' : 'Ya, Kurangi (-1)';
-    okBtn.className = isAdd ? 'btn-primary' : 'btn-danger-solid';
+    updateStepConfirmUI();
     openModal('confirmStepModal');
-    setTimeout(() => okBtn.focus(), 30);
+    setTimeout(() => $('#btnConfirmStepOk').focus(), 30);
   }
 
   function adjustSold(productId, delta) {
@@ -871,8 +1046,8 @@
     const id = $('#prodId').value;
     const name = $('#prodName').value.trim();
     const category = $('#prodCategory').value.trim() || 'Umum';
-    const stor = Math.max(0, Number($('#prodStor').value) || 0);
-    const jual = Math.max(0, Number($('#prodJual').value) || 0);
+    const stor = parseRpInput($('#prodStor').value);
+    const jual = parseRpInput($('#prodJual').value);
     const stokAwal = Math.max(0, Math.round(Number($('#prodStokAwal').value) || 0));
     let laku = Math.max(0, Math.round(Number($('#prodLaku').value) || 0));
 
@@ -929,18 +1104,35 @@
     renderAll();
   }
 
-  async function deleteProduct(productId) {
+  function deleteProduct(productId) {
     if (!isOwnerRole()) {
       showToast('Hanya Pemilik toko yang dapat menghapus produk.');
       return;
     }
     const md = getActiveMonthData();
+    const removed = md ? md.products.find((item) => item.id === productId) : null;
+    if (!removed) return;
+
+    pendingStepConfirm = null;
+    pendingCustomConfirm = () => executeDeleteProduct(productId);
+    $('#confirmStepTitle').textContent = 'Hapus Produk?';
+    $('#confirmStepBody').innerHTML = `
+      <div class="confirm-prod-name">${escHtml(removed.name)}</div>
+      <p class="muted-text" style="margin:0;line-height:1.5">Produk ini akan dihapus dari daftar bulan <strong>${formatMonthLabel(state.activeMonth)}</strong>.</p>
+    `;
+    const okBtn = $('#btnConfirmStepOk');
+    okBtn.textContent = 'Ya, Hapus';
+    okBtn.className = 'btn-danger-solid';
+    openModal('confirmStepModal');
+    setTimeout(() => okBtn.focus(), 30);
+  }
+
+  async function executeDeleteProduct(productId) {
+    const md = getActiveMonthData();
     const idx = md.products.findIndex((item) => item.id === productId);
     if (idx === -1) return;
 
     const removed = md.products[idx];
-    if (!confirm(`Hapus produk "${removed.name}" dari daftar bulan ini?`)) return;
-
     md.products.splice(idx, 1);
     lastDeletedProduct = { monthKey: state.activeMonth, monthId: md.id, index: idx, product: removed };
     renderAll();
@@ -983,17 +1175,44 @@
     });
   }
 
-  async function addCashflowFromForm() {
+  async function saveCashflowFromForm() {
+    const id = ($('#cashId').value || '').trim();
     const type = document.querySelector('input[name="cashType"]:checked').value;
-    const amount = Math.max(0, Math.round(Number($('#cashAmount').value) || 0));
+    const amount = parseRpInput($('#cashAmount').value);
     const desc = $('#cashDesc').value.trim();
     const date = $('#cashDate').value || todayISO();
-    if (!amount || !desc) return;
+    if (!amount || !desc) {
+      showToast('Nominal dan keterangan wajib diisi.');
+      return;
+    }
 
     const md = getActiveMonthData();
     if (!md.cashflows) md.cashflows = [];
 
     setSyncBadge('syncing', 'Menyimpan...');
+    if (id) {
+      if (!isOwnerRole()) {
+        showToast('Hanya Pemilik toko yang dapat mengubah catatan transaksi.');
+        return;
+      }
+      const { error } = await sb
+        .from('cashflows')
+        .update({ type, amount, description: desc, tx_date: date })
+        .eq('id', id)
+        .eq('tenant_id', activeTenant.id);
+      setSyncBadge('', 'Tersinkronisasi ke cloud');
+      if (error) {
+        showToast('Gagal mengubah transaksi: ' + error.message);
+        return;
+      }
+      const ex = md.cashflows.find((t) => t.id === id);
+      if (ex) Object.assign(ex, { type, amount, desc, date });
+      closeModal('cashModal');
+      renderAll();
+      showToast('Catatan transaksi diperbarui.');
+      return;
+    }
+
     const { data, error } = await sb
       .from('cashflows')
       .insert({ tenant_id: activeTenant.id, month_id: md.id, type, amount, description: desc, tx_date: date })
@@ -1001,23 +1220,55 @@
       .single();
     setSyncBadge('', 'Tersinkronisasi ke cloud');
     if (error) {
-      showToast('Gagal menyimpan kas: ' + error.message);
+      showToast('Gagal menyimpan transaksi: ' + error.message);
       return;
     }
     md.cashflows.push({ id: data.id, type, amount, desc, date });
     closeModal('cashModal');
     renderAll();
-    showToast('Catatan kas tersimpan.');
+    showToast('Catatan transaksi tersimpan.');
   }
 
-  async function deleteCashflow(txId) {
+  function requestDeleteCashflow(txId) {
     if (!isOwnerRole()) {
-      showToast('Hanya Pemilik toko yang dapat menghapus catatan arus kas.');
+      showToast('Hanya Pemilik toko yang dapat menghapus catatan transaksi.');
       return;
     }
     const md = getActiveMonthData();
+    const tx = md ? (md.cashflows || []).find((t) => t.id === txId) : null;
+    if (!tx) return;
+
+    pendingStepConfirm = null;
+    pendingCustomConfirm = () => executeDeleteCashflow(txId);
+    $('#confirmStepTitle').textContent = 'Hapus Catatan Transaksi?';
+    $('#confirmStepBody').innerHTML = `
+      <div class="confirm-prod-name">${escHtml(tx.desc)}</div>
+      <div class="confirm-diff-box">
+        <div>
+          <span>Jenis</span>
+          <strong>${tx.type === 'in' ? 'Pemasukan' : 'Pengeluaran'}</strong>
+        </div>
+        <div>
+          <span>Nominal</span>
+          <strong>${formatRp(tx.amount)}</strong>
+        </div>
+      </div>
+    `;
+    const okBtn = $('#btnConfirmStepOk');
+    okBtn.textContent = 'Ya, Hapus';
+    okBtn.className = 'btn-danger-solid';
+    openModal('confirmStepModal');
+    setTimeout(() => okBtn.focus(), 30);
+  }
+
+  async function executeDeleteCashflow(txId) {
+    const md = getActiveMonthData();
     const prev = [...(md.cashflows || [])];
+    const removed = prev.find((t) => t.id === txId);
+    if (!removed) return;
+
     md.cashflows = prev.filter((t) => t.id !== txId);
+    lastDeletedCashflow = { monthKey: state.activeMonth, monthId: md.id, tx: removed };
     renderAll();
 
     setSyncBadge('syncing', 'Menghapus...');
@@ -1026,10 +1277,41 @@
     if (error) {
       md.cashflows = prev;
       renderAll();
-      showToast('Gagal menghapus kas: ' + error.message);
-    } else {
-      showToast('Catatan kas dihapus.');
+      showToast('Gagal menghapus transaksi: ' + error.message);
+      return;
     }
+
+    showToast('Catatan transaksi dihapus.', 'Batalkan', async () => {
+      if (!lastDeletedCashflow || !state.months[lastDeletedCashflow.monthKey]) return;
+      const target = lastDeletedCashflow;
+      lastDeletedCashflow = null;
+      const t = target.tx;
+      setSyncBadge('syncing', 'Mengembalikan...');
+      const { data, error: insErr } = await sb
+        .from('cashflows')
+        .insert({
+          tenant_id: activeTenant.id,
+          month_id: target.monthId,
+          type: t.type,
+          amount: t.amount,
+          description: t.desc,
+          tx_date: t.date || todayISO()
+        })
+        .select()
+        .single();
+      setSyncBadge('', 'Tersinkronisasi ke cloud');
+      if (!insErr && data) {
+        state.months[target.monthKey].cashflows.push({
+          id: data.id,
+          type: t.type,
+          amount: t.amount,
+          desc: t.desc,
+          date: t.date
+        });
+        renderAll();
+        showToast('Catatan transaksi dikembalikan.');
+      }
+    });
   }
 
   function requestToggleStorPaid() {
@@ -1279,10 +1561,12 @@
     }
 
     const wrap = $('#quickSellList');
+    const moreWrap = $('#quickSellMore');
     if (list.length === 0) {
       wrap.innerHTML = md.products.length === 0
-        ? `<div class="empty-state">Belum ada produk di bulan ini. Ketuk tombol <strong>+</strong> di kanan atas untuk menambah produk pertama Anda.</div>`
+        ? `<div class="empty-state">Belum ada produk di bulan ini. Ketuk tombol <strong>+ Tambah Produk</strong> di atas untuk menambah produk pertama Anda.</div>`
         : `<div class="empty-state">Tidak ada produk yang cocok dengan pencarian "${escHtml(q)}".</div>`;
+      if (moreWrap) moreWrap.classList.add('hidden');
       return;
     }
 
@@ -1297,6 +1581,7 @@
             <div class="quick-meta">
               <span>Jual ${formatRp(p.jual)}</span>
               <span class="stock-pill ${pillClass}">${pillText}</span>
+              ${sisa === 0 ? `<button type="button" class="quick-restock-btn" data-restock="${p.id}">+Restock</button>` : ''}
             </div>
           </div>
           <div class="stepper" aria-label="Atur barang laku ${escHtml(p.name)}">
@@ -1307,6 +1592,18 @@
         </div>
       `;
     }).join('');
+
+    if (moreWrap) {
+      if (!q && md.products.length > 12) {
+        moreWrap.innerHTML = `
+          <span>Menampilkan 12 dari <strong>${md.products.length}</strong> produk</span>
+          <button type="button" class="text-link-btn" data-goto-all-products="1">Lihat Semua Produk &rarr;</button>
+        `;
+        moreWrap.classList.remove('hidden');
+      } else {
+        moreWrap.classList.add('hidden');
+      }
+    }
   }
 
   function renderCategoryFilter() {
@@ -1369,7 +1666,8 @@
                 <h3 class="prod-title">${escHtml(p.name)}</h3>
               </div>
               <div class="prod-actions">
-                <button type="button" class="mini-icon-btn" data-edit="${p.id}" title="Edit / Restock" aria-label="Edit ${escHtml(p.name)}">
+                <button type="button" class="restock-mini-btn" data-restock="${p.id}" title="Restock barang masuk" aria-label="Restock ${escHtml(p.name)}">+Stok</button>
+                <button type="button" class="mini-icon-btn" data-edit="${p.id}" title="Edit produk" aria-label="Edit ${escHtml(p.name)}">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
                 </button>
                 ${isOwnerRole() ? `<button type="button" class="mini-icon-btn danger" data-del="${p.id}" title="Hapus produk" aria-label="Hapus ${escHtml(p.name)}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg></button>` : ''}
@@ -1431,6 +1729,7 @@
             <td class="num text-green">${laba > 0 ? formatRp(laba) : '-'}</td>
             <td class="center">
               <div class="prod-actions" style="justify-content:center">
+                <button type="button" class="restock-mini-btn" data-restock="${p.id}" title="Restock">+Stok</button>
                 <button type="button" class="mini-icon-btn" data-edit="${p.id}" title="Edit">&#9998;</button>
                 ${isOwnerRole() ? `<button type="button" class="mini-icon-btn danger" data-del="${p.id}" title="Hapus">&times;</button>` : ''}
               </div>
@@ -1479,7 +1778,7 @@
 
     const wrap = $('#cashflowList');
     if (txs.length === 0) {
-      wrap.innerHTML = `<div class="empty-state">Belum ada catatan pemasukan atau pengeluaran tambahan bulan ini.<br/>Ketuk <strong>+ Catat Kas</strong> jika ada biaya operasional seperti plastik, ongkir, dll.</div>`;
+      wrap.innerHTML = `<div class="empty-state">Belum ada catatan pemasukan atau pengeluaran tambahan bulan ini.<br/>Ketuk <strong>+ Catat Transaksi</strong> jika ada biaya operasional seperti plastik, ongkir, dll.</div>`;
       return;
     }
 
@@ -1496,7 +1795,12 @@
           </div>
           <div class="tx-right">
             <span class="tx-amount ${isIn ? 'in' : 'out'}">${isIn ? '+' : '-'}${formatRp(tx.amount)}</span>
-            ${isOwnerRole() ? `<button type="button" class="mini-icon-btn danger" data-del-tx="${tx.id}" title="Hapus catatan" aria-label="Hapus catatan">&times;</button>` : ''}
+            ${isOwnerRole() ? `
+              <button type="button" class="mini-icon-btn" data-edit-tx="${tx.id}" title="Ubah catatan" aria-label="Ubah catatan">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+              </button>
+              <button type="button" class="mini-icon-btn danger" data-del-tx="${tx.id}" title="Hapus catatan" aria-label="Hapus catatan">&times;</button>
+            ` : ''}
           </div>
         </div>
       `;
@@ -2448,29 +2752,41 @@
     setTimeout(() => $('#saDelConfirmInput').focus(), 40);
   }
 
-  async function toggleAdminTenantActive(tenantId) {
+  function toggleAdminTenantActive(tenantId) {
     const t = saTenants.find((item) => item.id === tenantId);
     if (!t) return;
     const nextActive = !t.is_active;
     const actionText = nextActive ? 'mengaktifkan kembali' : 'menonaktifkan (suspend)';
-    if (!confirm(`Yakin ingin ${actionText} akses tenant "${t.name}"?`)) return;
 
-    setSyncBadge('syncing', 'Memperbarui...');
-    const { error } = await sb.rpc('admin_update_tenant', {
-      p_tenant_id: t.id,
-      p_name: t.name,
-      p_plan: t.plan,
-      p_is_active: nextActive,
-      p_plan_expires_at: t.plan_expires_at || null,
-      p_admin_notes: t.admin_notes || ''
-    });
-    setSyncBadge('', 'Tersinkronisasi ke cloud');
-    if (error) {
-      showToast('Gagal mengubah status: ' + error.message);
-      return;
-    }
-    showToast(`Tenant "${t.name}" sekarang ${nextActive ? 'Aktif' : 'Nonaktif'}.`);
-    await loadSuperadminData();
+    pendingStepConfirm = null;
+    pendingCustomConfirm = async () => {
+      setSyncBadge('syncing', 'Memperbarui...');
+      const { error } = await sb.rpc('admin_update_tenant', {
+        p_tenant_id: t.id,
+        p_name: t.name,
+        p_plan: t.plan,
+        p_is_active: nextActive,
+        p_plan_expires_at: t.plan_expires_at || null,
+        p_admin_notes: t.admin_notes || ''
+      });
+      setSyncBadge('', 'Tersinkronisasi ke cloud');
+      if (error) {
+        showToast('Gagal mengubah status: ' + error.message);
+        return;
+      }
+      showToast(`Tenant "${t.name}" sekarang ${nextActive ? 'Aktif' : 'Nonaktif'}.`);
+      await loadSuperadminData();
+    };
+    $('#confirmStepTitle').textContent = nextActive ? 'Aktifkan Tenant?' : 'Suspend Tenant?';
+    $('#confirmStepBody').innerHTML = `
+      <div class="confirm-prod-name">${escHtml(t.name)}</div>
+      <p class="muted-text" style="margin:0;line-height:1.5">Yakin ingin ${actionText} akses tenant ini?</p>
+    `;
+    const okBtn = $('#btnConfirmStepOk');
+    okBtn.textContent = nextActive ? 'Ya, Aktifkan' : 'Ya, Nonaktifkan';
+    okBtn.className = nextActive ? 'btn-primary' : 'btn-danger-solid';
+    openModal('confirmStepModal');
+    setTimeout(() => okBtn.focus(), 30);
   }
 
   function downloadJsonFile(payload, filename) {
@@ -2756,6 +3072,31 @@
         return;
       }
 
+      if (e.target.closest('[data-goto-all-products]')) {
+        $('#stockSearch').value = '';
+        $('#categoryFilter').value = 'all';
+        $('#statusFilter').value = 'all';
+        switchTab('stock');
+        return;
+      }
+
+      const confirmQtyBtn = e.target.closest('[data-confirm-qty]');
+      if (confirmQtyBtn && pendingStepConfirm) {
+        pendingStepConfirm.qty = Number(confirmQtyBtn.dataset.confirmQty) || 1;
+        updateStepConfirmUI();
+        return;
+      }
+
+      const restockPresetBtn = e.target.closest('[data-restock-preset]');
+      if (restockPresetBtn) {
+        $('#restockQty').value = restockPresetBtn.dataset.restockPreset;
+        updateRestockPreview();
+        return;
+      }
+
+      const restockBtn = e.target.closest('[data-restock]');
+      if (restockBtn) { openRestockModal(restockBtn.dataset.restock); return; }
+
       const stepBtn = e.target.closest('[data-step]');
       if (stepBtn) { requestAdjustSold(stepBtn.dataset.id, Number(stepBtn.dataset.step)); return; }
 
@@ -2769,8 +3110,15 @@
       const delBtn = e.target.closest('[data-del]');
       if (delBtn) { deleteProduct(delBtn.dataset.del); return; }
 
+      const editTx = e.target.closest('[data-edit-tx]');
+      if (editTx) {
+        const tx = (getActiveMonthData().cashflows || []).find((t) => t.id === editTx.dataset.editTx);
+        if (tx) openCashModal(tx);
+        return;
+      }
+
       const delTx = e.target.closest('[data-del-tx]');
-      if (delTx) { deleteCashflow(delTx.dataset.delTx); return; }
+      if (delTx) { requestDeleteCashflow(delTx.dataset.delTx); return; }
 
       const pickMonth = e.target.closest('[data-pick-month]');
       if (pickMonth) {
@@ -2811,12 +3159,22 @@
 
       const removeStaff = e.target.closest('[data-remove-staff]');
       if (removeStaff) {
-        if (!confirm('Hapus akses kasir ini dari toko?')) return;
-        sb.rpc('tenant_remove_staff', { p_tenant_id: activeTenant.id, p_user_id: removeStaff.dataset.removeStaff })
-          .then(({ error }) => {
-            if (error) showToast('Gagal menghapus kasir: ' + error.message);
-            else { showToast('Kasir dihapus.'); loadTenantMembers(); }
-          });
+        const uidToRemove = removeStaff.dataset.removeStaff;
+        pendingStepConfirm = null;
+        pendingCustomConfirm = () => {
+          sb.rpc('tenant_remove_staff', { p_tenant_id: activeTenant.id, p_user_id: uidToRemove })
+            .then(({ error }) => {
+              if (error) showToast('Gagal menghapus user: ' + error.message);
+              else { showToast('User dihapus.'); loadTenantMembers(); }
+            });
+        };
+        $('#confirmStepTitle').textContent = 'Hapus Akses User?';
+        $('#confirmStepBody').innerHTML = `<p class="muted-text" style="margin:0;line-height:1.5">User ini tidak akan lagi memiliki akses untuk mengelola toko Anda.</p>`;
+        const okBtn = $('#btnConfirmStepOk');
+        okBtn.textContent = 'Ya, Hapus';
+        okBtn.className = 'btn-danger-solid';
+        openModal('confirmStepModal');
+        setTimeout(() => okBtn.focus(), 30);
         return;
       }
 
@@ -2852,6 +3210,10 @@
     $('#btnReplayTourFromAcc').addEventListener('click', () => {
       closeModal('accountModal');
       startInteractiveTour(true);
+    });
+    $('#btnNewMonthFromAcc').addEventListener('click', () => {
+      closeModal('accountModal');
+      openNewMonthModal();
     });
     $('#btnInstallPwaFromAcc').addEventListener('click', () => {
       closeModal('accountModal');
@@ -3039,7 +3401,17 @@
       });
     });
 
-    // Confirm lightweight + / - sold change OR custom confirmation (Tandai Sudah Setor)
+    // Confirm lightweight + / - sold change OR custom confirmation (Tandai Sudah Setor, Hapus Produk/Transaksi/User)
+    $('#confirmStepBody').addEventListener('input', (e) => {
+      if (e.target && e.target.id === 'confirmQtyInput' && pendingStepConfirm) {
+        const val = parseInt(e.target.value, 10);
+        if (!Number.isNaN(val) && val >= 1) {
+          pendingStepConfirm.qty = Math.min(val, pendingStepConfirm.maxQty);
+          updateStepConfirmUI();
+        }
+      }
+    });
+
     $('#btnConfirmStepOk').addEventListener('click', () => {
       if (pendingCustomConfirm) {
         const fn = pendingCustomConfirm;
@@ -3049,29 +3421,46 @@
         return;
       }
       if (!pendingStepConfirm) return;
-      const { productId, delta } = pendingStepConfirm;
+      const { productId, direction, qty } = pendingStepConfirm;
       pendingStepConfirm = null;
       closeModal('confirmStepModal');
-      adjustSold(productId, delta);
+      adjustSold(productId, direction * qty);
+    });
+
+    // Live Rupiah thousands formatting on all currency fields
+    $$('[data-rp-input]').forEach((el) => {
+      el.addEventListener('input', () => {
+        formatLiveRupiahInput(el);
+        if (el.id === 'prodStor' || el.id === 'prodJual') updateMarginPreview();
+      });
     });
 
     // Product form
     $('#btnAddProduct').addEventListener('click', () => openProductModal(null));
     $('#btnOpenAddProductHero').addEventListener('click', () => openProductModal(null));
-    $('#prodStor').addEventListener('input', updateMarginPreview);
-    $('#prodJual').addEventListener('input', updateMarginPreview);
     $('#productForm').addEventListener('submit', (e) => {
       e.preventDefault();
       saveProductFromForm();
     });
 
+    // Restock form
+    $('#restockQty').addEventListener('input', updateRestockPreview);
+    $('#restockForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      saveRestockFromForm();
+    });
+
     // Cashflow form
-    $('#btnAddCash').addEventListener('click', openCashModal);
+    $('#btnAddCash').addEventListener('click', () => openCashModal(null));
     $('#cashForm').addEventListener('submit', (e) => {
       e.preventDefault();
-      addCashflowFromForm();
+      saveCashflowFromForm();
     });
     $('#btnMarkStorPaid').addEventListener('click', requestToggleStorPaid);
+
+    // Offline / Online live indicator
+    window.addEventListener('online', updateOnlineStatus);
+    window.addEventListener('offline', updateOnlineStatus);
 
     // New Month
     $('#btnStartNewMonth').addEventListener('click', () => openNewMonthModal());
@@ -3128,6 +3517,7 @@
     try {
       applyTheme(localStorage.getItem(THEME_KEY) || 'dark');
       applySidebarState(localStorage.getItem(SIDEBAR_KEY) === '1');
+      updateOnlineStatus();
       bindEvents();
       initSupabaseClient();
 
