@@ -6,7 +6,7 @@
 (() => {
   'use strict';
 
-  const THEME_KEY = 'ystd_stocktracker_theme_v1';
+  const THEME_KEY = 'stokar_theme_v2';
   const SIDEBAR_KEY = 'ystd_sidebar_collapsed_v1';
 
   const MONTH_NAMES = [
@@ -42,7 +42,7 @@
   let introSlideIdx = 0;
   let introTouchStartX = 0;
   let introImagesHydrated = false;
-  const INTRO_SEEN_KEY = 'stokar_intro_seen_v2';
+  const INTRO_SEEN_KEY = 'stokar_intro_seen_v3';
   const TOUR_KEY_PREFIX = 'ystd_tour_done_v2_';
   const PWA_PROMPTED_PREFIX = 'ystd_pwa_prompted_v1_';
   const MONTH_REMINDER_DISMISS_KEY = 'ystd_month_rem_dismiss_';
@@ -247,8 +247,6 @@
     $$('[data-intro-dot]').forEach((el) => {
       el.classList.toggle('active', Number(el.dataset.introDot) === introSlideIdx);
     });
-    const cnt = $('#introStepCount');
-    if (cnt) cnt.textContent = `${introSlideIdx + 1} / 3`;
   }
 
   function finishIntroToAuth() {
@@ -703,17 +701,18 @@
   const MOON_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`;
 
   function applyTheme(theme) {
-    const t = theme === 'light' ? 'light' : 'dark';
+    const t = theme === 'dark' ? 'dark' : 'light';
     document.documentElement.setAttribute('data-theme', t);
     localStorage.setItem(THEME_KEY, t);
 
     const metaTheme = document.querySelector('meta[name="theme-color"]');
-    if (metaTheme) metaTheme.setAttribute('content', t === 'dark' ? '#050507' : '#F4F5F8');
+    if (metaTheme) metaTheme.setAttribute('content', t === 'dark' ? '#050507' : '#FFFFFF');
 
     const icon = t === 'dark' ? SUN_SVG : MOON_SVG;
     $$('.theme-icon-slot').forEach((el) => (el.innerHTML = icon));
-    const label = $('.theme-label-text');
-    if (label) label.textContent = t === 'dark' ? 'Tema Terang' : 'Tema Gelap';
+    $$('.theme-label-text').forEach((el) => {
+      el.textContent = t === 'dark' ? 'Tema Terang' : 'Tema Gelap';
+    });
   }
 
   function toggleTheme() {
@@ -2850,12 +2849,9 @@
       if (e.target.classList.contains('modal-backdrop')) e.target.classList.add('hidden');
     });
 
-    // Theme & Sidebar toggles
-    $('#btnThemeTop').addEventListener('click', toggleTheme);
-    $('#btnThemeSidebar').addEventListener('click', toggleTheme);
-    $('#btnThemeAuth').addEventListener('click', toggleTheme);
+    // Theme (inside Profile) & Sidebar toggle
+    $('#btnThemeProfile').addEventListener('click', toggleTheme);
     $('#btnToggleSidebar').addEventListener('click', toggleSidebar);
-    $('#btnThemeIntro').addEventListener('click', toggleTheme);
 
     // First-time 3-Slide Mockup Intro
     $('#btnIntroPrev').addEventListener('click', () => setIntroSlide(introSlideIdx - 1));
@@ -3107,7 +3103,7 @@
     }, 10000);
 
     try {
-      applyTheme(localStorage.getItem(THEME_KEY) || 'dark');
+      applyTheme(localStorage.getItem(THEME_KEY) || 'light');
       applySidebarState(localStorage.getItem(SIDEBAR_KEY) === '1');
       updateOnlineStatus();
       bindEvents();

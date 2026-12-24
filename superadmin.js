@@ -6,7 +6,7 @@
 (() => {
   'use strict';
 
-  const THEME_KEY = 'ystd_stocktracker_theme_v1';
+  const THEME_KEY = 'stokar_theme_v2';
   const SIDEBAR_KEY = 'stokars_sidebar_collapsed_v1';
   const CACHE_KEY = 'stokars_cache_v1_';
 
@@ -144,16 +144,17 @@
   const MOON_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`;
 
   function applyTheme(theme) {
-    const t = theme === 'light' ? 'light' : 'dark';
+    const t = theme === 'dark' ? 'dark' : 'light';
     document.documentElement.setAttribute('data-theme', t);
     localStorage.setItem(THEME_KEY, t);
     $$('.theme-icon-slot').forEach((el) => {
       el.innerHTML = t === 'dark' ? SUN_SVG : MOON_SVG;
     });
-    const lbl = $('.theme-label-text');
-    if (lbl) lbl.textContent = t === 'dark' ? 'Tema Terang' : 'Tema Gelap';
+    $$('.theme-label-text').forEach((el) => {
+      el.textContent = t === 'dark' ? 'Tema Terang' : 'Tema Gelap';
+    });
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', t === 'dark' ? '#050507' : '#F4F5F8');
+    if (meta) meta.setAttribute('content', t === 'dark' ? '#050507' : '#FFFFFF');
   }
 
   function toggleTheme() {
@@ -724,10 +725,8 @@
       if (e.target.classList.contains('modal-backdrop')) e.target.classList.add('hidden');
     });
 
-    // Theme & Sidebar
-    $('#btnThemeAuth').addEventListener('click', toggleTheme);
-    $('#btnThemeTop').addEventListener('click', toggleTheme);
-    $('#btnThemeSidebar').addEventListener('click', toggleTheme);
+    // Theme (inside Profile) & Sidebar
+    $('#btnThemeProfile').addEventListener('click', toggleTheme);
     $('#btnToggleSidebar').addEventListener('click', toggleSidebar);
 
     // Auth
@@ -869,7 +868,7 @@
     }, 10000);
 
     try {
-      applyTheme(localStorage.getItem(THEME_KEY) || 'dark');
+      applyTheme(localStorage.getItem(THEME_KEY) || 'light');
       applySidebarState(localStorage.getItem(SIDEBAR_KEY) === '1');
       updateOnlineStatus();
       bindEvents();
