@@ -39,6 +39,9 @@
   let workspaceLoadInFlight = false;
   let tourActive = false;
   let tourStepIdx = 0;
+  let introSlideIdx = 0;
+  let introTouchStartX = 0;
+  const INTRO_SEEN_KEY = 'stokar_intro_seen_v1';
   const TOUR_KEY_PREFIX = 'ystd_tour_done_v2_';
   const PWA_PROMPTED_PREFIX = 'ystd_pwa_prompted_v1_';
   const MONTH_REMINDER_DISMISS_KEY = 'ystd_month_rem_dismiss_';
@@ -223,7 +226,37 @@
     $('#loadingOverlay').classList.toggle('hidden', !show);
   }
 
+  function hasSeenIntro() {
+    try {
+      return localStorage.getItem(INTRO_SEEN_KEY) === '1';
+    } catch {
+      return false;
+    }
+  }
+
+  function getEntryScreen() {
+    return hasSeenIntro() ? 'authScreen' : 'introScreen';
+  }
+
+  function setIntroSlide(idx) {
+    introSlideIdx = ((idx % 3) + 3) % 3;
+    $$('[data-slide-panel]').forEach((el) => {
+      el.classList.toggle('active', Number(el.dataset.slidePanel) === introSlideIdx);
+    });
+    $$('[data-intro-dot]').forEach((el) => {
+      el.classList.toggle('active', Number(el.dataset.introDot) === introSlideIdx);
+    });
+    const cnt = $('#introStepCount');
+    if (cnt) cnt.textContent = `${introSlideIdx + 1} / 3`;
+  }
+
+  function finishIntroToAuth() {
+    try { localStorage.setItem(INTRO_SEEN_KEY, '1'); } catch { /* ignore */ }
+    showScreen('authScreen');
+  }
+
   function showScreen(screenId) {
+    $('#introScreen').classList.toggle('hidden', screenId !== 'introScreen');
     $('#authScreen').classList.toggle('hidden', screenId !== 'authScreen');
     $('#onboardingScreen').classList.toggle('hidden', screenId !== 'onboardingScreen');
     $('#expiredScreen').classList.toggle('hidden', screenId !== 'expiredScreen');
@@ -2803,6 +2836,28 @@
     $('#btnThemeSidebar').addEventListener('click', toggleTheme);
     $('#btnThemeAuth').addEventListener('click', toggleTheme);
     $('#btnToggleSidebar').addEventListener('click', toggleSidebar);
+    $('#btnThemeIntro').addEventListener('click', toggleTheme);
+
+    // First-time 3-Slide Mockup Intro
+    $('#btnIntroPrev').addEventListener('click', () => setIntroSlide(introSlideIdx - 1));
+    $('#btnIntroNext').addEventListener('click', () => setIntroSlide(introSlideIdx + 1));
+    $('#btnIntroStart').addEventListener('click', finishIntroToAuth);
+    $$('[data-intro-dot]').forEach((btn) => {
+      btn.addEventListener('click', () => setIntroSlide(Number(btn.dataset.introDot) || 0));
+    });
+    const introStage = $('#introStage');
+    introStage.addEventListener('touchstart', (e) => {
+      if (e.changedTouches && e.changedTouches[0]) {
+        introTouchStartX = e.changedTouches[0].clientX;
+      }
+    }, { passive: true });
+    introStage.addEventListener('touchend', (e) => {
+      if (!e.changedTouches || !e.changedTouches[0]) return;
+      const dx = e.changedTouches[0].clientX - introTouchStartX;
+      if (Math.abs(dx) > 38) {
+        setIntroSlide(dx < 0 ? introSlideIdx + 1 : introSlideIdx - 1);
+      }
+    }, { passive: true });
 
     // Auth & Onboarding
     $('#btnGoogleLogin').addEventListener('click', handleGoogleLogin);
@@ -2988,6 +3043,12 @@
     $('#btnPrintRecap').addEventListener('click', exportPDF);
 
     document.addEventListener('keydown', (e) => {
+      if (!$('#introScreen').classList.contains('hidden')) {
+        if (e.key === 'ArrowRight') setIntroSlide(introSlideIdx + 1);
+        else if (e.key === 'ArrowLeft') setIntroSlide(introSlideIdx - 1);
+        else if (e.key === 'Enter') finishIntroToAuth();
+        return;
+      }
       if (tourActive) {
         if (e.key === 'Escape') endInteractiveTour(true);
         else if (e.key === 'ArrowRight' || e.key === 'Enter') {
@@ -3022,7 +3083,7 @@
     const safetyTimer = setTimeout(() => {
       if (!$('#loadingOverlay').classList.contains('hidden')) {
         setLoading(false);
-        if (!state) showScreen('authScreen');
+        if (!state) showScreen(getEntryScreen());
       }
     }, 10000);
 
@@ -3036,7 +3097,7 @@
       if (!sb) {
         clearTimeout(safetyTimer);
         setLoading(false);
-        showScreen('authScreen');
+        showScreen(getEntryScreen());
         return;
       }
 
@@ -3046,7 +3107,7 @@
         await loadCloudWorkspace();
       } else {
         setLoading(false);
-        showScreen('authScreen');
+        showScreen(getEntryScreen());
       }
 
       sb.auth.onAuthStateChange(async (event, session) => {
