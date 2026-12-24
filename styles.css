@@ -364,13 +364,30 @@ button {
 .icon-chip {
   width: 40px;
   height: 40px;
+  padding: 0;
+  line-height: 0;
   border-radius: 13px;
   background: var(--surface);
   border: 1px solid var(--border-strong);
-  display: grid;
-  place-items: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   color: var(--text);
   transition: transform 0.12s ease, background 0.15s ease;
+}
+
+.theme-icon-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
+}
+
+.theme-icon-slot svg,
+.icon-chip svg,
+.avatar-badge svg {
+  display: block;
+  flex-shrink: 0;
 }
 
 .icon-chip:hover {
@@ -384,14 +401,17 @@ button {
 .avatar-badge {
   width: 40px;
   height: 40px;
+  padding: 0;
+  line-height: 0;
   border-radius: 13px;
   border: 1.5px solid var(--border-strong);
   background: linear-gradient(135deg, var(--accent-teal), var(--accent-lime));
   color: var(--ink-on-accent);
   font-weight: 800;
   font-size: 0.85rem;
-  display: grid;
-  place-items: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   letter-spacing: -0.02em;
 }
 
