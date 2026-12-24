@@ -361,7 +361,7 @@
       ? `Pro Bulanan (Rp${monthly.toLocaleString('id-ID')}/bulan)`
       : `Pro Tahunan (Rp${yearly.toLocaleString('id-ID')}/tahun)`;
     const email = currentUser?.email || '-';
-    return `Halo, saya mau upgrade paket Stokar saya ke ${paketText}.\nEmail akun: ${email}\nBoleh info cara pembayarannya?`;
+    return `Halo, saya mau upgrade paket Stokar ke ${paketText}.\nEmail akun: ${email}\nBoleh info cara pembayarannya?`;
   }
 
   function proceedUpgradeRequest() {
