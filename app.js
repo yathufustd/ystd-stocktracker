@@ -41,7 +41,8 @@
   let tourStepIdx = 0;
   let introSlideIdx = 0;
   let introTouchStartX = 0;
-  const INTRO_SEEN_KEY = 'stokar_intro_seen_v1';
+  let introImagesHydrated = false;
+  const INTRO_SEEN_KEY = 'stokar_intro_seen_v2';
   const TOUR_KEY_PREFIX = 'ystd_tour_done_v2_';
   const PWA_PROMPTED_PREFIX = 'ystd_pwa_prompted_v1_';
   const MONTH_REMINDER_DISMISS_KEY = 'ystd_month_rem_dismiss_';
@@ -255,7 +256,25 @@
     showScreen('authScreen');
   }
 
+  function hydrateIntroImages() {
+    if (introImagesHydrated) return;
+    introImagesHydrated = true;
+    const imgs = [...$$('[data-intro-src]')];
+    if (imgs[0] && !imgs[0].getAttribute('src')) {
+      imgs[0].src = imgs[0].dataset.introSrc;
+    }
+    // Preload slides 2 & 3 right after slide 1 starts so swipe has 0ms lag
+    setTimeout(() => {
+      for (let i = 1; i < imgs.length; i++) {
+        if (imgs[i] && !imgs[i].getAttribute('src')) {
+          imgs[i].src = imgs[i].dataset.introSrc;
+        }
+      }
+    }, 60);
+  }
+
   function showScreen(screenId) {
+    if (screenId === 'introScreen') hydrateIntroImages();
     $('#introScreen').classList.toggle('hidden', screenId !== 'introScreen');
     $('#authScreen').classList.toggle('hidden', screenId !== 'authScreen');
     $('#onboardingScreen').classList.toggle('hidden', screenId !== 'onboardingScreen');

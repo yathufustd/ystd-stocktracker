@@ -16,10 +16,10 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="preconnect" href="https://yerfedvcymqjhywrxcbc.supabase.co" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700;9..40,800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261224k" />
+  <link rel="stylesheet" href="styles.css?v=20261224l" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" defer></script>
-  <script src="config.js?v=20261224k" defer></script>
-  <script src="app.js?v=20261224k" defer></script>
+  <script src="config.js?v=20261224l" defer></script>
+  <script src="app.js?v=20261224l" defer></script>
 </head>
 <body>
   <!-- ================= SCREEN 0: FIRST-TIME 3-SLIDE APP PREVIEW ================= -->
@@ -45,127 +45,60 @@
         <span class="intro-step-count" id="introStepCount">1 / 3</span>
       </div>
 
-      <!-- Pure CSS Ultra-Lightweight Mockup Viewport -->
+      <!-- High-Resolution No-BG Device Mockups (HP, Laptop, Tablet) -->
       <div class="intro-stage" id="introStage">
-        <!-- Slide 1: Dashboard KPI & Quick Sell -->
+        <!-- Slide 1: Mockup HP (No-BG) -->
         <div class="intro-slide active" data-slide-panel="0">
-          <div class="mock-phone" aria-hidden="true">
-            <div class="mock-phone-head">
-              <span class="mock-store-pill">Toko Kopi Nusantara</span>
-              <span class="mock-month-pill">Des 2026</span>
-            </div>
-            <div class="mock-hero-lime">
-              <div class="mock-val-lg">Rp 4.850.000</div>
-              <div class="mock-lbl-dark">Omzet</div>
-            </div>
-            <div class="mock-tri-grid">
-              <div class="mock-mini-kpi coral">
-                <strong>142 pcs</strong>
-                <span>18 produk</span>
-              </div>
-              <div class="mock-mini-kpi green">
-                <strong>Rp 1,62 jt</strong>
-                <span>Laba Bersih</span>
-              </div>
-              <div class="mock-mini-kpi teal">
-                <strong>Rp 3,23 jt</strong>
-                <span>HPP</span>
-              </div>
-            </div>
-            <div class="mock-sell-row">
-              <div>
-                <strong>Kopi Arabika 250g</strong>
-                <span>Jual Rp 65.000 | Sisa 18</span>
-              </div>
-              <div class="mock-stepper">
-                <i>&minus;</i><b>12</b><i class="plus">+</i>
-              </div>
-            </div>
+          <div class="intro-device-stage">
+            <img
+              class="intro-device-img is-phone"
+              data-intro-src="mockup-hp.webp?v=1"
+              width="757"
+              height="1280"
+              decoding="async"
+              fetchpriority="high"
+              alt="Stokar di layar HP: Pantau Omzet, Stok, Laba Bersih, dan HPP"
+            />
           </div>
           <div class="intro-copy">
             <h2>Pantau Omzet &amp; Stok Sekejap</h2>
-            <p>Cukup ketuk <strong>+</strong> saat barang laku. Omzet, sisa stok, HPP, dan laba bersih langsung terhitung otomatis.</p>
+            <p>Cukup ketuk <strong>+</strong> di HP saat barang laku. Omzet, sisa stok, HPP, dan laba bersih langsung terhitung otomatis.</p>
           </div>
         </div>
 
-        <!-- Slide 2: Transaksi & Arus Kas -->
+        <!-- Slide 2: Mockup Laptop (No-BG) -->
         <div class="intro-slide" data-slide-panel="1">
-          <div class="mock-phone" aria-hidden="true">
-            <div class="mock-phone-head">
-              <span class="mock-store-pill">Transaksi Harian</span>
-              <span class="mock-tag-teal">Sinkron Otomatis</span>
-            </div>
-            <div class="mock-cf-grid">
-              <div class="mock-cf-box b-lime">
-                <span>Uang Masuk</span>
-                <strong>Rp 4,85 jt</strong>
-              </div>
-              <div class="mock-cf-box b-coral">
-                <span>Uang Keluar</span>
-                <strong>Rp 3,30 jt</strong>
-              </div>
-              <div class="mock-cf-box b-teal">
-                <span>Saldo Untung</span>
-                <strong>Rp 1,55 jt</strong>
-              </div>
-            </div>
-            <div class="mock-tx-list">
-              <div class="mock-tx-row">
-                <span class="mock-tx-ico in">+</span>
-                <div class="mock-tx-txt"><strong>Penjualan Produk</strong><small>Otomatis dari barang laku</small></div>
-                <b class="t-green">+Rp 4.850.000</b>
-              </div>
-              <div class="mock-tx-row">
-                <span class="mock-tx-ico out">&minus;</span>
-                <div class="mock-tx-txt"><strong>Plastik &amp; Kemasan</strong><small>Biaya operasional</small></div>
-                <b class="t-coral">-Rp 45.000</b>
-              </div>
-              <div class="mock-tx-row">
-                <span class="mock-tx-ico out">&minus;</span>
-                <div class="mock-tx-txt"><strong>Ongkir Pengiriman</strong><small>Biaya operasional</small></div>
-                <b class="t-coral">-Rp 30.000</b>
-              </div>
-            </div>
+          <div class="intro-device-stage">
+            <img
+              class="intro-device-img is-laptop"
+              data-intro-src="mockup-laptop.webp?v=1"
+              width="1360"
+              height="901"
+              decoding="async"
+              alt="Stokar di layar Laptop: Transaksi dan Arus Kas Otomatis"
+            />
           </div>
           <div class="intro-copy">
-            <h2>Transaksi &amp; Pengeluaran Rapi</h2>
-            <p>Penjualan tersinkron otomatis dengan arus kas, ditambah pencatatan pengeluaran harian yang simpel dan cepat.</p>
+            <h2>Transaksi &amp; Arus Kas Tersinkron</h2>
+            <p>Nyaman diakses dari laptop maupun browser. Penjualan tersinkron otomatis dengan pencatatan biaya operasional harian.</p>
           </div>
         </div>
 
-        <!-- Slide 3: Rekap Bulanan, Grafik & Ekspor -->
+        <!-- Slide 3: Mockup Tablet (No-BG) -->
         <div class="intro-slide" data-slide-panel="2">
-          <div class="mock-phone" aria-hidden="true">
-            <div class="mock-phone-head">
-              <span class="mock-store-pill">Rekap Bulanan</span>
-              <div class="mock-export-chips">
-                <span>Excel</span>
-                <span>PDF</span>
-              </div>
-            </div>
-            <div class="mock-chart-box">
-              <div class="mock-bars-col">
-                <div class="mock-bars"><i class="b1" style="height:34px"></i><i class="b2" style="height:22px"></i><i class="b3" style="height:14px"></i></div>
-                <span>Okt</span>
-              </div>
-              <div class="mock-bars-col">
-                <div class="mock-bars"><i class="b1" style="height:50px"></i><i class="b2" style="height:31px"></i><i class="b3" style="height:22px"></i></div>
-                <span>Nov</span>
-              </div>
-              <div class="mock-bars-col active">
-                <div class="mock-bars"><i class="b1" style="height:68px"></i><i class="b2" style="height:40px"></i><i class="b3" style="height:32px"></i></div>
-                <span>Des</span>
-              </div>
-            </div>
-            <div class="mock-top-prod">
-              <span class="mock-rank">1</span>
-              <div class="mock-tx-txt"><strong>Kopi Arabika 250g</strong><small>Terlaris bulan ini | Sisa stok otomatis terbawa</small></div>
-              <b class="t-green">+Rp 480.000</b>
-            </div>
+          <div class="intro-device-stage">
+            <img
+              class="intro-device-img is-tablet"
+              data-intro-src="mockup-tablet.webp?v=1"
+              width="1320"
+              height="967"
+              decoding="async"
+              alt="Stokar di layar Tablet: Grafik Rekap Bulanan, Excel, dan PDF"
+            />
           </div>
           <div class="intro-copy">
             <h2>Rekap Bulanan &amp; Laporan Instan</h2>
-            <p>Pantau tren pertumbuhan usaha, unduh laporan Excel atau PDF rapi, dan bawa sisa stok ke bulan baru otomatis.</p>
+            <p>Pantau grafik tren tiap bulan di tablet atau layar lebar, unduh Excel &amp; PDF rapi, dan bawa sisa stok ke bulan baru.</p>
           </div>
         </div>
       </div>
