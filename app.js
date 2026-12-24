@@ -352,7 +352,16 @@
   }
 
   function buildUpgradeMessage() {
-    return 'Halo, saya mau upgrade paket saya ke versi Pro. Boleh info detail harga dan cara pembayarannya?';
+    const cfg = window.YSTD_CONFIG || {};
+    const cycleEl = document.querySelector('input[name="upgradeCycle"]:checked');
+    const isMonthly = cycleEl && cycleEl.value === 'monthly';
+    const monthly = cfg.PRICING?.monthly || 19000;
+    const yearly = cfg.PRICING?.yearly || 149000;
+    const paketText = isMonthly
+      ? `Pro Bulanan (Rp${monthly.toLocaleString('id-ID')}/bulan)`
+      : `Pro Tahunan (Rp${yearly.toLocaleString('id-ID')}/tahun)`;
+    const email = currentUser?.email || '-';
+    return `Halo, saya mau upgrade paket Stokar saya ke ${paketText}.\nEmail akun: ${email}\nBoleh info cara pembayarannya?`;
   }
 
   function proceedUpgradeRequest() {
