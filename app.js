@@ -140,13 +140,110 @@
     return `${sign}Rp ${Math.abs(n).toLocaleString('id-ID')}`;
   }
 
-  function formatRpCompact(num) {
+  function trimDecID(val, digits) {
+    return val.toFixed(digits).replace(/\.?0+$/, '').replace('.', ',');
+  }
+
+  function buildRpCandidates(num, prefix = '') {
     const n = Math.round(Number(num) || 0);
     const abs = Math.abs(n);
     const sign = n < 0 ? '-' : '';
-    if (abs >= 1_000_000_000) return `${sign}Rp ${(abs / 1_000_000_000).toFixed(1).replace('.0', '')}M`;
-    if (abs >= 10_000_000) return `${sign}Rp ${(abs / 1_000_000).toFixed(1).replace('.0', '')}jt`;
-    return formatRp(n);
+    const full = `${prefix}${sign}Rp ${abs.toLocaleString('id-ID')}`;
+    const list = [full];
+
+    let unit = '';
+    let div = 1;
+    if (abs >= 1_000_000_000_000) { unit = 'T'; div = 1_000_000_000_000; }
+    else if (abs >= 1_000_000_000) { unit = 'M'; div = 1_000_000_000; }
+    else if (abs >= 1_000_000) { unit = 'Jt'; div = 1_000_000; }
+    else if (abs >= 1_000) { unit = 'Rb'; div = 1_000; }
+
+    if (unit) {
+      const scaled = abs / div;
+      for (const c of [
+        `${prefix}${sign}Rp ${trimDecID(scaled, 2)} ${unit}`,
+        `${prefix}${sign}Rp ${trimDecID(scaled, 1)} ${unit}`,
+        `${prefix}${sign}Rp ${trimDecID(scaled, 1)}${unit}`,
+        `${prefix}${sign}Rp ${Math.round(scaled)}${unit}`
+      ]) {
+        if (!list.includes(c)) list.push(c);
+      }
+    }
+    return list;
+  }
+
+  function buildPcsCandidates(num) {
+    const n = Math.max(0, Math.round(Number(num) || 0));
+    const full = `${n.toLocaleString('id-ID')} pcs`;
+    const list = [full];
+
+    let unit = '';
+    let div = 1;
+    if (n >= 1_000_000_000) { unit = 'M'; div = 1_000_000_000; }
+    else if (n >= 1_000_000) { unit = 'Jt'; div = 1_000_000; }
+    else if (n >= 10_000) { unit = 'Rb'; div = 1_000; }
+
+    if (unit) {
+      const scaled = n / div;
+      for (const c of [
+        `${trimDecID(scaled, 2)} ${unit} pcs`,
+        `${trimDecID(scaled, 1)} ${unit} pcs`,
+        `${trimDecID(scaled, 1)}${unit} pcs`,
+        `${Math.round(scaled)}${unit}`
+      ]) {
+        if (!list.includes(c)) list.push(c);
+      }
+    }
+    return list;
+  }
+
+  function applySmartCandidates(el, candidates) {
+    if (!el || !candidates.length) return;
+    const full = candidates[0];
+    el.textContent = full;
+    if (el.clientWidth <= 0) {
+      el.removeAttribute('title');
+      return;
+    }
+    if (el.scrollWidth <= el.clientWidth) {
+      el.removeAttribute('title');
+      return;
+    }
+    for (let i = 1; i < candidates.length; i++) {
+      el.textContent = candidates[i];
+      if (el.scrollWidth <= el.clientWidth) {
+        el.title = full;
+        return;
+      }
+    }
+    el.title = full;
+  }
+
+  function setSmartRp(el, num, prefix = '') {
+    if (!el) return;
+    el.dataset.smartNum = String(Math.round(Number(num) || 0));
+    el.dataset.smartKind = 'rp';
+    el.dataset.smartPrefix = prefix;
+    applySmartCandidates(el, buildRpCandidates(num, prefix));
+  }
+
+  function setSmartPcs(el, num) {
+    if (!el) return;
+    el.dataset.smartNum = String(Math.max(0, Math.round(Number(num) || 0)));
+    el.dataset.smartKind = 'pcs';
+    applySmartCandidates(el, buildPcsCandidates(num));
+  }
+
+  function refitSmartNumbers() {
+    $$('[data-smart-num]').forEach((el) => {
+      if (el.clientWidth <= 0) return;
+      const num = Number(el.dataset.smartNum) || 0;
+      if (el.dataset.smartKind === 'pcs') {
+        applySmartCandidates(el, buildPcsCandidates(num));
+      } else {
+        applySmartCandidates(el, buildRpCandidates(num, el.dataset.smartPrefix || ''));
+      }
+    });
   }
 
   function parseRpInput(val) {
@@ -737,6 +834,8 @@
     const shell = $('#appShell');
     if (!shell) return;
     applySidebarState(!shell.classList.contains('sidebar-collapsed'));
+    requestAnimationFrame(refitSmartNumbers);
+    setTimeout(refitSmartNumbers, 220);
   }
 
   // ================= NAVIGATION & TOAST =================
@@ -1575,16 +1674,16 @@
       nmBanner.classList.add('hidden');
     }
 
-    // 2. KPI Cards (Omzet Hero + 3 Notched Cards matching Foto 1)
-    $('#kpiOmzet').textContent = formatRpCompact(stats.omzet);
+    // 2. KPI Cards (Fixed font size: full detailed Rp first, fallback to Jt / M only if card width overflows)
+    setSmartRp($('#kpiOmzet'), stats.omzet);
 
-    $('#kpiSisaStok').textContent = `${stats.totalSisaStok} pcs`;
+    setSmartPcs($('#kpiSisaStok'), stats.totalSisaStok);
     $('#kpiProdukCount').textContent = `${stats.productCount} jenis produk`;
 
-    $('#kpiProfit').textContent = formatRpCompact(stats.labaBersih);
+    setSmartRp($('#kpiProfit'), stats.labaBersih);
     $('#kpiProfitSub').textContent = 'Laba Bersih';
 
-    $('#kpiTotalStor').textContent = formatRpCompact(stats.totalStor);
+    setSmartRp($('#kpiTotalStor'), stats.totalStor);
     $('#kpiKasSaldo').textContent = 'Modal';
 
     // 3. Trial / Plan Banner on Dashboard (only shown to Owner on Free)
@@ -1823,17 +1922,17 @@
     const md = getActiveMonthData();
     const stats = computeMonthStats(md);
 
-    $('#cfTotalIn').textContent = formatRp(stats.totalMasuk);
+    setSmartRp($('#cfTotalIn'), stats.totalMasuk);
     $('#cfInDetail').textContent = `Omzet ${formatRp(stats.omzet)} + Lainnya ${formatRp(stats.cashIn)}`;
 
-    $('#cfTotalOut').textContent = formatRp(stats.totalKeluar);
+    setSmartRp($('#cfTotalOut'), stats.totalKeluar);
     $('#cfOutDetail').textContent = `Modal ${formatRp(stats.totalStor)} + Pengeluaran ${formatRp(stats.cashOut)}`;
 
-    $('#cfNetBalance').textContent = formatRp(stats.labaBersih);
+    setSmartRp($('#cfNetBalance'), stats.labaBersih);
 
-    $('#cfAutoOmzet').textContent = formatRp(stats.omzet);
-    $('#cfAutoStor').textContent = formatRp(stats.totalStor);
-    $('#cfAutoMargin').textContent = formatRp(stats.marginJual);
+    setSmartRp($('#cfAutoOmzet'), stats.omzet);
+    setSmartRp($('#cfAutoStor'), stats.totalStor);
+    setSmartRp($('#cfAutoMargin'), stats.marginJual);
 
     const storBtn = $('#btnMarkStorPaid');
     storBtn.textContent = md.storPaid ? '✓ Sudah Disetor (Batal)' : 'Tandai Sudah Setor';
@@ -2953,8 +3052,16 @@
         endInteractiveTour(true);
       }
     });
-    window.addEventListener('resize', debounce(() => { if (tourActive) renderTourHighlight(); }, 80));
-    window.addEventListener('orientationchange', () => { if (tourActive) setTimeout(renderTourHighlight, 140); });
+    window.addEventListener('resize', debounce(() => {
+      refitSmartNumbers();
+      if (tourActive) renderTourHighlight();
+    }, 80));
+    window.addEventListener('orientationchange', () => {
+      setTimeout(() => {
+        refitSmartNumbers();
+        if (tourActive) renderTourHighlight();
+      }, 140);
+    });
     $('#btnLogout').addEventListener('click', requestLogout);
     $('#btnConfirmLogoutOk').addEventListener('click', handleLogout);
 
@@ -3150,6 +3257,10 @@
       updateOnlineStatus();
       bindEvents();
       initSupabaseClient();
+
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(() => refitSmartNumbers()).catch(() => {});
+      }
 
       if (!sb) {
         clearTimeout(safetyTimer);
