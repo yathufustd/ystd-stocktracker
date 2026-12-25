@@ -569,12 +569,11 @@
     if (reason) {
       box.textContent = reason;
       box.classList.remove('hidden');
-    } else if (pro) {
-      const expInfo = days !== null ? ` (sisa ${Math.max(0, days)} hari)` : '';
-      box.textContent = `Toko ini sedang menggunakan Paket Pro aktif${expInfo}. Berikut seluruh kelebihan fitur Pro dibandingkan Free.`;
-      box.classList.remove('hidden');
     } else {
-      box.classList.add('hidden');
+      const planText = pro ? 'Pro' : 'Free';
+      const expInfo = days !== null ? ` | Sisa ${Math.max(0, days)} hari` : '';
+      box.innerHTML = `<strong>${planText}</strong>${expInfo}`;
+      box.classList.remove('hidden');
     }
 
     const ctaBtn = $('#btnProceedUpgrade');
