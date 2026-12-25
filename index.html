@@ -16,10 +16,10 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="preconnect" href="https://yerfedvcymqjhywrxcbc.supabase.co" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700;9..40,800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261225d" />
+  <link rel="stylesheet" href="styles.css?v=20261225e" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" defer></script>
-  <script src="config.js?v=20261225d" defer></script>
-  <script src="app.js?v=20261225d" defer></script>
+  <script src="config.js?v=20261225e" defer></script>
+  <script src="app.js?v=20261225e" defer></script>
 </head>
 <body>
   <!-- ================= SCREEN 0: FIRST-TIME 3-SLIDE APP PREVIEW ================= -->
@@ -41,12 +41,12 @@
           <div class="intro-device-stage">
             <img
               class="intro-device-img is-phone"
-              data-intro-src="mockup-hp.webp?v=2"
+              data-intro-src="mockup-hp.webp?v=3"
               width="748"
               height="1260"
               decoding="async"
               fetchpriority="high"
-              alt="Stokar di layar HP: Pantau Omzet, Stok, Laba Bersih, dan HPP"
+              alt="Stokar di layar HP: Pantau Omzet, Stok, Laba Bersih, dan Modal"
             />
           </div>
           <div class="intro-copy">
@@ -59,7 +59,7 @@
           <div class="intro-device-stage">
             <img
               class="intro-device-img is-laptop"
-              data-intro-src="mockup-laptop.webp?v=2"
+              data-intro-src="mockup-laptop.webp?v=3"
               width="1320"
               height="1028"
               decoding="async"
@@ -76,7 +76,7 @@
           <div class="intro-device-stage">
             <img
               class="intro-device-img is-tablet"
-              data-intro-src="mockup-tablet.webp?v=2"
+              data-intro-src="mockup-tablet.webp?v=3"
               width="1300"
               height="956"
               decoding="async"
@@ -325,7 +325,7 @@
               </div>
             </article>
 
-            <!-- Bottom Card 3: HPP (Turquoise #3CD1C1) -->
+            <!-- Bottom Card 3: Modal (Turquoise #3CD1C1) -->
             <article class="kpi-card kpi-teal kpi-square kpi-notched" data-goto="recap">
               <div class="kpi-notch" aria-hidden="true"></div>
               <div class="kpi-icon-badge" aria-hidden="true">
@@ -334,7 +334,7 @@
               <div class="kpi-body">
                 <div class="kpi-square-text">
                   <div class="kpi-value" id="kpiTotalStor">Rp 0</div>
-                  <div class="kpi-meta" id="kpiKasSaldo">HPP</div>
+                  <div class="kpi-meta" id="kpiKasSaldo">Modal</div>
                 </div>
               </div>
             </article>
@@ -421,7 +421,7 @@
                     <th class="num">Stok Awal</th>
                     <th class="center">Barang Laku</th>
                     <th class="num">Stok Akhir</th>
-                    <th class="num">HPP (Total Modal)</th>
+                    <th class="num">Modal</th>
                     <th class="num">Laba</th>
                     <th class="center">Aksi</th>
                   </tr>
@@ -438,7 +438,7 @@
           <div class="section-head wrap-mobile">
             <div>
               <h1 class="page-title">Transaksi</h1>
-              <p class="section-desc">Pantau uang masuk, HPP, pengeluaran harian, dan saldo kas bersih.</p>
+              <p class="section-desc">Pantau uang masuk, modal, pengeluaran harian, dan saldo kas bersih.</p>
             </div>
             <div class="action-row">
               <button class="btn-primary" id="btnAddCash" type="button">
@@ -457,7 +457,7 @@
             <div class="mini-stat-card accent-coral">
               <span class="mini-stat-label">Total Uang Keluar</span>
               <strong class="mini-stat-val" id="cfTotalOut">Rp 0</strong>
-              <span class="mini-stat-sub" id="cfOutDetail">HPP + Pengeluaran</span>
+              <span class="mini-stat-sub" id="cfOutDetail">Modal + Pengeluaran</span>
             </div>
             <div class="mini-stat-card accent-teal">
               <span class="mini-stat-label">Saldo Bersih (Untung)</span>
@@ -481,7 +481,7 @@
                 <strong id="cfAutoOmzet">Rp 0</strong>
               </div>
               <div>
-                <span class="muted-label">HPP (Total Modal)</span>
+                <span class="muted-label">Modal</span>
                 <strong id="cfAutoStor">Rp 0</strong>
               </div>
               <div>
@@ -544,11 +544,11 @@
             <div class="card-head-row">
               <div>
                 <h2 class="section-title">Grafik Perbandingan Bulanan</h2>
-                <p class="section-desc">Omzet vs HPP vs Laba Bersih tiap bulan</p>
+                <p class="section-desc">Omzet vs Modal vs Laba Bersih tiap bulan</p>
               </div>
               <div class="chart-legend">
                 <span><i class="dot lime"></i>Omzet</span>
-                <span><i class="dot teal"></i>HPP</span>
+                <span><i class="dot teal"></i>Modal</span>
                 <span><i class="dot green"></i>Laba</span>
               </div>
             </div>
@@ -568,7 +568,7 @@
           </div>
 
           <div class="surface-card">
-            <h2 class="section-title">Rincian Penjualan &amp; HPP</h2>
+            <h2 class="section-title">Rincian Penjualan &amp; Modal</h2>
             <p class="section-desc">Daftar produk yang terjual pada bulan terpilih.</p>
             <div class="table-scroll">
               <table class="stock-table compact-table">
@@ -580,7 +580,7 @@
                     <th class="num">Awal</th>
                     <th class="num">Laku</th>
                     <th class="num">Akhir</th>
-                    <th class="num">HPP</th>
+                    <th class="num">Modal</th>
                     <th class="num">Omzet</th>
                     <th class="num">Laba</th>
                   </tr>

@@ -1397,8 +1397,8 @@
     $('#confirmStepBody').innerHTML = `
       <p class="muted-text" style="margin:0;line-height:1.5">
         ${willBePaid
-          ? `Konfirmasi bahwa HPP bulan <strong>${formatMonthLabel(state.activeMonth)}</strong> sebesar <strong style="color:var(--text)">${formatRp(stats.totalStor)}</strong> sudah disetor?`
-          : `Kembalikan status setor HPP bulan <strong>${formatMonthLabel(state.activeMonth)}</strong> menjadi belum disetor?`}
+          ? `Konfirmasi bahwa Modal bulan <strong>${formatMonthLabel(state.activeMonth)}</strong> sebesar <strong style="color:var(--text)">${formatRp(stats.totalStor)}</strong> sudah disetor?`
+          : `Kembalikan status setor Modal bulan <strong>${formatMonthLabel(state.activeMonth)}</strong> menjadi belum disetor?`}
       </p>
     `;
     const okBtn = $('#btnConfirmStepOk');
@@ -1425,7 +1425,7 @@
       showToast('Gagal update status setor: ' + error.message);
       return;
     }
-    showToast(md.storPaid ? 'HPP ditandai sudah disetor.' : 'Status setor dikembalikan ke belum disetor.');
+    showToast(md.storPaid ? 'Modal ditandai sudah disetor.' : 'Status setor dikembalikan ke belum disetor.');
   }
 
   async function createNewMonth(key, carry) {
@@ -1585,7 +1585,7 @@
     $('#kpiProfitSub').textContent = 'Laba Bersih';
 
     $('#kpiTotalStor').textContent = formatRpCompact(stats.totalStor);
-    $('#kpiKasSaldo').textContent = 'HPP';
+    $('#kpiKasSaldo').textContent = 'Modal';
 
     // 3. Trial / Plan Banner on Dashboard (only shown to Owner on Free)
     const trialBanner = $('#trialBanner');
@@ -1748,7 +1748,7 @@
 
             <div class="prod-card-bottom">
               <div class="prod-stor-total">
-                <small>HPP (Total Modal)</small>
+                <small>Modal</small>
                 <strong>${totalStor > 0 ? formatRp(totalStor) : 'Rp -'}</strong>
               </div>
               <div class="stepper">
@@ -1827,7 +1827,7 @@
     $('#cfInDetail').textContent = `Omzet ${formatRp(stats.omzet)} + Lainnya ${formatRp(stats.cashIn)}`;
 
     $('#cfTotalOut').textContent = formatRp(stats.totalKeluar);
-    $('#cfOutDetail').textContent = `HPP ${formatRp(stats.totalStor)} + Pengeluaran ${formatRp(stats.cashOut)}`;
+    $('#cfOutDetail').textContent = `Modal ${formatRp(stats.totalStor)} + Pengeluaran ${formatRp(stats.cashOut)}`;
 
     $('#cfNetBalance').textContent = formatRp(stats.labaBersih);
 
@@ -1894,7 +1894,7 @@
         <div class="chart-group ${s.key === state.activeMonth ? 'active' : ''}" data-pick-month="${s.key}" style="cursor:pointer" title="Klik untuk lihat ${formatMonthLabel(s.key)}">
           <div class="chart-bars">
             <div class="bar lime" style="height:${hOmzet}px" title="Omzet: ${formatRp(s.stats.omzet)}"></div>
-            <div class="bar teal" style="height:${hStor}px" title="HPP: ${formatRp(s.stats.totalStor)}"></div>
+            <div class="bar teal" style="height:${hStor}px" title="Modal: ${formatRp(s.stats.totalStor)}"></div>
             <div class="bar green" style="height:${hLaba}px" title="Laba: ${formatRp(s.stats.labaBersih)}"></div>
           </div>
           <span class="chart-label">${formatShortMonth(s.key)}</span>
@@ -1907,7 +1907,7 @@
       <div class="recap-dl-row"><dt>Total Barang Terjual</dt><dd>${stats.totalLaku} pcs</dd></div>
       <div class="recap-dl-row"><dt>Total Sisa Stok Akhir</dt><dd>${stats.totalSisaStok} pcs</dd></div>
       <div class="recap-dl-row"><dt>Omzet</dt><dd>${formatRp(stats.omzet)}</dd></div>
-      <div class="recap-dl-row"><dt>HPP (Total Modal)</dt><dd>${formatRp(stats.totalStor)} ${md.storPaid ? '(Lunas)' : ''}</dd></div>
+      <div class="recap-dl-row"><dt>Modal</dt><dd>${formatRp(stats.totalStor)} ${md.storPaid ? '(Lunas)' : ''}</dd></div>
       <div class="recap-dl-row"><dt>Margin Penjualan</dt><dd>${formatRp(stats.marginJual)}</dd></div>
       <div class="recap-dl-row"><dt>Pemasukan Kas Lain</dt><dd>+${formatRp(stats.cashIn)}</dd></div>
       <div class="recap-dl-row"><dt>Pengeluaran Kas Lain</dt><dd>-${formatRp(stats.cashOut)}</dd></div>
@@ -1924,7 +1924,7 @@
           <span class="top-rank">${i + 1}</span>
           <div class="top-info">
             <div class="top-name">${escHtml(p.name)}</div>
-            <div class="top-sub">${p.laku} pcs laku | HPP ${formatRp(p.laku * p.stor)}</div>
+            <div class="top-sub">${p.laku} pcs laku | Modal ${formatRp(p.laku * p.stor)}</div>
           </div>
           <strong class="text-green">+${formatRp(p.laku * (p.jual - p.stor))}</strong>
         </div>
@@ -2059,7 +2059,7 @@
         { width: 11 }, // F: Stok Awal
         { width: 12 }, // G: Barang Laku
         { width: 11 }, // H: Stok Akhir
-        { width: 17 }, // I: HPP (Total Modal)
+        { width: 17 }, // I: Modal
         { width: 17 }, // J: Omzet
         { width: 17 }  // K: Laba
       ];
@@ -2088,7 +2088,7 @@
         { range: 'A4:C4', valRange: 'A5:C5', title: 'OMZET', value: stats.omzet, fmt: RP_FMT, bg: 'FFDDF759' },
         { range: 'D4:E4', valRange: 'D5:E5', title: 'SISA STOK', value: `${stats.totalSisaStok} pcs (${stats.productCount} item)`, fmt: null, bg: 'FFFF7A59' },
         { range: 'F4:H4', valRange: 'F5:H5', title: 'LABA BERSIH', value: stats.labaBersih, fmt: RP_FMT, bg: 'FF92F65B' },
-        { range: 'I4:K4', valRange: 'I5:K5', title: 'HPP (TOTAL MODAL)', value: stats.totalStor, fmt: RP_FMT, bg: 'FF3CD1C1' }
+        { range: 'I4:K4', valRange: 'I5:K5', title: 'MODAL', value: stats.totalStor, fmt: RP_FMT, bg: 'FF3CD1C1' }
       ];
 
       ws.getRow(4).height = 20;
@@ -2115,7 +2115,7 @@
       ws.getRow(6).height = 12;
 
       // Table Header (Row 7)
-      const headers = ['NO', 'PRODUK', 'KATEGORI', 'HARGA MODAL', 'HARGA JUAL', 'STOK AWAL', 'LAKU', 'STOK AKHIR', 'HPP (MODAL)', 'OMZET', 'LABA'];
+      const headers = ['NO', 'PRODUK', 'KATEGORI', 'HARGA MODAL', 'HARGA JUAL', 'STOK AWAL', 'LAKU', 'STOK AKHIR', 'MODAL', 'OMZET', 'LABA'];
       const headerRow = ws.getRow(7);
       headerRow.height = 26;
       headers.forEach((h, i) => {
@@ -2186,7 +2186,7 @@
       // Arus Kas & Ringkasan Laba Bersih Block
       const summaryItems = [
         ['Omzet Penjualan', stats.omzet, false],
-        ['HPP (Total Modal Laku)', stats.totalStor, false],
+        ['Modal', stats.totalStor, false],
         ['Margin Penjualan', stats.marginJual, false],
         ['Pemasukan Kas Tambahan', stats.cashIn, false],
         ['Pengeluaran Kas Tambahan', -stats.cashOut, false],
@@ -2362,7 +2362,7 @@
       const subCards = [
         { title: 'SISA STOK', val: `${stats.totalSisaStok} pcs`, sub: `${stats.productCount} jenis produk`, rgb: [255, 122, 89] },
         { title: 'LABA BERSIH', val: formatRp(stats.labaBersih), sub: 'Untung jual & kas', rgb: [146, 246, 91] },
-        { title: 'HPP', val: formatRp(stats.totalStor), sub: 'Total modal', rgb: [60, 209, 193] }
+        { title: 'MODAL', val: formatRp(stats.totalStor), sub: 'Modal barang laku', rgb: [60, 209, 193] }
       ];
 
       subCards.forEach((sc, i) => {
@@ -2415,7 +2415,7 @@
       doc.autoTable({
         startY: y,
         margin: { left: margin, right: margin },
-        head: [['No', 'Produk', 'Modal', 'Jual', 'Awal', 'Laku', 'Sisa', 'HPP', 'Omzet', 'Laba']],
+        head: [['No', 'Produk', 'Hrg Modal', 'Hrg Jual', 'Awal', 'Laku', 'Sisa', 'Modal', 'Omzet', 'Laba']],
         body: tableRows,
         foot: [['', `TOTAL (${md.products.length} produk)`, '', '', String(stats.totalStokAwal), String(stats.totalLaku), String(stats.totalSisaStok), formatRp(stats.totalStor), formatRp(stats.omzet), formatRp(stats.marginJual)]],
         theme: 'grid',
@@ -2471,7 +2471,7 @@
         margin: { left: margin, right: margin },
         body: [
           ['Omzet Penjualan', formatRp(stats.omzet)],
-          ['HPP (Total Modal Laku)', formatRp(stats.totalStor)],
+          ['Modal', formatRp(stats.totalStor)],
           ['Margin Penjualan', formatRp(stats.marginJual)],
           ['Pemasukan Kas Tambahan', `+${formatRp(stats.cashIn)}`],
           ['Pengeluaran Kas Tambahan', `-${formatRp(stats.cashOut)}`],
@@ -2596,8 +2596,8 @@
     {
       tab: 'dashboard',
       selector: '.kpi-grid-featured',
-      title: '2. Ringkasan Omzet, Stok, Laba & HPP',
-      desc: 'Keempat kartu ini otomatis menghitung Omzet, Sisa Stok, Laba Bersih, dan HPP secara langsung setiap ada penjualan.'
+      title: '2. Ringkasan Omzet, Stok, Laba & Modal',
+      desc: 'Keempat kartu ini otomatis menghitung Omzet, Sisa Stok, Laba Bersih, dan Modal secara langsung setiap ada penjualan.'
     },
     {
       tab: 'dashboard',
@@ -2615,7 +2615,7 @@
       tab: 'cashflow',
       selector: '#btnAddCash',
       title: '5. Kelola Transaksi Harian',
-      desc: 'Di tab Transaksi, penjualan dan HPP masuk otomatis. Klik Catat Transaksi untuk mencatat pemasukan lain atau pengeluaran operasional seperti plastik dan ongkir.'
+      desc: 'Di tab Transaksi, penjualan dan Modal masuk otomatis. Klik Catat Transaksi untuk mencatat pemasukan lain atau pengeluaran operasional seperti plastik dan ongkir.'
     },
     {
       tab: 'recap',

@@ -381,7 +381,7 @@
     $('#saTotalUsers').textContent = `${saUsers.length}`;
     $('#saTotalProducts').textContent = `${totalProducts} produk terkelola`;
     $('#saTotalOmzet').textContent = formatRpCompact(totalOmzet);
-    $('#saTotalStor').textContent = `Total HPP ${formatRpCompact(totalStor)}`;
+    $('#saTotalStor').textContent = `Total Modal ${formatRpCompact(totalStor)}`;
   }
 
   function renderTenantsList() {
@@ -525,7 +525,7 @@
       <div class="recap-dl-row"><dt>Jatuh Tempo</dt><dd>${t.plan_expires_at ? formatDateID(t.plan_expires_at) : 'Tidak dibatasi'}</dd></div>
       <div class="recap-dl-row"><dt>Anggota / Bulan / Produk</dt><dd>${t.member_count || 1} / ${t.month_count || 0} / ${t.product_count || 0}</dd></div>
       <div class="recap-dl-row"><dt>Total Terjual / Omzet</dt><dd>${t.total_laku || 0} pcs / ${formatRp(t.total_omzet || 0)}</dd></div>
-      <div class="recap-dl-row"><dt>Total HPP</dt><dd>${formatRp(t.total_stor || 0)}</dd></div>
+      <div class="recap-dl-row"><dt>Total Modal</dt><dd>${formatRp(t.total_stor || 0)}</dd></div>
       <div class="recap-dl-row"><dt>Catatan Admin</dt><dd style="white-space:normal;text-align:right">${escHtml(t.admin_notes || '-')}</dd></div>
     `;
     openModal('adminDetailTenantModal');
@@ -627,7 +627,7 @@
 
   function exportSuperadminCsv() {
     const lines = [
-      ['NAMA TOKO', 'PEMILIK', 'EMAIL', 'PROVIDER', 'PAKET', 'STATUS', 'JATUH TEMPO', 'BULAN', 'PRODUK', 'TERJUAL', 'OMZET', 'TOTAL HPP', 'TGL DAFTAR', 'LOGIN TERAKHIR', 'CATATAN ADMIN']
+      ['NAMA TOKO', 'PEMILIK', 'EMAIL', 'PROVIDER', 'PAKET', 'STATUS', 'JATUH TEMPO', 'BULAN', 'PRODUK', 'TERJUAL', 'OMZET', 'TOTAL MODAL', 'TGL DAFTAR', 'LOGIN TERAKHIR', 'CATATAN ADMIN']
     ];
     for (const t of saTenants) {
       lines.push([
