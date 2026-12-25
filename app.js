@@ -16,8 +16,8 @@
 
   // Batas Paket Free vs Pro
   const PLAN_LIMITS = {
-    free: { maxProducts: 10, maxMonths: 2, maxUsers: 1, trialDays: 60 },
-    pro:  { maxProducts: Infinity, maxMonths: Infinity, maxUsers: 3 }
+    free: { maxProducts: 10, maxMonths: 2, maxUsers: 1, maxStores: 1, trialDays: 60 },
+    pro:  { maxProducts: Infinity, maxMonths: Infinity, maxUsers: 3, maxStores: 3 }
   };
 
   // Runtime State
@@ -873,7 +873,12 @@
     const ownedCount = getOwnedMemberships().length;
     if (ownedCount >= 1 && !hasActiveProOwnedStore()) {
       closeModal('createStoreModal');
-      openUpgradeModal('Fitur buka toko kedua (multi-toko) khusus untuk Paket Pro. Upgrade ke Pro untuk mengelola lebih dari 1 toko dalam satu akun.');
+      openUpgradeModal('Fitur buka toko kedua (maks. 3 toko) khusus untuk Paket Pro. Upgrade ke Pro untuk mengelola hingga 3 toko dalam satu akun.');
+      return;
+    }
+    if (ownedCount >= PLAN_LIMITS.pro.maxStores) {
+      closeModal('createStoreModal');
+      showToast(`Batas maksimal Paket Pro adalah ${PLAN_LIMITS.pro.maxStores} toko pribadi.`);
       return;
     }
 
@@ -943,7 +948,11 @@
     closeModal('accountModal');
     const ownedCount = getOwnedMemberships().length;
     if (ownedCount >= 1 && !hasActiveProOwnedStore()) {
-      openUpgradeModal('Fitur buka toko kedua (multi-toko) khusus untuk Paket Pro. Upgrade ke Pro untuk mengelola lebih dari 1 toko dalam satu akun.');
+      openUpgradeModal('Fitur buka toko kedua (maks. 3 toko) khusus untuk Paket Pro. Upgrade ke Pro untuk mengelola hingga 3 toko dalam satu akun.');
+      return;
+    }
+    if (ownedCount >= PLAN_LIMITS.pro.maxStores) {
+      showToast(`Batas maksimal Paket Pro adalah ${PLAN_LIMITS.pro.maxStores} toko pribadi.`);
       return;
     }
 
@@ -951,7 +960,7 @@
     $('#createStoreModalTitle').textContent = isFirstPersonal ? 'Buka Toko Pribadi' : 'Buka Toko Baru';
     $('#createStoreModalDesc').textContent = isFirstPersonal
       ? 'Buat ruang toko pribadi Anda sendiri (Gratis trial 60 hari). Anda tetap bisa berpindah ke toko Owner kapan saja.'
-      : 'Sebagai pengguna Paket Pro, Anda dapat membuka toko tambahan dan berpindah antar toko kapan saja dari menu dropdown.';
+      : `Sebagai pengguna Paket Pro, Anda dapat mengelola hingga ${PLAN_LIMITS.pro.maxStores} toko pribadi (${ownedCount}/${PLAN_LIMITS.pro.maxStores} terpakai) dan berpindah toko kapan saja.`;
     $('#btnCreateStoreSubmit').textContent = isFirstPersonal ? 'Buka Toko Pribadi' : 'Buat Toko Baru';
     $('#newStoreNameInput').value = '';
     openModal('createStoreModal');
@@ -1992,20 +2001,23 @@
     ` : '';
 
     const isFirstPersonal = owned.length === 0;
+    const isAtMaxStores = owned.length >= PLAN_LIMITS.pro.maxStores;
     const needsPro = !isFirstPersonal && !hasActiveProOwnedStore();
-    const actionLabel = isFirstPersonal ? '+ Buka Toko Pribadi' : '+ Buka Toko Baru';
+    const actionLabel = isFirstPersonal
+      ? '+ Buka Toko Pribadi'
+      : (isAtMaxStores ? `Toko Pribadi (${owned.length}/${PLAN_LIMITS.pro.maxStores})` : '+ Buka Toko Baru');
 
     pop.innerHTML = `
       ${pendingBlock}
       ${renderGroup('Toko Pribadi', owned)}
       ${renderGroup('Toko Owner', staff)}
       <div class="store-pop-divider"></div>
-      <button type="button" class="store-pop-action" role="menuitem" data-create-store="1">
+      <button type="button" class="store-pop-action" role="menuitem" data-create-store="1" ${isAtMaxStores ? 'disabled style="opacity:0.55;cursor:not-allowed"' : ''}>
         <span class="store-pop-action-left">
           ${needsPro ? `<span class="store-lock-icon">${lockSvg}</span>` : ''}
           <span>${actionLabel}</span>
         </span>
-        ${needsPro ? '<span class="sa-badge pro">Pro</span>' : (isFirstPersonal ? '<span class="sa-badge active">Gratis</span>' : '')}
+        ${needsPro ? '<span class="sa-badge pro">Pro</span>' : (isFirstPersonal ? '<span class="sa-badge active">Gratis</span>' : `<span class="sa-badge free">${owned.length}/${PLAN_LIMITS.pro.maxStores}</span>`)}
       </button>
     `;
   }
@@ -2054,11 +2066,20 @@
     }
 
     const isFirstPersonal = owned.length === 0;
+    const isAtMaxStores = owned.length >= PLAN_LIMITS.pro.maxStores;
     const needsPro = !isFirstPersonal && !hasActiveProOwnedStore();
+    const createBtn = $('#btnOpenCreateStoreFromAcc');
     const lockEl = $('#accCreateStoreLock');
     const lblEl = $('#accCreateStoreLabel');
+    if (createBtn) createBtn.disabled = isAtMaxStores;
     if (lockEl) lockEl.classList.toggle('hidden', !needsPro);
-    if (lblEl) lblEl.textContent = isFirstPersonal ? '+ Buka Toko Pribadi' : (needsPro ? '+ Buka Toko Baru (Pro)' : '+ Buka Toko Baru');
+    if (lblEl) {
+      lblEl.textContent = isFirstPersonal
+        ? '+ Buka Toko Pribadi'
+        : (isAtMaxStores
+          ? `Maks. ${PLAN_LIMITS.pro.maxStores} Toko Pribadi Tercapai`
+          : (needsPro ? '+ Buka Toko Baru (Pro)' : `+ Buka Toko Baru (${owned.length}/${PLAN_LIMITS.pro.maxStores})`));
+    }
   }
 
   function renderBrandAndAccount() {

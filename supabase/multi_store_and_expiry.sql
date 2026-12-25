@@ -1,7 +1,7 @@
 -- ==========================================================================
 -- Stokar | Multi-Store Pro Gate & Strict Expiry Lock (PostgreSQL / Supabase)
 -- 1. Toko pribadi pertama (termasuk bagi staf yang belum punya toko) = GRATIS
--- 2. Buka toko kedua dst. (jika sudah punya >= 1 toko) = Khusus Paket PRO
+-- 2. Buka toko kedua s.d. ketiga (maks. 3 toko pribadi) = Khusus Paket PRO
 -- 3. Kunci mutasi data (INSERT/UPDATE/DELETE) jika masa aktif toko habis
 -- ==========================================================================
 
@@ -50,9 +50,14 @@ BEGIN
     RETURN NEW;
   END IF;
 
-  -- Toko kedua dan seterusnya wajib memiliki minimal 1 toko Pro yang masih aktif
+  -- Toko kedua dan ketiga wajib memiliki minimal 1 toko Pro yang masih aktif
   IF NOT v_has_pro THEN
     RAISE EXCEPTION 'Fitur buka toko kedua khusus untuk Paket Pro. Silakan Upgrade ke Pro.';
+  END IF;
+
+  -- Batas maksimal Multi Toko Paket Pro adalah 3 toko pribadi
+  IF v_owned_count >= 3 THEN
+    RAISE EXCEPTION 'Batas maksimal Paket Pro adalah 3 toko pribadi.';
   END IF;
 
   -- Toko tambahan milik akun Pro otomatis mewarisi status Pro & masa aktifnya
