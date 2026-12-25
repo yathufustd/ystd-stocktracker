@@ -23,7 +23,8 @@
   // Runtime State
   let sb = null;                  // Supabase client
   let currentUser = null;         // Supabase auth user
-  let userMemberships = [];       // All stores user owns or manages as staff
+  let userMemberships = [];       // Accepted stores user owns or manages as staff
+  let pendingInvites = [];        // Pending staff invitations awaiting accept/decline
   let activeTenant = null;        // { id, name, plan, is_active, plan_expires_at, created_at }
   let activeRole = 'owner';       // 'owner' | 'staff'
   let tenantMembers = [];
@@ -93,6 +94,7 @@
     try {
       sessionStorage.setItem(CACHE_PREFIX + currentUser.id, JSON.stringify({
         userMemberships,
+        pendingInvites,
         activeTenant,
         activeRole,
         state
@@ -405,6 +407,7 @@
     $('#authScreen').classList.toggle('hidden', screenId !== 'authScreen');
     $('#onboardingScreen').classList.toggle('hidden', screenId !== 'onboardingScreen');
     $('#expiredScreen').classList.toggle('hidden', screenId !== 'expiredScreen');
+    $('#inviteScreen').classList.toggle('hidden', screenId !== 'inviteScreen');
     $('#appShell').classList.toggle('hidden', screenId !== 'appShell');
   }
 
@@ -689,6 +692,7 @@
     let hydratedFromCache = false;
     if (!preferredTenantId && cached && cached.activeTenant && cached.state && !state && (!targetId || cached.activeTenant.id === targetId)) {
       userMemberships = Array.isArray(cached.userMemberships) ? cached.userMemberships : [];
+      pendingInvites = Array.isArray(cached.pendingInvites) ? cached.pendingInvites : [];
       activeTenant = cached.activeTenant;
       activeRole = cached.activeRole || 'owner';
       state = cached.state;
@@ -707,13 +711,16 @@
     }
 
     try {
-      // 1. Fetch ALL tenant memberships (owned personal stores + owner stores as staff)
-      const { data: memberships, error: memErr } = await sb
-        .from('tenant_members')
-        .select('role, created_at, tenant:tenants(id, name, plan, is_active, plan_expires_at, created_at)')
-        .eq('user_id', currentUser.id)
-        .order('created_at', { ascending: true });
+      // 1. Fetch ALL memberships & pending staff invitations in parallel
+      const [memRes, invRes] = await Promise.all([
+        sb.from('tenant_members')
+          .select('role, status, created_at, tenant:tenants(id, name, plan, is_active, plan_expires_at, created_at)')
+          .eq('user_id', currentUser.id)
+          .order('created_at', { ascending: true }),
+        sb.rpc('user_list_pending_invites')
+      ]);
 
+      const { data: memberships, error: memErr } = memRes;
       if (memErr) {
         setLoading(false);
         showScreen('authScreen');
@@ -721,13 +728,19 @@
         return;
       }
 
-      userMemberships = (memberships || []).filter((m) => m && m.tenant);
+      userMemberships = (memberships || []).filter((m) => m && m.tenant && m.status !== 'pending');
+      pendingInvites = !invRes.error && Array.isArray(invRes.data) ? invRes.data : [];
 
       if (userMemberships.length === 0) {
         clearWorkspaceCache();
         activeTenant = null;
         state = null;
         setLoading(false);
+        if (pendingInvites.length > 0) {
+          renderInviteScreen();
+          showScreen('inviteScreen');
+          return;
+        }
         const suggested = currentUser.user_metadata?.full_name
           ? `Toko ${currentUser.user_metadata.full_name.split(' ')[0]}`
           : '';
@@ -945,6 +958,72 @@
     setTimeout(() => $('#newStoreNameInput').focus(), 40);
   }
 
+  function renderInviteScreen() {
+    const listEl = $('#inviteScreenList');
+    if (!listEl) return;
+    listEl.innerHTML = pendingInvites.map((inv) => `
+      <article class="invite-card">
+        <div>
+          <span class="sa-badge active" style="margin-bottom:6px">Undangan Pengelola</span>
+          <h3 class="invite-card-title">${escHtml(inv.tenant_name || 'Toko Owner')}</h3>
+          <div class="invite-card-meta">
+            Diundang oleh <strong>${escHtml(inv.owner_name || 'Pemilik Toko')}</strong>
+            ${inv.owner_email ? `(${escHtml(inv.owner_email)})` : ''}
+          </div>
+        </div>
+        <div class="invite-card-actions">
+          <button type="button" class="btn-secondary small" data-decline-invite="${inv.tenant_id}">Tolak</button>
+          <button type="button" class="btn-primary small" data-accept-invite="${inv.tenant_id}">Terima &amp; Kelola</button>
+        </div>
+      </article>
+    `).join('');
+  }
+
+  async function respondToInvite(tenantId, accept) {
+    if (!sb || !tenantId) return;
+    closeStoreDropdown();
+    closeModal('accountModal');
+    setLoading(true, accept ? 'Menerima undangan...' : 'Memproses...');
+    try {
+      const { error } = await sb.rpc('user_respond_invite', {
+        p_tenant_id: tenantId,
+        p_accept: Boolean(accept)
+      });
+      if (error) throw error;
+
+      if (accept) {
+        clearWorkspaceCache();
+        state = null;
+        setSavedTenantId(currentUser.id, tenantId);
+        await loadCloudWorkspace(tenantId);
+        showToast('Undangan diterima! Anda kini dapat mengelola toko ini.');
+      } else {
+        pendingInvites = pendingInvites.filter((inv) => inv.tenant_id !== tenantId);
+        setLoading(false);
+        showToast('Undangan ditolak.');
+        if (userMemberships.length === 0) {
+          if (pendingInvites.length > 0) {
+            renderInviteScreen();
+            showScreen('inviteScreen');
+          } else {
+            const suggested = currentUser?.user_metadata?.full_name
+              ? `Toko ${currentUser.user_metadata.full_name.split(' ')[0]}`
+              : '';
+            $('#onboardStoreName').value = suggested;
+            showScreen('onboardingScreen');
+          }
+        } else {
+          saveWorkspaceCache();
+          renderBrandAndAccount();
+          renderDashboard();
+        }
+      }
+    } catch (err) {
+      setLoading(false);
+      showToast(err?.message || 'Gagal memproses undangan.');
+    }
+  }
+
   function getActiveMonthData() {
     if (!state || !state.months) return null;
     return state.months[state.activeMonth] || null;
@@ -1146,7 +1225,10 @@
 
     listEl.innerHTML = tenantMembers.map((m) => {
       const isOwner = m.role === 'owner';
+      const isPending = m.status === 'pending';
       const canRemove = isOwnerRole() && !isOwner;
+      const badgeCls = isOwner ? 'active' : (isPending ? 'pending' : 'free');
+      const badgeText = isOwner ? 'Pemilik' : (isPending ? 'Menunggu' : 'Pengelola');
       return `
         <div class="staff-row">
           <div>
@@ -1154,8 +1236,8 @@
             <div class="muted-text" style="font-size:0.74rem">${escHtml(m.email || '')}</div>
           </div>
           <div style="display:flex;align-items:center;gap:6px">
-            <span class="sa-badge ${isOwner ? 'active' : 'free'}">${isOwner ? 'Pemilik' : 'Pengelola'}</span>
-            ${canRemove ? `<button type="button" class="mini-icon-btn danger" data-remove-staff="${m.user_id}" title="Hapus user">&times;</button>` : ''}
+            <span class="sa-badge ${badgeCls}">${badgeText}</span>
+            ${canRemove ? `<button type="button" class="mini-icon-btn danger" data-remove-staff="${m.user_id}" title="${isPending ? 'Batalkan undangan' : 'Hapus user'}">&times;</button>` : ''}
           </div>
         </div>
       `;
@@ -1856,6 +1938,11 @@
     if (rolePill) {
       rolePill.classList.toggle('hidden', activeRole !== 'staff');
     }
+    const invBadge = $('#dashboardInviteBadge');
+    if (invBadge) {
+      invBadge.textContent = `${pendingInvites.length} Undangan`;
+      invBadge.classList.toggle('hidden', pendingInvites.length === 0);
+    }
 
     const pop = $('#storeDropdownPopover');
     if (!pop) return;
@@ -1888,11 +1975,28 @@
       `;
     };
 
+    const pendingBlock = pendingInvites.length > 0 ? `
+      <div class="store-pop-group-label">Undangan Masuk</div>
+      ${pendingInvites.map((inv) => `
+        <div class="store-pop-invite">
+          <div class="store-pop-item-main">
+            <span class="store-pop-name">${escHtml(inv.tenant_name || 'Toko Owner')}</span>
+            <span class="store-pop-sub">Dari ${escHtml(inv.owner_name || inv.owner_email || 'Owner')}</span>
+          </div>
+          <div class="store-pop-invite-actions">
+            <button type="button" class="btn-secondary small" data-decline-invite="${inv.tenant_id}">Tolak</button>
+            <button type="button" class="btn-primary small" data-accept-invite="${inv.tenant_id}">Terima</button>
+          </div>
+        </div>
+      `).join('')}
+    ` : '';
+
     const isFirstPersonal = owned.length === 0;
     const needsPro = !isFirstPersonal && !hasActiveProOwnedStore();
     const actionLabel = isFirstPersonal ? '+ Buka Toko Pribadi' : '+ Buka Toko Baru';
 
     pop.innerHTML = `
+      ${pendingBlock}
       ${renderGroup('Toko Pribadi', owned)}
       ${renderGroup('Toko Owner', staff)}
       <div class="store-pop-divider"></div>
@@ -1913,12 +2017,25 @@
 
     const listEl = $('#accountStoreList');
     if (listEl) {
-      if (userMemberships.length <= 1) {
+      if (userMemberships.length <= 1 && pendingInvites.length === 0) {
         listEl.innerHTML = '';
         listEl.classList.add('hidden');
       } else {
         listEl.classList.remove('hidden');
-        listEl.innerHTML = userMemberships.map((m) => {
+        const invHtml = pendingInvites.map((inv) => `
+          <div class="store-pop-invite">
+            <div class="store-pop-item-main">
+              <strong style="font-size:0.84rem">${escHtml(inv.tenant_name || 'Toko Owner')}</strong>
+              <span class="store-pop-sub">Undangan dari ${escHtml(inv.owner_name || inv.owner_email || 'Owner')}</span>
+            </div>
+            <div class="store-pop-invite-actions">
+              <button type="button" class="btn-secondary small" data-decline-invite="${inv.tenant_id}">Tolak</button>
+              <button type="button" class="btn-primary small" data-accept-invite="${inv.tenant_id}">Terima</button>
+            </div>
+          </div>
+        `).join('');
+
+        const storeHtml = userMemberships.length > 1 ? userMemberships.map((m) => {
           const isCur = activeTenant && m.tenant.id === activeTenant.id;
           const locked = isTenantLockedObj(m.tenant);
           return `
@@ -1930,7 +2047,9 @@
               <span class="sa-badge ${isCur ? 'pro' : (locked ? 'expired' : 'free')}">${isCur ? 'Aktif' : (locked ? 'Terkunci' : 'Pilih')}</span>
             </button>
           `;
-        }).join('');
+        }).join('') : '';
+
+        listEl.innerHTML = invHtml + storeHtml;
       }
     }
 
@@ -1961,6 +2080,29 @@
     const md = getActiveMonthData();
     if (!md) return;
     const stats = computeMonthStats(md);
+
+    // 0. Pending Staff Invitation Banner (shown when user already has a store and gets invited by an Owner)
+    const invBanner = $('#pendingInviteBanner');
+    if (invBanner) {
+      if (pendingInvites.length > 0) {
+        invBanner.innerHTML = pendingInvites.map((inv) => `
+          <div class="invite-strip-row">
+            <div class="invite-strip-info">
+              <strong>Undangan Mengelola Toko: ${escHtml(inv.tenant_name || 'Toko Owner')}</strong>
+              <span class="muted-text">Diundang oleh ${escHtml(inv.owner_name || 'Pemilik Toko')}${inv.owner_email ? ` (${escHtml(inv.owner_email)})` : ''}</span>
+            </div>
+            <div class="invite-strip-actions">
+              <button type="button" class="btn-secondary small" data-decline-invite="${inv.tenant_id}">Tolak</button>
+              <button type="button" class="btn-primary small" data-accept-invite="${inv.tenant_id}">Terima</button>
+            </div>
+          </div>
+        `).join('');
+        invBanner.classList.remove('hidden');
+      } else {
+        invBanner.innerHTML = '';
+        invBanner.classList.add('hidden');
+      }
+    }
 
     // 1. New Month Reminder Notification (every start of a new calendar month)
     const nmBanner = $('#newMonthBanner');
@@ -2990,6 +3132,7 @@
     }
     currentUser = null;
     userMemberships = [];
+    pendingInvites = [];
     activeTenant = null;
     state = null;
     showScreen('authScreen');
@@ -3195,6 +3338,12 @@
       const switchStoreBtn = e.target.closest('[data-switch-store]');
       if (switchStoreBtn) { switchStore(switchStoreBtn.dataset.switchStore); return; }
 
+      const acceptInvBtn = e.target.closest('[data-accept-invite]');
+      if (acceptInvBtn) { respondToInvite(acceptInvBtn.dataset.acceptInvite, true); return; }
+
+      const declineInvBtn = e.target.closest('[data-decline-invite]');
+      if (declineInvBtn) { respondToInvite(declineInvBtn.dataset.declineInvite, false); return; }
+
       if (e.target.closest('[data-create-store]')) { requestOpenCreateStore(); return; }
 
       const goto = e.target.closest('[data-goto]');
@@ -3348,6 +3497,14 @@
       bootstrapNewTenant(name);
     });
     $('#btnOnboardLogout').addEventListener('click', requestLogout);
+    $('#btnInviteLogout').addEventListener('click', requestLogout);
+    $('#btnInviteOpenPersonal').addEventListener('click', () => {
+      const suggested = currentUser?.user_metadata?.full_name
+        ? `Toko ${currentUser.user_metadata.full_name.split(' ')[0]}`
+        : '';
+      $('#onboardStoreName').value = suggested;
+      showScreen('onboardingScreen');
+    });
 
     // Account modal
     $('#btnAccountMenu').addEventListener('click', openAccountModal);
@@ -3416,7 +3573,7 @@
         return;
       }
       $('#staffEmailInput').value = '';
-      showToast('Kasir berhasil ditambahkan!');
+      showToast('Undangan dikirim! Menunggu konfirmasi dari akun user.');
       await loadTenantMembers();
     });
 
@@ -3614,6 +3771,7 @@
         } else if (event === 'SIGNED_OUT') {
           currentUser = null;
           userMemberships = [];
+          pendingInvites = [];
           activeTenant = null;
           state = null;
           showScreen('authScreen');

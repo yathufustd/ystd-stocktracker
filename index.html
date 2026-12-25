@@ -16,10 +16,10 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="preconnect" href="https://yerfedvcymqjhywrxcbc.supabase.co" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700;9..40,800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261225l" />
+  <link rel="stylesheet" href="styles.css?v=20261225m" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" defer></script>
-  <script src="config.js?v=20261225l" defer></script>
-  <script src="app.js?v=20261225l" defer></script>
+  <script src="config.js?v=20261225m" defer></script>
+  <script src="app.js?v=20261225m" defer></script>
 </head>
 <body>
   <!-- ================= SCREEN 0: FIRST-TIME 3-SLIDE APP PREVIEW ================= -->
@@ -193,6 +193,24 @@
     </div>
   </section>
 
+  <!-- ================= SCREEN 2C: STAFF INVITATION CONFIRMATION ================= -->
+  <section id="inviteScreen" class="auth-screen hidden" aria-label="Undangan Mengelola Toko">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <div class="brand-mark lg" style="background:var(--accent-teal)" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><polyline points="17 11 19 13 23 9"/></svg>
+        </div>
+        <h1>Undangan Mengelola Toko</h1>
+        <p>Konfirmasi undangan berikut untuk mulai mengelola toko sebagai Pengelola di <strong>Stokar</strong>.</p>
+      </div>
+      <div id="inviteScreenList" class="invite-screen-list"></div>
+      <div class="modal-form" style="margin-top:14px">
+        <button type="button" class="btn-secondary full-width" id="btnInviteOpenPersonal">Atau Buat Toko Pribadi</button>
+        <button type="button" class="btn-danger-ghost full-width" id="btnInviteLogout">Logout</button>
+      </div>
+    </div>
+  </section>
+
   <!-- ================= SCREEN 3: MAIN APPLICATION SHELL ================= -->
   <div id="appShell" class="app-shell hidden">
     <!-- Desktop Sidebar -->
@@ -268,6 +286,9 @@
       <main class="content">
         <!-- ================= TAB 1: BERANDA (DASHBOARD) ================= -->
         <section id="tab-dashboard" class="tab-panel active">
+          <!-- Pending Staff Invitation Banner (for users who already have a store) -->
+          <div id="pendingInviteBanner" class="invite-strip hidden"></div>
+
           <!-- New Month Reminder Notification -->
           <div id="newMonthBanner" class="month-reminder-strip hidden"></div>
 
@@ -276,6 +297,7 @@
               <button type="button" class="store-switcher-btn" id="btnStoreDropdown" aria-haspopup="menu" aria-expanded="false" title="Pilih atau buka ruang toko">
                 <h1 class="greeting-title" id="dashboardStoreTitle">Stokar</h1>
                 <span class="store-role-pill hidden" id="dashboardRolePill">Toko Owner</span>
+                <span class="store-invite-badge hidden" id="dashboardInviteBadge">1 Undangan</span>
                 <svg class="store-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
               </button>
               <div class="store-popover hidden" id="storeDropdownPopover" role="menu" aria-label="Pilih ruang toko"></div>
@@ -664,7 +686,7 @@
         <div id="staffList" class="staff-list"></div>
         <form id="addStaffForm" class="staff-add-row hidden">
           <input type="email" id="staffEmailInput" placeholder="Email user yang sudah terdaftar" required />
-          <button type="submit" class="btn-secondary small" id="btnAddStaffSubmit">+ Tambah</button>
+          <button type="submit" class="btn-secondary small" id="btnAddStaffSubmit">Undang</button>
         </form>
         <div id="staffUpgradeHint" class="staff-locked-box hidden">
           <span>Free hanya 1 pemilik saja. Upgrade ke Pro untuk akses hingga 3 user pengelola.</span>
