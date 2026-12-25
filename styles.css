@@ -2975,19 +2975,31 @@ html[data-theme="light"] .sa-badge.active {
 .btn-upgrade-chip {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  justify-content: center;
+  gap: 6px;
   height: 40px;
   padding: 0 13px;
   border-radius: 13px;
   background: linear-gradient(135deg, var(--accent-lime), var(--accent-green));
   color: var(--ink-on-accent);
   font-weight: 800;
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   white-space: nowrap;
   transition: transform 0.12s ease, filter 0.15s ease;
 }
 
+.btn-upgrade-chip.is-pro {
+  width: 40px;
+  padding: 0;
+}
+
+.btn-upgrade-chip.is-pro span {
+  display: none;
+}
+
 .btn-upgrade-chip.is-pro .pro-star-svg {
+  width: 17px;
+  height: 17px;
   fill: #0A0B0E;
 }
 
@@ -3351,9 +3363,21 @@ html[data-theme="light"] .plan-compare-row .pro-col {
 }
 
 @media (max-width: 520px) {
+  .topbar-left, .topbar-right {
+    gap: 7px;
+  }
+  .month-select {
+    padding: 0 32px 0 12px;
+    font-size: 0.83rem;
+  }
   .btn-upgrade-chip {
-    padding: 0 10px;
-    font-size: 0.78rem;
+    padding: 0 9px;
+    font-size: 0.74rem;
+    gap: 4px;
+  }
+  .btn-upgrade-chip.is-pro {
+    width: 40px;
+    padding: 0;
   }
 }
 

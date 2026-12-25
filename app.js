@@ -491,7 +491,7 @@
     const proTopBtn = $('#btnUpgradeTop');
     if (proTopBtn) {
       proTopBtn.classList.toggle('is-pro', pro);
-      proTopBtn.title = pro ? 'Kelebihan Paket Pro Aktif' : 'Lihat Kelebihan Paket Pro vs Free';
+      proTopBtn.title = pro ? 'Paket Pro Aktif' : 'Upgrade ke Paket Pro';
     }
   }
 
