@@ -3066,7 +3066,6 @@
     $('#btnConfirmLogoutOk').addEventListener('click', handleLogout);
 
     // Upgrade ke Pro & Multi-Kasir events
-    $('#btnUpgradeSidebar').addEventListener('click', () => openUpgradeModal());
     $('#btnUpgradeTop').addEventListener('click', () => openUpgradeModal());
     $('#btnUpgradeFromAcc').addEventListener('click', () => { closeModal('accountModal'); openUpgradeModal(); });
     $('#btnUpgradeFromStaff').addEventListener('click', () => { closeModal('accountModal'); openUpgradeModal('Multi kasir hingga 3 user (1 pemilik + 2 kasir) tersedia di Paket Pro.'); });
@@ -3188,7 +3187,6 @@
 
     // New Month
     $('#btnStartNewMonth').addEventListener('click', () => openNewMonthModal());
-    $('#btnNewMonthSidebar').addEventListener('click', () => openNewMonthModal());
     $('#newMonthForm').addEventListener('submit', (e) => {
       e.preventDefault();
       const key = $('#newMonthInput').value;
