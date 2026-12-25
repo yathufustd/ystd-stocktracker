@@ -49,6 +49,8 @@
   const PWA_PROMPTED_PREFIX = 'ystd_pwa_prompted_v1_';
   const MONTH_REMINDER_DISMISS_KEY = 'ystd_month_rem_dismiss_';
   const ACTIVE_TENANT_KEY_PREFIX = 'stokar_active_tenant_v1_';
+  const PENDING_DEL_STORE_KEY = 'stokar_pending_del_store_v1';
+  let ownerDeleteState = null; // { tenantId, tenantName, verified }
   const soldSyncTimers = new Map();
   const pendingSoldUpdates = new Map();
   const CACHE_PREFIX = 'stokar_ws_cache_v2_';
@@ -869,7 +871,9 @@
       showScreen('appShell');
       setLoading(false);
       renderAll(true);
-      maybeStartFirstTimeTour();
+      if (!maybeResumePendingStoreDelete()) {
+        maybeStartFirstTimeTour();
+      }
     } catch (err) {
       console.error('loadCloudWorkspace error:', err);
       setLoading(false);
@@ -983,6 +987,223 @@
     $('#newStoreNameInput').value = '';
     openModal('createStoreModal');
     setTimeout(() => $('#newStoreNameInput').focus(), 40);
+  }
+
+  function isGoogleLinkedUser() {
+    if (!currentUser) return true;
+    const provider = currentUser.app_metadata?.provider;
+    if (provider === 'google') return true;
+    const ids = Array.isArray(currentUser.identities) ? currentUser.identities : [];
+    return ids.some((it) => it && it.provider === 'google');
+  }
+
+  function clearPendingStoreDelete() {
+    ownerDeleteState = null;
+    try { localStorage.removeItem(PENDING_DEL_STORE_KEY); } catch { /* ignore */ }
+  }
+
+  function updateOwnerDeleteModalUI() {
+    if (!ownerDeleteState) return;
+    const { tenantName, verified } = ownerDeleteState;
+    const isGoogle = isGoogleLinkedUser();
+    const step1 = $('#ownerDelStep1');
+    const step2 = $('#ownerDeleteStoreForm');
+    const badge = $('#ownerDelAuthBadge');
+    const hint = $('#ownerDelAuthHint');
+    const googleBtn = $('#btnVerifyGoogleDelete');
+    const pwBox = $('#ownerDelPasswordBox');
+    const confirmInput = $('#ownerDelConfirmName');
+    const okBtn = $('#btnOwnerDelConfirmOk');
+
+    $('#ownerDelWarningText').innerHTML = `
+      Anda akan menghapus permanen toko <strong>"${escHtml(tenantName)}"</strong>.<br/>
+      Seluruh data produk, transaksi, rekap bulanan, dan akses staf pada toko ini akan terhapus permanen dan <strong>tidak dapat dikembalikan</strong>. Toko pribadi Anda yang lain tetap aman.
+    `;
+
+    step1.classList.toggle('verified', Boolean(verified));
+    badge.className = `sa-badge ${verified ? 'active' : 'pending'}`;
+    badge.textContent = verified ? 'Terverifikasi' : 'Belum Verifikasi';
+
+    if (verified) {
+      hint.textContent = 'Identitas pemilik berhasil diverifikasi. Ketik nama toko di bawah untuk menyelesaikan penghapusan.';
+      googleBtn.classList.add('hidden');
+      pwBox.classList.add('hidden');
+    } else {
+      hint.textContent = isGoogle
+        ? `Masukkan kata sandi email (${currentUser?.email || ''}) melalui Google Credentials sebagai konfirmasi tingkat tinggi sebelum menghapus toko.`
+        : `Masukkan kata sandi akun (${currentUser?.email || ''}) sebagai konfirmasi tingkat tinggi sebelum menghapus toko.`;
+      googleBtn.classList.toggle('hidden', !isGoogle);
+      pwBox.classList.toggle('hidden', isGoogle);
+    }
+
+    step2.classList.toggle('locked', !verified);
+    confirmInput.disabled = !verified;
+    const typed = (confirmInput.value || '').trim().toLowerCase();
+    okBtn.disabled = !verified || typed !== tenantName.trim().toLowerCase();
+  }
+
+  function openOwnerDeleteStoreModal(tenantId, alreadyVerified = false) {
+    const owned = getOwnedMemberships();
+    if (owned.length < 2) {
+      showToast('Hapus toko hanya tersedia jika Anda memiliki lebih dari 1 toko pribadi.');
+      return;
+    }
+    const target = owned.find((m) => m.tenant.id === tenantId) || owned.find((m) => m.tenant.id === activeTenant?.id);
+    if (!target) {
+      showToast('Hanya pemilik toko yang dapat menghapus toko ini.');
+      return;
+    }
+    closeModal('accountModal');
+    closeStoreDropdown();
+    ownerDeleteState = {
+      tenantId: target.tenant.id,
+      tenantName: target.tenant.name,
+      verified: Boolean(alreadyVerified)
+    };
+    $('#ownerDelConfirmName').value = '';
+    $('#ownerDelPasswordInput').value = '';
+    const errEl = $('#ownerDelAuthError');
+    if (errEl) { errEl.textContent = ''; errEl.classList.add('hidden'); }
+    updateOwnerDeleteModalUI();
+    openModal('ownerDeleteStoreModal');
+    if (alreadyVerified) {
+      setTimeout(() => $('#ownerDelConfirmName').focus(), 40);
+    }
+  }
+
+  async function startGoogleReauthForDelete() {
+    if (!sb || !currentUser || !ownerDeleteState) return;
+    const btn = $('#btnVerifyGoogleDelete');
+    btn.disabled = true;
+    try {
+      localStorage.setItem(PENDING_DEL_STORE_KEY, JSON.stringify({
+        userId: currentUser.id,
+        tenantId: ownerDeleteState.tenantId,
+        tenantName: ownerDeleteState.tenantName,
+        prevSignInAt: currentUser.last_sign_in_at || '',
+        requestedAt: Date.now()
+      }));
+    } catch { /* ignore */ }
+
+    const { error } = await sb.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: `${window.location.origin}/`,
+        queryParams: {
+          prompt: 'login',
+          login_hint: currentUser.email || '',
+          max_age: '0'
+        }
+      }
+    });
+    if (error) {
+      btn.disabled = false;
+      const errEl = $('#ownerDelAuthError');
+      errEl.textContent = 'Gagal membuka verifikasi Google: ' + error.message;
+      errEl.classList.remove('hidden');
+    }
+  }
+
+  async function verifyPasswordForDelete() {
+    if (!sb || !currentUser || !ownerDeleteState) return;
+    const pw = $('#ownerDelPasswordInput').value;
+    const errEl = $('#ownerDelAuthError');
+    errEl.classList.add('hidden');
+    if (!pw) {
+      errEl.textContent = 'Masukkan kata sandi akun Anda terlebih dahulu.';
+      errEl.classList.remove('hidden');
+      return;
+    }
+    const btn = $('#btnVerifyPasswordDelete');
+    btn.disabled = true;
+    btn.textContent = 'Memverifikasi...';
+    const { data, error } = await sb.auth.signInWithPassword({
+      email: currentUser.email,
+      password: pw
+    });
+    btn.disabled = false;
+    btn.textContent = 'Verifikasi Kata Sandi';
+    if (error) {
+      errEl.textContent = 'Kata sandi tidak cocok. Silakan coba lagi.';
+      errEl.classList.remove('hidden');
+      return;
+    }
+    if (data?.user) currentUser = data.user;
+    ownerDeleteState.verified = true;
+    updateOwnerDeleteModalUI();
+    showToast('Verifikasi kata sandi berhasil!');
+    setTimeout(() => $('#ownerDelConfirmName').focus(), 40);
+  }
+
+  function maybeResumePendingStoreDelete() {
+    if (!currentUser) return false;
+    let pending = null;
+    try {
+      const raw = localStorage.getItem(PENDING_DEL_STORE_KEY);
+      if (raw) pending = JSON.parse(raw);
+    } catch { /* ignore */ }
+    if (!pending) return false;
+
+    const ageMs = Date.now() - Number(pending.requestedAt || 0);
+    if (pending.userId !== currentUser.id || ageMs > 5 * 60 * 1000) {
+      clearPendingStoreDelete();
+      return false;
+    }
+
+    const lastSignInMs = currentUser.last_sign_in_at ? new Date(currentUser.last_sign_in_at).getTime() : 0;
+    const freshlyReauthed = (currentUser.last_sign_in_at && currentUser.last_sign_in_at !== pending.prevSignInAt)
+      || (lastSignInMs > 0 && (Date.now() - lastSignInMs) < 3 * 60 * 1000);
+
+    try { localStorage.removeItem(PENDING_DEL_STORE_KEY); } catch { /* ignore */ }
+
+    if (!freshlyReauthed) return false;
+    const stillOwned = getOwnedMemberships().some((m) => m.tenant.id === pending.tenantId);
+    if (!stillOwned || getOwnedMemberships().length < 2) return false;
+
+    openOwnerDeleteStoreModal(pending.tenantId, true);
+    showToast('Verifikasi Google berhasil! Ketik nama toko untuk konfirmasi akhir.');
+    return true;
+  }
+
+  async function executeOwnerDeleteStore(e) {
+    e.preventDefault();
+    if (!sb || !ownerDeleteState || !ownerDeleteState.verified) return;
+    const { tenantId, tenantName } = ownerDeleteState;
+    const confirmName = ($('#ownerDelConfirmName').value || '').trim();
+    if (confirmName.toLowerCase() !== tenantName.trim().toLowerCase()) return;
+
+    const btn = $('#btnOwnerDelConfirmOk');
+    btn.disabled = true;
+    btn.textContent = 'Menghapus...';
+
+    const { error } = await sb.rpc('owner_delete_store', {
+      p_tenant_id: tenantId,
+      p_confirm_name: confirmName
+    });
+
+    btn.textContent = 'Hapus Toko Permanen';
+    if (error) {
+      btn.disabled = false;
+      const errEl = $('#ownerDelAuthError');
+      errEl.textContent = error.message || 'Gagal menghapus toko.';
+      errEl.classList.remove('hidden');
+      if (/Verifikasi ulang/i.test(error.message || '')) {
+        ownerDeleteState.verified = false;
+        updateOwnerDeleteModalUI();
+      }
+      return;
+    }
+
+    const nextStore = userMemberships.find((m) => m.tenant && m.tenant.id !== tenantId);
+    clearPendingStoreDelete();
+    closeModal('ownerDeleteStoreModal');
+    clearWorkspaceCache();
+    state = null;
+    if (nextStore) {
+      setSavedTenantId(currentUser.id, nextStore.tenant.id);
+    }
+    await loadCloudWorkspace(nextStore ? nextStore.tenant.id : null);
+    showToast(`Toko "${tenantName}" berhasil dihapus permanen.`);
   }
 
   function renderInviteScreen() {
@@ -1225,6 +1446,9 @@
     $('#settingStoreName').value = state?.storeName || 'Toko Saya';
     $('#settingStoreName').disabled = !isOwnerRole();
     $('#btnSaveStoreName').classList.toggle('hidden', !isOwnerRole());
+    const canDeleteCurrent = isOwnerRole() && getOwnedMemberships().length > 1;
+    const delStoreBtn = $('#btnOwnerDeleteStore');
+    if (delStoreBtn) delStoreBtn.classList.toggle('hidden', !canDeleteCurrent);
     $('#btnLogout').textContent = 'Logout';
     renderAccountStoreSwitcher();
     openModal('accountModal');
@@ -2065,17 +2289,22 @@
           </div>
         `).join('');
 
+        const canDelOwned = owned.length > 1;
         const storeHtml = userMemberships.length > 1 ? userMemberships.map((m) => {
           const isCur = activeTenant && m.tenant.id === activeTenant.id;
           const locked = isTenantLockedObj(m.tenant);
+          const showTrash = canDelOwned && m.role === 'owner';
           return `
-            <button type="button" class="store-acc-row ${isCur ? 'active' : ''}" data-switch-store="${m.tenant.id}">
-              <div style="min-width:0">
-                <strong style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(m.tenant.name)}</strong>
-                <div class="muted-text" style="font-size:0.74rem">${m.role === 'owner' ? 'Toko Pribadi' : 'Toko Owner (Pengelola)'}${locked ? ' | Masa aktif habis' : ''}</div>
-              </div>
-              <span class="sa-badge ${isCur ? 'pro' : (locked ? 'expired' : 'free')}">${isCur ? 'Aktif' : (locked ? 'Terkunci' : 'Pilih')}</span>
-            </button>
+            <div class="store-acc-item-wrap">
+              <button type="button" class="store-acc-row ${isCur ? 'active' : ''}" data-switch-store="${m.tenant.id}">
+                <div style="min-width:0">
+                  <strong style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(m.tenant.name)}</strong>
+                  <div class="muted-text" style="font-size:0.74rem">${m.role === 'owner' ? 'Toko Pribadi' : 'Toko Owner (Pengelola)'}${locked ? ' | Masa aktif habis' : ''}</div>
+                </div>
+                <span class="sa-badge ${isCur ? 'pro' : (locked ? 'expired' : 'free')}">${isCur ? 'Aktif' : (locked ? 'Terkunci' : 'Pilih')}</span>
+              </button>
+              ${showTrash ? `<button type="button" class="mini-icon-btn danger" data-owner-del-store="${m.tenant.id}" title="Hapus toko ${escHtml(m.tenant.name)}" aria-label="Hapus toko ${escHtml(m.tenant.name)}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg></button>` : ''}
+            </div>
           `;
         }).join('') : '';
 
@@ -3377,6 +3606,9 @@
       const switchStoreBtn = e.target.closest('[data-switch-store]');
       if (switchStoreBtn) { switchStore(switchStoreBtn.dataset.switchStore); return; }
 
+      const ownerDelStoreBtn = e.target.closest('[data-owner-del-store]');
+      if (ownerDelStoreBtn) { openOwnerDeleteStoreModal(ownerDelStoreBtn.dataset.ownerDelStore, false); return; }
+
       const acceptInvBtn = e.target.closest('[data-accept-invite]');
       if (acceptInvBtn) { respondToInvite(acceptInvBtn.dataset.acceptInvite, true); return; }
 
@@ -3500,6 +3732,15 @@
       if (!name) return;
       bootstrapNewTenant(name, true);
     });
+
+    // High-security owner delete store (Google Credentials / Password re-auth)
+    $('#btnOwnerDeleteStore').addEventListener('click', () => {
+      if (activeTenant) openOwnerDeleteStoreModal(activeTenant.id, false);
+    });
+    $('#btnVerifyGoogleDelete').addEventListener('click', startGoogleReauthForDelete);
+    $('#btnVerifyPasswordDelete').addEventListener('click', verifyPasswordForDelete);
+    $('#ownerDelConfirmName').addEventListener('input', updateOwnerDeleteModalUI);
+    $('#ownerDeleteStoreForm').addEventListener('submit', executeOwnerDeleteStore);
 
     // Theme (inside Profile) & Sidebar toggle
     $('#btnThemeProfile').addEventListener('click', toggleTheme);

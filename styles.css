@@ -792,6 +792,51 @@ html[data-theme="light"] .store-role-pill {
   color: var(--accent-coral);
 }
 
+/* Owner High-Security Delete Store Modal */
+.store-acc-item-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.store-acc-item-wrap .store-acc-row {
+  flex: 1;
+  min-width: 0;
+}
+
+.reauth-step-box {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 13px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  transition: opacity 0.16s ease;
+}
+
+.reauth-step-box.verified {
+  background: color-mix(in srgb, var(--accent-green) 14%, var(--surface-2));
+}
+
+.reauth-step-box.locked {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.reauth-step-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.86rem;
+}
+
+.reauth-pw-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 .greeting-title, .page-title {
   margin: 0;
   font-size: clamp(1.55rem, 3vw, 2rem);
