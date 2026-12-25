@@ -1,5 +1,5 @@
 // Stokar & StokarS | Lightweight Service Worker for PWA Installability
-const CACHE_NAME = 'stokar-shell-v15';
+const CACHE_NAME = 'stokar-shell-v16';
 const SHELL_ASSETS = [
   '/',
   '/index.html',
