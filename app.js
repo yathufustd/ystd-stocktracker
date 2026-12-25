@@ -23,6 +23,7 @@
   // Runtime State
   let sb = null;                  // Supabase client
   let currentUser = null;         // Supabase auth user
+  let userMemberships = [];       // All stores user owns or manages as staff
   let activeTenant = null;        // { id, name, plan, is_active, plan_expires_at, created_at }
   let activeRole = 'owner';       // 'owner' | 'staff'
   let tenantMembers = [];
@@ -46,9 +47,32 @@
   const TOUR_KEY_PREFIX = 'ystd_tour_done_v2_';
   const PWA_PROMPTED_PREFIX = 'ystd_pwa_prompted_v1_';
   const MONTH_REMINDER_DISMISS_KEY = 'ystd_month_rem_dismiss_';
+  const ACTIVE_TENANT_KEY_PREFIX = 'stokar_active_tenant_v1_';
   const soldSyncTimers = new Map();
   const pendingSoldUpdates = new Map();
-  const CACHE_PREFIX = 'ystd_ws_cache_v1_';
+  const CACHE_PREFIX = 'stokar_ws_cache_v2_';
+
+  function formatDateID(iso) {
+    if (!iso) return '-';
+    try {
+      const str = String(iso);
+      const d = /^\d{4}-\d{2}-\d{2}$/.test(str) ? new Date(str + 'T00:00:00') : new Date(str);
+      if (isNaN(d.getTime())) return str;
+      return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+    } catch {
+      return String(iso);
+    }
+  }
+
+  function getSavedTenantId(userId) {
+    if (!userId) return null;
+    try { return localStorage.getItem(ACTIVE_TENANT_KEY_PREFIX + userId); } catch { return null; }
+  }
+
+  function setSavedTenantId(userId, tenantId) {
+    if (!userId || !tenantId) return;
+    try { localStorage.setItem(ACTIVE_TENANT_KEY_PREFIX + userId, tenantId); } catch { /* ignore */ }
+  }
 
   function addDaysISO(baseIso, days) {
     const d = new Date(baseIso + 'T00:00:00');
@@ -68,6 +92,7 @@
     if (!currentUser || !activeTenant || !state) return;
     try {
       sessionStorage.setItem(CACHE_PREFIX + currentUser.id, JSON.stringify({
+        userMemberships,
         activeTenant,
         activeRole,
         state
@@ -383,15 +408,11 @@
     $('#appShell').classList.toggle('hidden', screenId !== 'appShell');
   }
 
-  function isProPlan() {
-    return activeTenant?.plan === 'pro' && !isActiveTenantExpired();
-  }
-
-  function getEffectiveExpiryDate() {
-    if (!activeTenant) return null;
-    if (activeTenant.plan_expires_at) return activeTenant.plan_expires_at;
-    if (activeTenant.plan === 'free' && activeTenant.created_at) {
-      const d = new Date(activeTenant.created_at);
+  function getEffectiveExpiryForTenant(tenant) {
+    if (!tenant) return null;
+    if (tenant.plan_expires_at) return tenant.plan_expires_at;
+    if (tenant.plan === 'free' && tenant.created_at) {
+      const d = new Date(tenant.created_at);
       if (!isNaN(d.getTime())) {
         d.setDate(d.getDate() + PLAN_LIMITS.free.trialDays);
         return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -400,17 +421,53 @@
     return null;
   }
 
-  function getDaysRemaining() {
-    const exp = getEffectiveExpiryDate();
+  function getDaysRemainingForTenant(tenant) {
+    const exp = getEffectiveExpiryForTenant(tenant);
     if (!exp) return null;
     const today = new Date(todayISO() + 'T00:00:00');
     const expDate = new Date(exp + 'T00:00:00');
     return Math.ceil((expDate - today) / (1000 * 60 * 60 * 24));
   }
 
-  function isActiveTenantExpired() {
-    const days = getDaysRemaining();
+  function isTenantExpiredObj(tenant) {
+    const days = getDaysRemainingForTenant(tenant);
     return days !== null && days < 0;
+  }
+
+  function isTenantLockedObj(tenant) {
+    return !tenant || tenant.is_active === false || isTenantExpiredObj(tenant);
+  }
+
+  function isProPlan() {
+    return activeTenant?.plan === 'pro' && !isActiveTenantLocked();
+  }
+
+  function getEffectiveExpiryDate() {
+    return getEffectiveExpiryForTenant(activeTenant);
+  }
+
+  function getDaysRemaining() {
+    return getDaysRemainingForTenant(activeTenant);
+  }
+
+  function isActiveTenantExpired() {
+    return isTenantExpiredObj(activeTenant);
+  }
+
+  function isActiveTenantLocked() {
+    return isTenantLockedObj(activeTenant);
+  }
+
+  function getOwnedMemberships() {
+    return userMemberships.filter((m) => m.role === 'owner' && m.tenant);
+  }
+
+  function getStaffMemberships() {
+    return userMemberships.filter((m) => m.role !== 'owner' && m.tenant);
+  }
+
+  function hasActiveProOwnedStore() {
+    return getOwnedMemberships().some((m) => m.tenant.plan === 'pro' && !isTenantLockedObj(m.tenant));
   }
 
   function isOwnerRole() {
@@ -529,6 +586,82 @@
     window.location.href = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent('Upgrade ke Pro - Stokar')}&body=${encodeURIComponent(msg)}`;
   }
 
+  function buildHelpdeskMessage() {
+    const storeName = activeTenant?.name || '-';
+    const email = currentUser?.email || '-';
+    const planLabel = activeTenant?.plan === 'pro' ? 'Pro' : 'Free';
+    const isSuspended = activeTenant?.is_active === false;
+    const expDate = getEffectiveExpiryDate();
+    const statusText = isSuspended
+      ? 'Akses Nonaktif'
+      : (expDate ? `Masa aktif berakhir (${formatDateID(expDate)})` : 'Masa aktif habis');
+
+    return [
+      'Halo Admin Stokar (Helpdesk),',
+      'Akun saya sudah habis masa aktifnya sehingga semua fitur terkunci. Mohon bantuan untuk aktivasi atau perpanjangan.',
+      '',
+      `Nama Toko: ${storeName}`,
+      `Email Akun: ${email}`,
+      `Paket: ${planLabel}`,
+      `Status: ${statusText}`
+    ].join('\n');
+  }
+
+  function proceedExpiredHelpdesk() {
+    const cfg = window.YSTD_CONFIG || {};
+    const msg = buildHelpdeskMessage();
+    const wa = String(cfg.UPGRADE_WHATSAPP || '').replace(/\D/g, '');
+    if (wa) {
+      window.open(`https://wa.me/${wa}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
+      return;
+    }
+    const email = cfg.UPGRADE_EMAIL || 'yathufustd@gmail.com';
+    window.location.href = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent('Helpdesk Stokar - Masa Aktif Habis')}&body=${encodeURIComponent(msg)}`;
+  }
+
+  function renderLockedAccountScreen() {
+    const isSuspended = activeTenant?.is_active === false;
+    const isPro = activeTenant?.plan === 'pro';
+    const expDate = getEffectiveExpiryDate();
+    const statusLabel = isSuspended
+      ? 'Nonaktif / Terkunci'
+      : (expDate ? `Berakhir ${formatDateID(expDate)}` : 'Masa Aktif Habis');
+
+    $('#expiredTitle').textContent = isSuspended
+      ? 'Akses Akun Terkunci'
+      : (isPro ? 'Masa Aktif Pro Berakhir' : 'Masa Trial 60 Hari Berakhir');
+
+    $('#expiredDesc').textContent = isSuspended
+      ? `Akses toko "${activeTenant?.name || '-'}" sedang dinonaktifkan. Semua fitur terkunci kecuali menghubungi Admin Helpdesk via WhatsApp.`
+      : `Masa aktif toko "${activeTenant?.name || '-'}" telah berakhir. Akun tetap bisa login dan seluruh data aman, namun semua fitur terkunci. Silakan hubungi Admin via WhatsApp untuk aktivasi.`;
+
+    $('#expiredMetaBox').innerHTML = `
+      <div class="expired-meta-row"><span>Email Akun</span><strong>${escHtml(currentUser?.email || '-')}</strong></div>
+      <div class="expired-meta-row"><span>Nama Toko</span><strong>${escHtml(activeTenant?.name || '-')}</strong></div>
+      <div class="expired-meta-row"><span>Paket</span><strong>${isPro ? 'Pro' : 'Free'}</strong></div>
+      <div class="expired-meta-row"><span>Status</span><strong style="color:var(--accent-coral)">${escHtml(statusLabel)}</strong></div>
+    `;
+
+    const otherActive = userMemberships.filter((m) => m.tenant && m.tenant.id !== activeTenant?.id && !isTenantLockedObj(m.tenant));
+    const otherWrap = $('#expiredOtherStoresWrap');
+    if (otherActive.length > 0) {
+      otherWrap.innerHTML = `
+        <span class="expired-other-label">Atau buka ruang toko lain yang masih aktif:</span>
+        ${otherActive.map((m) => `
+          <button type="button" class="btn-secondary small full-width" data-switch-store="${m.tenant.id}">
+            <span>${escHtml(m.tenant.name)} (${m.role === 'owner' ? 'Toko Pribadi' : 'Toko Owner'})</span>
+          </button>
+        `).join('')}
+      `;
+      otherWrap.classList.remove('hidden');
+    } else {
+      otherWrap.innerHTML = '';
+      otherWrap.classList.add('hidden');
+    }
+
+    showScreen('expiredScreen');
+  }
+
   function setSyncBadge() {
     // Cloud indicator removed per user preference
   }
@@ -545,19 +678,22 @@
   }
 
   // ================= CLOUD DATA LAYER (SUPABASE) =================
-  async function loadCloudWorkspace() {
+  async function loadCloudWorkspace(preferredTenantId = null) {
     if (workspaceLoadInFlight || !currentUser) return;
     workspaceLoadInFlight = true;
+
+    const targetId = preferredTenantId || getSavedTenantId(currentUser.id);
 
     // Instant warm paint from sessionStorage cache (Stale-While-Revalidate)
     const cached = readWorkspaceCache(currentUser.id);
     let hydratedFromCache = false;
-    if (cached && cached.activeTenant && cached.state && !state) {
+    if (!preferredTenantId && cached && cached.activeTenant && cached.state && !state && (!targetId || cached.activeTenant.id === targetId)) {
+      userMemberships = Array.isArray(cached.userMemberships) ? cached.userMemberships : [];
       activeTenant = cached.activeTenant;
       activeRole = cached.activeRole || 'owner';
       state = cached.state;
       updatePlanVisibility();
-      if (!isActiveTenantExpired()) {
+      if (!isActiveTenantLocked()) {
         showScreen('appShell');
         setLoading(false);
         setSyncBadge('syncing', 'Menyinkronkan...');
@@ -571,12 +707,12 @@
     }
 
     try {
-      // 1. Fetch tenant membership
+      // 1. Fetch ALL tenant memberships (owned personal stores + owner stores as staff)
       const { data: memberships, error: memErr } = await sb
         .from('tenant_members')
-        .select('role, tenant:tenants(id, name, plan, is_active, plan_expires_at, created_at)')
+        .select('role, created_at, tenant:tenants(id, name, plan, is_active, plan_expires_at, created_at)')
         .eq('user_id', currentUser.id)
-        .limit(1);
+        .order('created_at', { ascending: true });
 
       if (memErr) {
         setLoading(false);
@@ -585,8 +721,11 @@
         return;
       }
 
-      if (!memberships || memberships.length === 0 || !memberships[0].tenant) {
+      userMemberships = (memberships || []).filter((m) => m && m.tenant);
+
+      if (userMemberships.length === 0) {
         clearWorkspaceCache();
+        activeTenant = null;
         state = null;
         setLoading(false);
         const suggested = currentUser.user_metadata?.full_name
@@ -597,26 +736,22 @@
         return;
       }
 
-      activeTenant = memberships[0].tenant;
-      activeRole = memberships[0].role || 'owner';
-      if (activeTenant.is_active === false) {
-        clearWorkspaceCache();
-        setLoading(false);
-        showScreen('authScreen');
-        setAuthNotice('Akses toko Anda sedang nonaktif. Hubungi admin Stokar.');
-        return;
+      // Pick chosen store (saved/requested -> first active store -> first store)
+      let chosen = targetId ? userMemberships.find((m) => m.tenant.id === targetId) : null;
+      if (!chosen) {
+        chosen = userMemberships.find((m) => !isTenantLockedObj(m.tenant)) || userMemberships[0];
       }
 
-      // Check 60-day trial / subscription expiry
-      if (isActiveTenantExpired()) {
+      activeTenant = chosen.tenant;
+      activeRole = chosen.role || 'owner';
+      setSavedTenantId(currentUser.id, activeTenant.id);
+
+      // Lock all features if masa aktif expired or suspended (user stays logged in + WA Helpdesk only)
+      if (isActiveTenantLocked()) {
         clearWorkspaceCache();
         state = null;
         setLoading(false);
-        $('#expiredTitle').textContent = activeTenant.plan === 'pro'
-          ? 'Masa Langganan Pro Berakhir'
-          : 'Masa Trial 60 Hari Berakhir';
-        $('#expiredDesc').textContent = `Toko "${activeTenant.name}" melewati masa berlaku (${formatDateID(getEffectiveExpiryDate())}). Semua data tetap aman. Upgrade ke Paket Pro untuk melanjutkan akses penuh.`;
-        showScreen('expiredScreen');
+        renderLockedAccountScreen();
         return;
       }
 
@@ -718,17 +853,25 @@
     }
   }
 
-  async function bootstrapNewTenant(storeName) {
+  async function bootstrapNewTenant(storeName, fromCreateModal = false) {
+    const cleanName = String(storeName || '').trim();
+    if (!cleanName) return;
+
+    const ownedCount = getOwnedMemberships().length;
+    if (ownedCount >= 1 && !hasActiveProOwnedStore()) {
+      closeModal('createStoreModal');
+      openUpgradeModal('Fitur buka toko kedua (multi-toko) khusus untuk Paket Pro. Upgrade ke Pro untuk mengelola lebih dari 1 toko dalam satu akun.');
+      return;
+    }
+
     setLoading(true, 'Menyiapkan ruang toko Anda...');
     try {
-      // 1. Insert tenant with explicit 60-day trial expiry
+      // 1. Insert tenant (Postgres trigger automatically sets Free 60d for 1st owned store or Pro for 2nd+ owned store)
       const { data: tenant, error: tErr } = await sb
         .from('tenants')
         .insert({
           owner_id: currentUser.id,
-          name: storeName,
-          plan: 'free',
-          plan_expires_at: addDaysISO(todayISO(), PLAN_LIMITS.free.trialDays)
+          name: cleanName
         })
         .select()
         .single();
@@ -749,13 +892,57 @@
         .single();
       if (moErr) throw moErr;
 
-      await loadCloudWorkspace();
-      showToast(`Ruang toko "${storeName}" siap digunakan!`);
-      startInteractiveTour(true);
+      clearWorkspaceCache();
+      state = null;
+      setSavedTenantId(currentUser.id, tenant.id);
+      closeModal('createStoreModal');
+      closeModal('accountModal');
+      await loadCloudWorkspace(tenant.id);
+      showToast(`Ruang toko "${cleanName}" siap digunakan!`);
+      if (!fromCreateModal) startInteractiveTour(true);
     } catch (err) {
       setLoading(false);
-      showToast('Gagal membuat toko: ' + (err.message || err));
+      const msg = err?.message || String(err);
+      if (/Upgrade ke Pro|Paket Pro/i.test(msg)) {
+        closeModal('createStoreModal');
+        openUpgradeModal(msg);
+      } else {
+        showToast('Gagal membuat toko: ' + msg);
+      }
     }
+  }
+
+  async function switchStore(tenantId) {
+    if (!tenantId || (activeTenant && activeTenant.id === tenantId && state)) {
+      closeStoreDropdown();
+      return;
+    }
+    closeStoreDropdown();
+    closeModal('accountModal');
+    flushPendingSoldUpdates();
+    clearWorkspaceCache();
+    state = null;
+    await loadCloudWorkspace(tenantId);
+  }
+
+  function requestOpenCreateStore() {
+    closeStoreDropdown();
+    closeModal('accountModal');
+    const ownedCount = getOwnedMemberships().length;
+    if (ownedCount >= 1 && !hasActiveProOwnedStore()) {
+      openUpgradeModal('Fitur buka toko kedua (multi-toko) khusus untuk Paket Pro. Upgrade ke Pro untuk mengelola lebih dari 1 toko dalam satu akun.');
+      return;
+    }
+
+    const isFirstPersonal = ownedCount === 0;
+    $('#createStoreModalTitle').textContent = isFirstPersonal ? 'Buka Toko Pribadi' : 'Buka Toko Baru';
+    $('#createStoreModalDesc').textContent = isFirstPersonal
+      ? 'Buat ruang toko pribadi Anda sendiri (Gratis trial 60 hari). Anda tetap bisa berpindah ke toko Owner kapan saja.'
+      : 'Sebagai pengguna Paket Pro, Anda dapat membuka toko tambahan dan berpindah antar toko kapan saja dari menu dropdown.';
+    $('#btnCreateStoreSubmit').textContent = isFirstPersonal ? 'Buka Toko Pribadi' : 'Buat Toko Baru';
+    $('#newStoreNameInput').value = '';
+    openModal('createStoreModal');
+    setTimeout(() => $('#newStoreNameInput').focus(), 40);
   }
 
   function getActiveMonthData() {
@@ -859,10 +1046,31 @@
     if (btn) btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
   }
 
+  function closeStoreDropdown() {
+    const pop = $('#storeDropdownPopover');
+    const wrap = $('#storeSwitcherWrap');
+    const btn = $('#btnStoreDropdown');
+    if (pop) pop.classList.add('hidden');
+    if (wrap) wrap.classList.remove('open');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+  }
+
+  function toggleStoreDropdown() {
+    const pop = $('#storeDropdownPopover');
+    const wrap = $('#storeSwitcherWrap');
+    const btn = $('#btnStoreDropdown');
+    if (!pop) return;
+    const willOpen = pop.classList.contains('hidden');
+    pop.classList.toggle('hidden', !willOpen);
+    if (wrap) wrap.classList.toggle('open', willOpen);
+    if (btn) btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+  }
+
   function switchTab(tabName) {
     closeExportMenu();
-    if (isActiveTenantExpired() || !state) {
-      showScreen('expiredScreen');
+    closeStoreDropdown();
+    if (isActiveTenantLocked() || !state) {
+      renderLockedAccountScreen();
       return;
     }
     activeTab = tabName;
@@ -895,6 +1103,11 @@
   function closeModal(id) { $(`#${id}`).classList.add('hidden'); }
 
   async function openAccountModal() {
+    if (isActiveTenantLocked() || !state) {
+      renderLockedAccountScreen();
+      return;
+    }
+    closeStoreDropdown();
     $('#accEmailLabel').textContent = currentUser ? currentUser.email : '-';
     const pro = isProPlan();
     const days = getDaysRemaining();
@@ -907,6 +1120,7 @@
     $('#settingStoreName').disabled = !isOwnerRole();
     $('#btnSaveStoreName').classList.toggle('hidden', !isOwnerRole());
     $('#btnLogout').textContent = 'Logout';
+    renderAccountStoreSwitcher();
     openModal('accountModal');
     await loadTenantMembers();
   }
@@ -1626,6 +1840,8 @@
         return;
       }
       activeTenant.name = clean;
+      const m = userMemberships.find((x) => x.tenant && x.tenant.id === activeTenant.id);
+      if (m) m.tenant.name = clean;
     }
     closeModal('accountModal');
     renderAll(true);
@@ -1633,10 +1849,104 @@
   }
 
   // ================= RENDERING =================
+  function renderStoreSwitcher() {
+    const owned = getOwnedMemberships();
+    const staff = getStaffMemberships();
+    const rolePill = $('#dashboardRolePill');
+    if (rolePill) {
+      rolePill.classList.toggle('hidden', activeRole !== 'staff');
+    }
+
+    const pop = $('#storeDropdownPopover');
+    if (!pop) return;
+
+    const checkSvg = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>`;
+    const lockSvg = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`;
+
+    const renderGroup = (title, items) => {
+      if (!items.length) return '';
+      return `
+        <div class="store-pop-group-label">${title}</div>
+        ${items.map((m) => {
+          const isCur = activeTenant && m.tenant.id === activeTenant.id;
+          const locked = isTenantLockedObj(m.tenant);
+          const subTag = locked
+            ? 'Masa aktif habis'
+            : (m.role === 'owner'
+              ? (m.tenant.plan === 'pro' ? 'Pemilik | Pro' : 'Pemilik | Free')
+              : 'Pengelola');
+          return `
+            <button type="button" class="store-pop-item ${isCur ? 'active' : ''}" role="menuitem" data-switch-store="${m.tenant.id}">
+              <span class="store-pop-item-main">
+                <span class="store-pop-name">${escHtml(m.tenant.name)}</span>
+                <span class="store-pop-sub">${subTag}</span>
+              </span>
+              ${isCur ? checkSvg : (locked ? `<span class="sa-badge expired">Habis</span>` : '')}
+            </button>
+          `;
+        }).join('')}
+      `;
+    };
+
+    const isFirstPersonal = owned.length === 0;
+    const needsPro = !isFirstPersonal && !hasActiveProOwnedStore();
+    const actionLabel = isFirstPersonal ? '+ Buka Toko Pribadi' : '+ Buka Toko Baru';
+
+    pop.innerHTML = `
+      ${renderGroup('Toko Pribadi', owned)}
+      ${renderGroup('Toko Owner', staff)}
+      <div class="store-pop-divider"></div>
+      <button type="button" class="store-pop-action" role="menuitem" data-create-store="1">
+        <span class="store-pop-action-left">
+          ${needsPro ? `<span class="store-lock-icon">${lockSvg}</span>` : ''}
+          <span>${actionLabel}</span>
+        </span>
+        ${needsPro ? '<span class="sa-badge pro">Pro</span>' : (isFirstPersonal ? '<span class="sa-badge active">Gratis</span>' : '')}
+      </button>
+    `;
+  }
+
+  function renderAccountStoreSwitcher() {
+    const owned = getOwnedMemberships();
+    const badge = $('#accStoreCountBadge');
+    if (badge) badge.textContent = `${userMemberships.length} toko`;
+
+    const listEl = $('#accountStoreList');
+    if (listEl) {
+      if (userMemberships.length <= 1) {
+        listEl.innerHTML = '';
+        listEl.classList.add('hidden');
+      } else {
+        listEl.classList.remove('hidden');
+        listEl.innerHTML = userMemberships.map((m) => {
+          const isCur = activeTenant && m.tenant.id === activeTenant.id;
+          const locked = isTenantLockedObj(m.tenant);
+          return `
+            <button type="button" class="store-acc-row ${isCur ? 'active' : ''}" data-switch-store="${m.tenant.id}">
+              <div style="min-width:0">
+                <strong style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(m.tenant.name)}</strong>
+                <div class="muted-text" style="font-size:0.74rem">${m.role === 'owner' ? 'Toko Pribadi' : 'Toko Owner (Pengelola)'}${locked ? ' | Masa aktif habis' : ''}</div>
+              </div>
+              <span class="sa-badge ${isCur ? 'pro' : (locked ? 'expired' : 'free')}">${isCur ? 'Aktif' : (locked ? 'Terkunci' : 'Pilih')}</span>
+            </button>
+          `;
+        }).join('');
+      }
+    }
+
+    const isFirstPersonal = owned.length === 0;
+    const needsPro = !isFirstPersonal && !hasActiveProOwnedStore();
+    const lockEl = $('#accCreateStoreLock');
+    const lblEl = $('#accCreateStoreLabel');
+    if (lockEl) lockEl.classList.toggle('hidden', !needsPro);
+    if (lblEl) lblEl.textContent = isFirstPersonal ? '+ Buka Toko Pribadi' : (needsPro ? '+ Buka Toko Baru (Pro)' : '+ Buka Toko Baru');
+  }
+
   function renderBrandAndAccount() {
     const store = state?.storeName || 'Stokar';
     $('#sidebarStoreName').textContent = store;
     $('#dashboardStoreTitle').textContent = store;
+    renderStoreSwitcher();
   }
 
   function renderMonthSelector() {
@@ -2679,6 +2989,7 @@
       await sb.auth.signOut({ scope: 'local' });
     }
     currentUser = null;
+    userMemberships = [];
     activeTenant = null;
     state = null;
     showScreen('authScreen');
@@ -2879,6 +3190,12 @@
 
     document.addEventListener('click', (e) => {
       if (!e.target.closest('#exportMenuWrap')) closeExportMenu();
+      if (!e.target.closest('#storeSwitcherWrap')) closeStoreDropdown();
+
+      const switchStoreBtn = e.target.closest('[data-switch-store]');
+      if (switchStoreBtn) { switchStore(switchStoreBtn.dataset.switchStore); return; }
+
+      if (e.target.closest('[data-create-store]')) { requestOpenCreateStore(); return; }
 
       const goto = e.target.closest('[data-goto]');
       if (goto) { switchTab(goto.dataset.goto); return; }
@@ -2983,6 +3300,19 @@
       if (e.target.classList.contains('modal-backdrop')) e.target.classList.add('hidden');
     });
 
+    // Store switcher & create store
+    $('#btnStoreDropdown').addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleStoreDropdown();
+    });
+    $('#btnOpenCreateStoreFromAcc').addEventListener('click', requestOpenCreateStore);
+    $('#createStoreForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = $('#newStoreNameInput').value.trim();
+      if (!name) return;
+      bootstrapNewTenant(name, true);
+    });
+
     // Theme (inside Profile) & Sidebar toggle
     $('#btnThemeProfile').addEventListener('click', toggleTheme);
     $('#btnToggleSidebar').addEventListener('click', toggleSidebar);
@@ -3065,11 +3395,11 @@
     $('#btnLogout').addEventListener('click', requestLogout);
     $('#btnConfirmLogoutOk').addEventListener('click', handleLogout);
 
-    // Upgrade ke Pro & Multi-Kasir events
+    // Upgrade ke Pro, Expired Helpdesk & Multi-Kasir events
     $('#btnUpgradeTop').addEventListener('click', () => openUpgradeModal());
     $('#btnUpgradeFromAcc').addEventListener('click', () => { closeModal('accountModal'); openUpgradeModal(); });
     $('#btnUpgradeFromStaff').addEventListener('click', () => { closeModal('accountModal'); openUpgradeModal('Multi kasir hingga 3 user (1 pemilik + 2 kasir) tersedia di Paket Pro.'); });
-    $('#btnExpiredUpgrade').addEventListener('click', () => openUpgradeModal());
+    $('#btnExpiredHelpdesk').addEventListener('click', proceedExpiredHelpdesk);
     $('#btnExpiredLogout').addEventListener('click', requestLogout);
     $('#btnProceedUpgrade').addEventListener('click', proceedUpgradeRequest);
 
@@ -3222,6 +3552,7 @@
       }
       if (e.key === 'Escape') {
         closeExportMenu();
+        closeStoreDropdown();
         $$('.modal-backdrop').forEach((m) => m.classList.add('hidden'));
       }
     });
@@ -3282,6 +3613,7 @@
           await loadCloudWorkspace();
         } else if (event === 'SIGNED_OUT') {
           currentUser = null;
+          userMemberships = [];
           activeTenant = null;
           state = null;
           showScreen('authScreen');

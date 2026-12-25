@@ -16,10 +16,10 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="preconnect" href="https://yerfedvcymqjhywrxcbc.supabase.co" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700;9..40,800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261225k" />
+  <link rel="stylesheet" href="styles.css?v=20261225l" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" defer></script>
-  <script src="config.js?v=20261225k" defer></script>
-  <script src="app.js?v=20261225k" defer></script>
+  <script src="config.js?v=20261225l" defer></script>
+  <script src="app.js?v=20261225l" defer></script>
 </head>
 <body>
   <!-- ================= SCREEN 0: FIRST-TIME 3-SLIDE APP PREVIEW ================= -->
@@ -171,18 +171,23 @@
     </div>
   </section>
 
-  <!-- ================= SCREEN 2B: TRIAL / SUBSCRIPTION EXPIRED ================= -->
-  <section id="expiredScreen" class="auth-screen hidden" aria-label="Masa Trial atau Langganan Berakhir">
+  <!-- ================= SCREEN 2B: ACCOUNT LOCKED / EXPIRED (WA HELPDESK ONLY) ================= -->
+  <section id="expiredScreen" class="auth-screen hidden" aria-label="Masa Aktif Akun Berakhir">
     <div class="auth-card">
       <div class="auth-brand">
         <div class="brand-mark lg" style="background:var(--accent-coral)" aria-hidden="true">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
         </div>
-        <h1 id="expiredTitle">Masa Trial 60 Hari Berakhir</h1>
-        <p id="expiredDesc">Seluruh data produk, arus kas, dan rekap bulanan toko Anda tetap tersimpan aman. Upgrade ke Paket Pro untuk melanjutkan akses tanpa batas.</p>
+        <h1 id="expiredTitle">Masa Aktif Akun Berakhir</h1>
+        <p id="expiredDesc">Seluruh data toko Anda tetap tersimpan aman, namun semua fitur aplikasi sementara terkunci. Hubungi Admin via WhatsApp untuk bantuan aktivasi atau perpanjangan.</p>
       </div>
-      <div class="modal-form">
-        <button type="button" class="btn-primary full-width" id="btnExpiredUpgrade">Upgrade ke Pro</button>
+      <div id="expiredMetaBox" class="account-meta-box expired-meta-box"></div>
+      <div class="modal-form" style="margin-top:14px">
+        <button type="button" class="btn-primary full-width btn-wa-helpdesk" id="btnExpiredHelpdesk">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+          <span>Hubungi Admin via WhatsApp</span>
+        </button>
+        <div id="expiredOtherStoresWrap" class="expired-other-stores hidden"></div>
         <button type="button" class="btn-danger-ghost full-width" id="btnExpiredLogout">Logout</button>
       </div>
     </div>
@@ -267,7 +272,14 @@
           <div id="newMonthBanner" class="month-reminder-strip hidden"></div>
 
           <div class="greeting-row">
-            <h1 class="greeting-title" id="dashboardStoreTitle">Stokar</h1>
+            <div class="store-switcher-wrap" id="storeSwitcherWrap">
+              <button type="button" class="store-switcher-btn" id="btnStoreDropdown" aria-haspopup="menu" aria-expanded="false" title="Pilih atau buka ruang toko">
+                <h1 class="greeting-title" id="dashboardStoreTitle">Stokar</h1>
+                <span class="store-role-pill hidden" id="dashboardRolePill">Toko Owner</span>
+                <svg class="store-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+              <div class="store-popover hidden" id="storeDropdownPopover" role="menu" aria-label="Pilih ruang toko"></div>
+            </div>
           </div>
 
           <!-- 4 Notched KPI Cards (Foto 1 Top-Right Concentric Circle Cutout Style) -->
@@ -621,6 +633,20 @@
         </div>
         <div class="muted-text" id="accPlanLabel">Free</div>
       </div>
+
+      <!-- Multi-Store Switcher & Open Personal/Second Store -->
+      <div class="store-acc-section" id="accountStoreSection">
+        <div class="staff-head">
+          <strong>Ruang Toko</strong>
+          <span class="sa-badge free" id="accStoreCountBadge">1 toko</span>
+        </div>
+        <div id="accountStoreList" class="store-acc-list"></div>
+        <button type="button" class="btn-secondary small full-width" id="btnOpenCreateStoreFromAcc">
+          <span id="accCreateStoreLock" class="store-lock-icon hidden" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+          <span id="accCreateStoreLabel">+ Buka Toko Baru</span>
+        </button>
+      </div>
+
       <form id="storeSettingsForm" class="modal-form" style="margin-top:14px">
         <div class="field">
           <label for="settingStoreName">Nama Toko</label>
@@ -870,6 +896,11 @@
           <span class="pro-col">3 user</span>
         </div>
         <div class="plan-compare-row">
+          <span>Multi Toko</span>
+          <span>1 toko</span>
+          <span class="pro-col">Unlimited</span>
+        </div>
+        <div class="plan-compare-row">
           <span>Masa Aktif</span>
           <span>Trial 60 hari</span>
           <span class="pro-col">Bulanan / Tahunan</span>
@@ -879,6 +910,27 @@
       <div class="modal-form" style="margin-top:14px">
         <button type="button" class="btn-upgrade full-width" id="btnProceedUpgrade">Upgrade ke Pro Sekarang</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Create Personal / Additional Store Modal -->
+  <div class="modal-backdrop hidden" id="createStoreModal" role="dialog" aria-modal="true" aria-labelledby="createStoreModalTitle">
+    <div class="modal-sheet confirm-sheet">
+      <div class="modal-head" style="margin-bottom:10px">
+        <h2 id="createStoreModalTitle">Buka Toko Pribadi</h2>
+        <button type="button" class="icon-close" data-close-modal="createStoreModal" aria-label="Tutup">&times;</button>
+      </div>
+      <form id="createStoreForm" class="modal-form">
+        <p class="helper-box" id="createStoreModalDesc">Buat ruang toko pribadi Anda sendiri. Stok awal dimulai dari 0 dan Anda dapat berpindah toko kapan saja.</p>
+        <div class="field">
+          <label for="newStoreNameInput">Nama Toko / Usaha</label>
+          <input type="text" id="newStoreNameInput" placeholder="Contoh: My Great Shop" maxlength="80" required />
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" data-close-modal="createStoreModal">Batal</button>
+          <button type="submit" class="btn-primary" id="btnCreateStoreSubmit">Buat Toko</button>
+        </div>
+      </form>
     </div>
   </div>
 
