@@ -391,7 +391,9 @@ button {
 
 .theme-icon-slot svg,
 .icon-chip svg,
-.avatar-badge svg {
+.avatar-badge svg,
+.nav-btn svg,
+.bnav-btn svg {
   display: block;
   flex-shrink: 0;
 }
