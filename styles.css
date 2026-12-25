@@ -2930,20 +2930,28 @@ html[data-theme="light"] .sa-badge.active {
 .btn-upgrade-chip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   height: 40px;
-  padding: 0 12px;
-  border-radius: 12px;
+  padding: 0 13px;
+  border-radius: 13px;
   background: linear-gradient(135deg, var(--accent-lime), var(--accent-green));
   color: var(--ink-on-accent);
   font-weight: 800;
-  font-size: 0.78rem;
+  font-size: 0.82rem;
   white-space: nowrap;
   transition: transform 0.12s ease, filter 0.15s ease;
 }
 
+.btn-upgrade-chip.is-pro .pro-star-svg {
+  fill: #0A0B0E;
+}
+
 .btn-upgrade-chip:hover {
   filter: brightness(0.95);
+}
+
+.btn-upgrade-chip:active {
+  transform: scale(0.96);
 }
 
 .trial-strip {
@@ -3298,13 +3306,9 @@ html[data-theme="light"] .plan-compare-row .pro-col {
 }
 
 @media (max-width: 520px) {
-  .btn-upgrade-chip span {
-    display: none;
-  }
   .btn-upgrade-chip {
-    width: 40px;
-    padding: 0;
-    justify-content: center;
+    padding: 0 10px;
+    font-size: 0.78rem;
   }
 }
 

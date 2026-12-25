@@ -16,10 +16,10 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="preconnect" href="https://yerfedvcymqjhywrxcbc.supabase.co" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700;9..40,800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261225n" />
+  <link rel="stylesheet" href="styles.css?v=20261225o" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" defer></script>
-  <script src="config.js?v=20261225n" defer></script>
-  <script src="app.js?v=20261225n" defer></script>
+  <script src="config.js?v=20261225o" defer></script>
+  <script src="app.js?v=20261225o" defer></script>
 </head>
 <body>
   <!-- ================= SCREEN 0: FIRST-TIME 3-SLIDE APP PREVIEW ================= -->
@@ -266,9 +266,9 @@
         </div>
 
         <div class="topbar-right">
-          <button class="btn-upgrade-chip free-only owner-only hidden" id="btnUpgradeTop" type="button" title="Upgrade ke Paket Pro">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-            <span>Upgrade ke Pro</span>
+          <button class="btn-upgrade-chip" id="btnUpgradeTop" type="button" title="Kelebihan Fitur Pro vs Free" aria-label="Lihat kelebihan fitur Pro dibandingkan Free">
+            <svg class="pro-star-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+            <span>Pro</span>
           </button>
           <button class="avatar-badge" id="btnAccountMenu" type="button" title="Pengaturan Toko &amp; Akun" aria-label="Pengaturan Toko dan Akun">
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
@@ -869,8 +869,47 @@
       </div>
       <p id="upgradeReasonBox" class="helper-box hidden" style="margin-bottom:14px"></p>
 
+      <!-- Free vs Pro Feature Comparison -->
+      <div class="plan-compare-box" style="margin-bottom:14px">
+        <div class="plan-compare-row head">
+          <span>Kelebihan Fitur</span>
+          <span>Free (Trial 60 hr)</span>
+          <span class="pro-col">Pro</span>
+        </div>
+        <div class="plan-compare-row">
+          <span>Jumlah Produk</span>
+          <span>Maks. 10</span>
+          <span class="pro-col">Unlimited</span>
+        </div>
+        <div class="plan-compare-row">
+          <span>Arsip Rekap Bulanan</span>
+          <span>Maks. 2 bulan</span>
+          <span class="pro-col">Unlimited</span>
+        </div>
+        <div class="plan-compare-row">
+          <span>Unduh Laporan (Excel &amp; PDF)</span>
+          <span>Terkunci</span>
+          <span class="pro-col">Aktif</span>
+        </div>
+        <div class="plan-compare-row">
+          <span>Multi User</span>
+          <span>1 pemilik</span>
+          <span class="pro-col">3 user</span>
+        </div>
+        <div class="plan-compare-row">
+          <span>Multi Toko</span>
+          <span>1 toko</span>
+          <span class="pro-col">Maks. 3 toko</span>
+        </div>
+        <div class="plan-compare-row">
+          <span>Masa Aktif</span>
+          <span>Trial 60 hari</span>
+          <span class="pro-col">Bulanan / Tahunan</span>
+        </div>
+      </div>
+
       <!-- Billing Cycle Selector -->
-      <div class="plan-cycle-grid">
+      <div class="plan-cycle-grid" id="upgradeCycleGrid">
         <label class="plan-cycle-card">
           <input type="radio" name="upgradeCycle" value="monthly" />
           <div class="plan-cycle-inner">
@@ -888,45 +927,6 @@
             <span class="plan-cycle-sub" id="priceYearlyDaily">Rp410/hari</span>
           </div>
         </label>
-      </div>
-
-      <!-- Free vs Pro Feature Comparison -->
-      <div class="plan-compare-box">
-        <div class="plan-compare-row head">
-          <span>Fitur</span>
-          <span>Free (Trial 60 hr)</span>
-          <span class="pro-col">Pro</span>
-        </div>
-        <div class="plan-compare-row">
-          <span>Jumlah Produk</span>
-          <span>Maks. 10</span>
-          <span class="pro-col">Unlimited</span>
-        </div>
-        <div class="plan-compare-row">
-          <span>Arsip Rekap Bulanan</span>
-          <span>Maks. 2 bulan</span>
-          <span class="pro-col">Unlimited</span>
-        </div>
-        <div class="plan-compare-row">
-          <span>Unduh Excel &amp; PDF</span>
-          <span>Terkunci</span>
-          <span class="pro-col">Aktif</span>
-        </div>
-        <div class="plan-compare-row">
-          <span>Multi Kasir</span>
-          <span>1 pemilik</span>
-          <span class="pro-col">3 user</span>
-        </div>
-        <div class="plan-compare-row">
-          <span>Multi Toko</span>
-          <span>1 toko</span>
-          <span class="pro-col">Maks. 3 toko</span>
-        </div>
-        <div class="plan-compare-row">
-          <span>Masa Aktif</span>
-          <span>Trial 60 hari</span>
-          <span class="pro-col">Bulanan / Tahunan</span>
-        </div>
       </div>
 
       <div class="modal-form" style="margin-top:14px">

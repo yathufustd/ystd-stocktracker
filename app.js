@@ -486,6 +486,11 @@
       el.classList.toggle('hidden', pro || (needOwner && !owner));
     });
     $$('.pro-lock-icon').forEach((el) => el.classList.toggle('hidden', pro));
+    const proTopBtn = $('#btnUpgradeTop');
+    if (proTopBtn) {
+      proTopBtn.classList.toggle('is-pro', pro);
+      proTopBtn.title = pro ? 'Kelebihan Paket Pro Aktif' : 'Lihat Kelebihan Paket Pro vs Free';
+    }
   }
 
   function isStandalonePwa() {
@@ -554,12 +559,25 @@
     $('#priceYearlyLabel').textContent = `Rp${yearly.toLocaleString('id-ID')}/tahun`;
     $('#priceYearlyDaily').textContent = 'Rp410/hari';
 
+    const pro = isProPlan();
+    const days = getDaysRemaining();
+    $('#upgradeModalTitle').textContent = pro ? 'Kelebihan Paket Pro' : 'Paket Pro vs Free';
+
     const box = $('#upgradeReasonBox');
     if (reason) {
       box.textContent = reason;
       box.classList.remove('hidden');
+    } else if (pro) {
+      const expInfo = days !== null ? ` (sisa ${Math.max(0, days)} hari)` : '';
+      box.textContent = `Toko ini sedang menggunakan Paket Pro aktif${expInfo}. Berikut seluruh kelebihan fitur Pro dibandingkan Free.`;
+      box.classList.remove('hidden');
     } else {
       box.classList.add('hidden');
+    }
+
+    const ctaBtn = $('#btnProceedUpgrade');
+    if (ctaBtn) {
+      ctaBtn.textContent = pro ? 'Perpanjang Paket Pro' : 'Upgrade ke Pro Sekarang';
     }
     openModal('upgradeModal');
   }
