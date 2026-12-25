@@ -177,12 +177,18 @@
 
   // ================= SUPABASE INIT & AUTH =================
   function initSupabaseClient() {
+    try { localStorage.removeItem('sb-yerfedvcymqjhywrxcbc-auth-token'); } catch { /* ignore */ }
     const cfg = window.YSTD_CONFIG || {};
     const url = (cfg.SUPABASE_URL || '').trim();
     const key = (cfg.SUPABASE_PUBLISHABLE_KEY || '').trim();
     if (!url || !key || !window.supabase) return false;
     sb = window.supabase.createClient(url, key, {
-      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+      auth: {
+        storageKey: 'stokars_superadmin_auth_v1',
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true
+      }
     });
     return true;
   }
@@ -196,7 +202,10 @@
     const redirectUrl = `${window.location.origin}/superadmin`;
     const { error } = await sb.auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo: redirectUrl }
+      options: {
+        redirectTo: redirectUrl,
+        queryParams: { prompt: 'select_account' }
+      }
     });
     if (error) setAuthNotice('Gagal login Google: ' + error.message);
   }
@@ -244,7 +253,7 @@
     try {
       if (currentUser) sessionStorage.removeItem(CACHE_KEY + currentUser.id);
     } catch { /* ignore */ }
-    if (sb) await sb.auth.signOut();
+    if (sb) await sb.auth.signOut({ scope: 'local' });
     currentUser = null;
     isSuperadmin = false;
     saTenants = [];

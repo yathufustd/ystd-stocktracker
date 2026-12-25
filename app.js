@@ -212,10 +212,16 @@
 
   // ================= SUPABASE INIT =================
   function initSupabaseClient() {
+    try { localStorage.removeItem('sb-yerfedvcymqjhywrxcbc-auth-token'); } catch { /* ignore */ }
     const cfg = window.YSTD_CONFIG || {};
     if (cfg.SUPABASE_URL && cfg.SUPABASE_PUBLISHABLE_KEY && window.supabase && window.supabase.createClient) {
       sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_PUBLISHABLE_KEY, {
-        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+        auth: {
+          storageKey: 'stokar_tenant_auth_v1',
+          persistSession: true,
+          autoRefreshToken: true,
+          detectSessionInUrl: true
+        }
       });
     } else {
       sb = null;
@@ -2500,7 +2506,10 @@
     setAuthNotice('');
     const { error } = await sb.auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo: window.location.origin + window.location.pathname }
+      options: {
+        redirectTo: `${window.location.origin}/`,
+        queryParams: { prompt: 'select_account' }
+      }
     });
     if (error) setAuthNotice('Gagal login Google: ' + error.message);
   }
@@ -2544,7 +2553,7 @@
     flushPendingSoldUpdates();
     clearWorkspaceCache();
     if (sb) {
-      await sb.auth.signOut();
+      await sb.auth.signOut({ scope: 'local' });
     }
     currentUser = null;
     activeTenant = null;
