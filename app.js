@@ -3795,10 +3795,6 @@
       closeModal('accountModal');
       startInteractiveTour(true);
     });
-    $('#btnNewMonthFromAcc').addEventListener('click', () => {
-      closeModal('accountModal');
-      openNewMonthModal();
-    });
     $('#btnInstallPwaFromAcc').addEventListener('click', () => {
       closeModal('accountModal');
       openInstallPwaModal(false);
@@ -3833,7 +3829,6 @@
 
     // Upgrade ke Pro, Expired Helpdesk & Multi-Kasir events
     $('#btnUpgradeTop').addEventListener('click', () => openUpgradeModal());
-    $('#btnUpgradeFromAcc').addEventListener('click', () => { closeModal('accountModal'); openUpgradeModal(); });
     $('#btnUpgradeFromStaff').addEventListener('click', () => { closeModal('accountModal'); openUpgradeModal('Multi kasir hingga 3 user (1 pemilik + 2 kasir) tersedia di Paket Pro.'); });
     $('#btnExpiredHelpdesk').addEventListener('click', proceedExpiredHelpdesk);
     $('#btnExpiredLogout').addEventListener('click', requestLogout);
