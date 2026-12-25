@@ -705,6 +705,7 @@
   // ================= THEME (DARK / LIGHT) =================
   const SUN_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>`;
   const MOON_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`;
+  const DIFF_ARROW_SVG = `<svg class="diff-arrow-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>`;
 
   function applyTheme(theme) {
     const t = theme === 'dark' ? 'dark' : 'light';
@@ -885,11 +886,11 @@
     $('#restockDiffBox').innerHTML = `
       <div>
         <span>Stok Awal</span>
-        <strong>${p.stokAwal} &rarr; ${nextAwal}</strong>
+        <strong>${p.stokAwal} ${DIFF_ARROW_SVG} ${nextAwal}</strong>
       </div>
       <div>
         <span>Sisa Stok</span>
-        <strong>${curSisa} &rarr; ${nextSisa}</strong>
+        <strong>${curSisa} ${DIFF_ARROW_SVG} ${nextSisa}</strong>
       </div>
     `;
     $$('[data-restock-preset]').forEach((b) => {
@@ -985,8 +986,8 @@
 
     const lakuEl = $('#confirmDiffLaku');
     const sisaEl = $('#confirmDiffSisa');
-    if (lakuEl) lakuEl.innerHTML = `${p.laku} &rarr; ${nextLaku}`;
-    if (sisaEl) sisaEl.innerHTML = `${curSisa} &rarr; ${nextSisa}`;
+    if (lakuEl) lakuEl.innerHTML = `${p.laku} ${DIFF_ARROW_SVG} ${nextLaku}`;
+    if (sisaEl) sisaEl.innerHTML = `${curSisa} ${DIFF_ARROW_SVG} ${nextSisa}`;
 
     const inp = $('#confirmQtyInput');
     if (inp && Number(inp.value) !== qty) inp.value = String(qty);
@@ -1574,7 +1575,7 @@
       trialBanner.className = 'trial-strip' + (days !== null && days <= 7 ? ' warning' : '');
       trialBanner.innerHTML = `
         <span><strong>Free</strong> | ${daysText} | Produk ${prodUsed}/${PLAN_LIMITS.free.maxProducts} | Rekap maks. ${PLAN_LIMITS.free.maxMonths} bln</span>
-        <button type="button" class="text-link-btn" data-open-upgrade="1">Upgrade ke Pro &rarr;</button>
+        <button type="button" class="text-link-btn" data-open-upgrade="1">Upgrade ke Pro</button>
       `;
       trialBanner.classList.remove('hidden');
     } else {
@@ -1588,7 +1589,7 @@
       if (stats.lowCount > 0) parts.push(`<strong>${stats.lowCount} produk tersisa 1 pcs</strong>`);
       banner.innerHTML = `
         <span>Perhatian Stok: ${parts.join(', ')}</span>
-        <button type="button" class="text-link-btn" data-filter-low="1">Lihat Stok Tipis &rarr;</button>
+        <button type="button" class="text-link-btn" data-filter-low="1">Lihat Stok Tipis</button>
       `;
       banner.classList.remove('hidden');
     } else {
@@ -1641,7 +1642,7 @@
       if (!q && md.products.length > 12) {
         moreWrap.innerHTML = `
           <span>Menampilkan 12 dari <strong>${md.products.length}</strong> produk</span>
-          <button type="button" class="text-link-btn" data-goto-all-products="1">Lihat Semua Produk &rarr;</button>
+          <button type="button" class="text-link-btn" data-goto-all-products="1">Lihat Semua Produk</button>
         `;
         moreWrap.classList.remove('hidden');
       } else {

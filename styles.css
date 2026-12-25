@@ -2769,7 +2769,16 @@ html[data-theme="light"] .plan-compare-row .pro-col {
 }
 
 .confirm-diff-box strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   font-size: 0.92rem;
+}
+
+.diff-arrow-icon {
+  width: 12.5px;
+  height: 12.5px;
+  flex-shrink: 0;
 }
 
 /* ================= INTERACTIVE ONBOARDING GUIDE TOUR ================= */
