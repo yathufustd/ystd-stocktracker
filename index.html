@@ -16,10 +16,10 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="preconnect" href="https://yerfedvcymqjhywrxcbc.supabase.co" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700;9..40,800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261225c" />
+  <link rel="stylesheet" href="styles.css?v=20261225d" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" defer></script>
-  <script src="config.js?v=20261225c" defer></script>
-  <script src="app.js?v=20261225c" defer></script>
+  <script src="config.js?v=20261225d" defer></script>
+  <script src="app.js?v=20261225d" defer></script>
 </head>
 <body>
   <!-- ================= SCREEN 0: FIRST-TIME 3-SLIDE APP PREVIEW ================= -->
@@ -514,14 +514,23 @@
               <p class="section-desc">Laporan lengkap per bulan, perbandingan tren, ekspor Excel/PDF, dan tutup buku.</p>
             </div>
             <div class="action-row owner-only">
-              <button class="btn-secondary" id="btnExportCsv" type="button">
-                <span class="pro-lock-icon hidden" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
-                <span>Unduh Excel</span>
-              </button>
-              <button class="btn-secondary" id="btnPrintRecap" type="button">
-                <span class="pro-lock-icon hidden" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
-                <span>Unduh PDF</span>
-              </button>
+              <div class="export-menu-wrap" id="exportMenuWrap">
+                <button class="btn-secondary" id="btnDownloadReport" type="button" aria-haspopup="menu" aria-expanded="false">
+                  <span class="pro-lock-icon hidden" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+                  <span id="downloadReportLabel">Unduh Laporan</span>
+                  <svg class="export-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
+                <div class="export-popover hidden" id="exportMenuPopover" role="menu" aria-label="Pilih format laporan">
+                  <button class="export-option-btn" id="btnExportCsv" type="button" role="menuitem">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M3 9h18M3 15h18M9 3v18"/></svg>
+                    <span>Excel</span>
+                  </button>
+                  <button class="export-option-btn" id="btnPrintRecap" type="button" role="menuitem">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+                    <span>PDF</span>
+                  </button>
+                </div>
+              </div>
               <button class="btn-primary" id="btnStartNewMonth" type="button">Mulai Bulan Baru</button>
             </div>
           </div>

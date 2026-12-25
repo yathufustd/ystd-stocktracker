@@ -840,6 +840,64 @@ html[data-theme="light"] .text-link-btn {
   gap: 8px;
 }
 
+.export-menu-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.export-chevron {
+  color: var(--text-muted);
+  transition: transform 0.16s ease;
+  flex-shrink: 0;
+}
+
+.export-menu-wrap.open .export-chevron {
+  transform: rotate(180deg);
+}
+
+.export-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 40;
+  min-width: 164px;
+  padding: 6px;
+  border-radius: 15px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.export-option-btn {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 10px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--text);
+  text-align: left;
+  transition: background-color 0.14s ease;
+}
+
+.export-option-btn svg {
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.export-option-btn:hover {
+  background: var(--surface-2);
+}
+
+.export-option-btn:hover svg {
+  color: var(--text);
+}
+
 .btn-primary {
   display: inline-flex;
   align-items: center;

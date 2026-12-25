@@ -740,7 +740,28 @@
   }
 
   // ================= NAVIGATION & TOAST =================
+  function closeExportMenu() {
+    const pop = $('#exportMenuPopover');
+    const wrap = $('#exportMenuWrap');
+    const btn = $('#btnDownloadReport');
+    if (pop) pop.classList.add('hidden');
+    if (wrap) wrap.classList.remove('open');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+  }
+
+  function toggleExportMenu() {
+    const pop = $('#exportMenuPopover');
+    const wrap = $('#exportMenuWrap');
+    const btn = $('#btnDownloadReport');
+    if (!pop) return;
+    const willOpen = pop.classList.contains('hidden');
+    pop.classList.toggle('hidden', !willOpen);
+    if (wrap) wrap.classList.toggle('open', willOpen);
+    if (btn) btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+  }
+
   function switchTab(tabName) {
+    closeExportMenu();
     if (isActiveTenantExpired() || !state) {
       showScreen('expiredScreen');
       return;
@@ -1989,6 +2010,7 @@
 
   // ================= EXPORT EXCEL (.xlsx) WITH APP THEME =================
   async function exportExcel() {
+    closeExportMenu();
     if (!isOwnerRole()) {
       showToast('Fitur Unduh Excel khusus untuk Pemilik toko.');
       return;
@@ -1997,10 +2019,10 @@
       openUpgradeModal('Fitur Unduh Excel (.xlsx) khusus untuk Pro. Upgrade sekarang untuk ekspor laporan bulanan rapi ke Excel.');
       return;
     }
-    const btn = $('#btnExportCsv');
-    const origText = btn.textContent;
-    btn.disabled = true;
-    btn.textContent = 'Menyiapkan Excel...';
+    const btn = $('#btnDownloadReport');
+    const labelEl = $('#downloadReportLabel');
+    if (btn) btn.disabled = true;
+    if (labelEl) labelEl.textContent = 'Menyiapkan Excel...';
 
     try {
       await loadScriptOnce('https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js');
@@ -2261,13 +2283,14 @@
       console.error(err);
       showToast('Gagal membuat file Excel: ' + (err.message || 'Periksa koneksi internet Anda.'));
     } finally {
-      btn.disabled = false;
-      btn.textContent = origText;
+      if (btn) btn.disabled = false;
+      if (labelEl) labelEl.textContent = 'Unduh Laporan';
     }
   }
 
   // ================= EXPORT PDF (.pdf) WITH APP THEME =================
   async function exportPDF() {
+    closeExportMenu();
     if (!isOwnerRole()) {
       showToast('Fitur Unduh PDF khusus untuk Pemilik toko.');
       return;
@@ -2276,10 +2299,10 @@
       openUpgradeModal('Fitur Unduh PDF khusus untuk Pro. Upgrade sekarang untuk mengunduh laporan PDF berdesain profesional.');
       return;
     }
-    const btn = $('#btnPrintRecap');
-    const origText = btn.textContent;
-    btn.disabled = true;
-    btn.textContent = 'Menyiapkan PDF...';
+    const btn = $('#btnDownloadReport');
+    const labelEl = $('#downloadReportLabel');
+    if (btn) btn.disabled = true;
+    if (labelEl) labelEl.textContent = 'Menyiapkan PDF...';
 
     try {
       await loadScriptOnce('https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js');
@@ -2493,8 +2516,8 @@
       console.error(err);
       showToast('Gagal membuat file PDF: ' + (err.message || 'Periksa koneksi internet Anda.'));
     } finally {
-      btn.disabled = false;
-      btn.textContent = origText;
+      if (btn) btn.disabled = false;
+      if (labelEl) labelEl.textContent = 'Unduh Laporan';
     }
   }
 
@@ -2598,7 +2621,7 @@
       tab: 'recap',
       selector: () => (isOwnerRole() ? '#tab-recap .action-row' : '#monthlyChart'),
       title: '6. Rekap, Unduh Laporan & Tutup Buku',
-      desc: 'Di tab Rekap, pantau grafik tren bulanan dan produk terlaris, unduh laporan Excel atau PDF, serta klik Mulai Bulan Baru saat pergantian bulan.'
+      desc: 'Di tab Rekap, pantau grafik tren bulanan dan produk terlaris, klik Unduh Laporan untuk memilih Excel atau PDF, serta klik Mulai Bulan Baru saat pergantian bulan.'
     },
     {
       tab: 'dashboard',
@@ -2756,6 +2779,8 @@
     });
 
     document.addEventListener('click', (e) => {
+      if (!e.target.closest('#exportMenuWrap')) closeExportMenu();
+
       const goto = e.target.closest('[data-goto]');
       if (goto) { switchTab(goto.dataset.goto); return; }
 
@@ -3064,6 +3089,10 @@
     });
 
     // Export
+    $('#btnDownloadReport').addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleExportMenu();
+    });
     $('#btnExportCsv').addEventListener('click', exportExcel);
     $('#btnPrintRecap').addEventListener('click', exportPDF);
 
@@ -3086,7 +3115,10 @@
         }
         return;
       }
-      if (e.key === 'Escape') $$('.modal-backdrop').forEach((m) => m.classList.add('hidden'));
+      if (e.key === 'Escape') {
+        closeExportMenu();
+        $$('.modal-backdrop').forEach((m) => m.classList.add('hidden'));
+      }
     });
   }
 
