@@ -13,5 +13,10 @@ window.YSTD_CONFIG = {
   PRICING: {
     monthly: 14500,
     yearly: 99000
+  },
+  // Link checkout produk Lynk.id (otomatis aktifkan Pro saat terbayar)
+  LYNK_CHECKOUT: {
+    monthly: '',
+    yearly: ''
   }
 };

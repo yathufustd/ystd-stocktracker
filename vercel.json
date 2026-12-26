@@ -1,6 +1,7 @@
 {
   "cleanUrls": true,
   "rewrites": [
+    { "source": "/api/lynk-webhook", "destination": "https://yerfedvcymqjhywrxcbc.supabase.co/functions/v1/lynk-webhook" },
     { "source": "/superadmin", "destination": "/superadmin.html" },
     { "source": "/superadmin/", "destination": "/superadmin.html" }
   ],

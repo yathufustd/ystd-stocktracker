@@ -3880,3 +3880,31 @@ html[data-theme="light"] .intro-bar.active {
   color: var(--text);
   font-weight: 800;
 }
+
+/* ================= LYNK.ID CHECKOUT HINT ================= */
+.lynk-email-hint {
+  margin-top: 12px;
+  padding: 11px 13px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--accent-teal) 14%, var(--surface-2));
+  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.lynk-email-hint-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.lynk-email-hint-text strong {
+  color: var(--text);
+  word-break: break-all;
+}

@@ -16,10 +16,10 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="preconnect" href="https://yerfedvcymqjhywrxcbc.supabase.co" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700;9..40,800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261226g" />
+  <link rel="stylesheet" href="styles.css?v=20261226h" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" defer></script>
-  <script src="config.js?v=20261226g" defer></script>
-  <script src="app.js?v=20261226g" defer></script>
+  <script src="config.js?v=20261226h" defer></script>
+  <script src="app.js?v=20261226h" defer></script>
 </head>
 <body>
   <!-- ================= SCREEN 0: FIRST-TIME 3-SLIDE APP PREVIEW ================= -->
@@ -998,8 +998,18 @@
         </label>
       </div>
 
+      <div id="lynkEmailHint" class="lynk-email-hint hidden">
+        <div class="lynk-email-hint-text">
+          <span>Masukkan email akun ini saat bayar di <strong>Lynk.id</strong> agar Pro langsung aktif otomatis:</span>
+          <strong id="lynkEmailValue"></strong>
+        </div>
+        <button type="button" class="btn-secondary small" id="btnCopyUpgradeEmail">Salin Email</button>
+      </div>
+
       <div class="modal-form" style="margin-top:14px">
         <button type="button" class="btn-upgrade full-width" id="btnProceedUpgrade">Upgrade ke Pro Sekarang</button>
+        <button type="button" class="btn-secondary full-width hidden" id="btnCheckProStatus">Sudah Bayar? Cek Status Pro</button>
+        <button type="button" class="text-link-btn hidden" id="btnUpgradeWaHelp" style="margin:2px auto 0;font-size:0.8rem">Kendala pembayaran? Hubungi Admin via WhatsApp</button>
       </div>
     </div>
   </div>

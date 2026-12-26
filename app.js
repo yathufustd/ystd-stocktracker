@@ -57,6 +57,7 @@
   let deleteMonthTimer = null;
   let deleteMonthCountdown = 0;
   let deleteMonthUnlockedSig = '';
+  let awaitingPaymentRefresh = false;
   const soldSyncTimers = new Map();
   const pendingSoldUpdates = new Map();
   const CACHE_PREFIX = 'stokar_ws_cache_v2_';
@@ -689,17 +690,37 @@
       box.classList.remove('hidden');
     }
 
+    const cfgLynk = cfg.LYNK_CHECKOUT || {};
+    const hasLynk = Boolean((cfgLynk.monthly || '').trim() || (cfgLynk.yearly || '').trim());
+    const emailHint = $('#lynkEmailHint');
+    const checkBtn = $('#btnCheckProStatus');
+    const waHelpBtn = $('#btnUpgradeWaHelp');
+
+    if (emailHint) {
+      emailHint.classList.toggle('hidden', !hasLynk);
+      const emVal = $('#lynkEmailValue');
+      if (emVal) emVal.textContent = currentUser?.email || '-';
+    }
+    if (checkBtn) checkBtn.classList.toggle('hidden', !hasLynk);
+    if (waHelpBtn) waHelpBtn.classList.toggle('hidden', !hasLynk);
+
     const ctaBtn = $('#btnProceedUpgrade');
     if (ctaBtn) {
-      ctaBtn.textContent = pro ? 'Perpanjang Paket Pro' : 'Upgrade ke Pro Sekarang';
+      ctaBtn.textContent = hasLynk
+        ? (pro ? 'Perpanjang Otomatis via Lynk.id' : 'Bayar Otomatis via Lynk.id')
+        : (pro ? 'Perpanjang Paket Pro' : 'Upgrade ke Pro Sekarang');
     }
     openModal('upgradeModal');
   }
 
+  function getSelectedUpgradeCycle() {
+    const cycleEl = document.querySelector('input[name="upgradeCycle"]:checked');
+    return cycleEl && cycleEl.value === 'monthly' ? 'monthly' : 'yearly';
+  }
+
   function buildUpgradeMessage() {
     const cfg = window.YSTD_CONFIG || {};
-    const cycleEl = document.querySelector('input[name="upgradeCycle"]:checked');
-    const isMonthly = cycleEl && cycleEl.value === 'monthly';
+    const isMonthly = getSelectedUpgradeCycle() === 'monthly';
     const monthly = cfg.PRICING?.monthly || 14500;
     const yearly = cfg.PRICING?.yearly || 99000;
     const paketText = isMonthly
@@ -709,7 +730,7 @@
     return `Halo, saya mau upgrade paket Stokar ke ${paketText}.\nEmail akun: ${email}\nBoleh info cara pembayarannya?`;
   }
 
-  function proceedUpgradeRequest() {
+  function openUpgradeWhatsApp() {
     const cfg = window.YSTD_CONFIG || {};
     const msg = buildUpgradeMessage();
     const wa = String(cfg.UPGRADE_WHATSAPP || '').replace(/\D/g, '');
@@ -719,6 +740,62 @@
     }
     const email = cfg.UPGRADE_EMAIL || 'yathufustd@gmail.com';
     window.location.href = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent('Upgrade ke Pro - Stokar')}&body=${encodeURIComponent(msg)}`;
+  }
+
+  function proceedUpgradeRequest() {
+    const cfg = window.YSTD_CONFIG || {};
+    const cycle = getSelectedUpgradeCycle();
+    const lynkUrl = String(cfg.LYNK_CHECKOUT?.[cycle] || '').trim();
+    if (lynkUrl) {
+      awaitingPaymentRefresh = true;
+      window.open(lynkUrl, '_blank', 'noopener');
+      showToast('Gunakan email login Anda saat bayar di Lynk.id agar Pro langsung aktif otomatis!');
+      return;
+    }
+    openUpgradeWhatsApp();
+  }
+
+  async function checkProActivationStatus(silent = false) {
+    if (!sb || !activeTenant) return;
+    const btn = $('#btnCheckProStatus');
+    if (btn && !silent) {
+      btn.disabled = true;
+      btn.textContent = 'Memeriksa status...';
+    }
+    try {
+      const prevPlan = activeTenant.plan;
+      const prevExp = activeTenant.plan_expires_at || '';
+      const { data, error } = await sb
+        .from('tenants')
+        .select('id, name, plan, is_active, plan_expires_at, created_at')
+        .eq('id', activeTenant.id)
+        .single();
+      if (error || !data) {
+        if (!silent) showToast('Gagal memeriksa status. Coba beberapa saat lagi.');
+        return;
+      }
+
+      const upgraded = data.plan === 'pro' && (prevPlan !== 'pro' || (data.plan_expires_at || '') > prevExp);
+      activeTenant = data;
+      const m = userMemberships.find((x) => x.tenant && x.tenant.id === data.id);
+      if (m) m.tenant = data;
+
+      if (upgraded) {
+        awaitingPaymentRefresh = false;
+        updatePlanVisibility();
+        saveWorkspaceCache();
+        closeModal('upgradeModal');
+        renderAll(true);
+        showToast('Pembayaran terkonfirmasi! Paket Pro Anda kini aktif.');
+      } else if (!silent) {
+        showToast('Pembayaran belum terdeteksi. Pastikan email saat bayar sama, lalu coba cek lagi.');
+      }
+    } finally {
+      if (btn && !silent) {
+        btn.disabled = false;
+        btn.textContent = 'Sudah Bayar? Cek Status Pro';
+      }
+    }
   }
 
   function buildHelpdeskMessage() {
@@ -5021,6 +5098,17 @@
     $('#btnExpiredHelpdesk').addEventListener('click', proceedExpiredHelpdesk);
     $('#btnExpiredLogout').addEventListener('click', requestLogout);
     $('#btnProceedUpgrade').addEventListener('click', proceedUpgradeRequest);
+    $('#btnCheckProStatus').addEventListener('click', () => checkProActivationStatus(false));
+    $('#btnUpgradeWaHelp').addEventListener('click', openUpgradeWhatsApp);
+    $('#btnCopyUpgradeEmail').addEventListener('click', () => {
+      const email = currentUser?.email || '';
+      if (!email) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(email).then(() => showToast('Email akun disalin!')).catch(() => showToast(email));
+      } else {
+        showToast(email);
+      }
+    });
 
     $('#addStaffForm').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -5053,7 +5141,16 @@
 
     // Flush any pending optimistic sales updates if user switches tab/closes app
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') flushPendingSoldUpdates();
+      if (document.visibilityState === 'hidden') {
+        flushPendingSoldUpdates();
+      } else if (awaitingPaymentRefresh && activeTenant) {
+        setTimeout(() => checkProActivationStatus(true), 600);
+      }
+    });
+    window.addEventListener('focus', () => {
+      if (awaitingPaymentRefresh && activeTenant) {
+        setTimeout(() => checkProActivationStatus(true), 600);
+      }
     });
     window.addEventListener('pagehide', flushPendingSoldUpdates);
 
