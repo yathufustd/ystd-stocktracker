@@ -3061,34 +3061,47 @@ html[data-theme="light"] .sa-badge.active {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  height: 40px;
-  padding: 0 13px;
-  border-radius: 13px;
-  background: linear-gradient(135deg, var(--accent-lime), var(--accent-green));
-  color: var(--ink-on-accent);
-  font-weight: 800;
-  font-size: 0.8rem;
-  white-space: nowrap;
-  transition: transform 0.12s ease, filter 0.15s ease;
-}
-
-.btn-upgrade-chip.is-pro {
   width: 40px;
+  height: 40px;
   padding: 0;
+  border-radius: 13px;
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  transition: transform 0.12s ease, background-color 0.15s ease, filter 0.15s ease;
 }
 
-.btn-upgrade-chip.is-pro span {
+html[data-theme="dark"] .btn-upgrade-chip:not(.is-pro) {
+  border-color: rgba(255, 255, 255, 0.78);
+  color: #FFFFFF;
+}
+
+.btn-upgrade-chip span {
   display: none;
 }
 
-.btn-upgrade-chip.is-pro .pro-star-svg {
+.btn-upgrade-chip .pro-star-svg {
   width: 17px;
   height: 17px;
-  fill: #0A0B0E;
+  fill: none;
 }
 
 .btn-upgrade-chip:hover {
+  background: var(--surface);
+}
+
+.btn-upgrade-chip.is-pro {
+  border: none;
+  background: linear-gradient(135deg, var(--accent-lime), var(--accent-green));
+  color: var(--ink-on-accent);
+}
+
+.btn-upgrade-chip.is-pro .pro-star-svg {
+  fill: #0A0B0E;
+}
+
+.btn-upgrade-chip.is-pro:hover {
+  background: linear-gradient(135deg, var(--accent-lime), var(--accent-green));
   filter: brightness(0.95);
 }
 
@@ -3448,34 +3461,6 @@ html[data-theme="light"] .plan-compare-row .pro-col {
   font-size: 0.82rem;
 }
 
-@media (max-width: 780px) {
-  .btn-upgrade-chip:not(.is-pro) {
-    width: 40px;
-    height: 40px;
-    padding: 0;
-    gap: 0;
-    background: transparent;
-    color: var(--text);
-    border: 1px solid var(--border-strong);
-  }
-  html[data-theme="dark"] .btn-upgrade-chip:not(.is-pro) {
-    border-color: rgba(255, 255, 255, 0.78);
-    color: #FFFFFF;
-  }
-  .btn-upgrade-chip:not(.is-pro) span {
-    display: none;
-  }
-  .btn-upgrade-chip:not(.is-pro) .pro-star-svg {
-    width: 17px;
-    height: 17px;
-    fill: none;
-  }
-  .btn-upgrade-chip:not(.is-pro):hover {
-    filter: none;
-    background: var(--surface);
-  }
-}
-
 @media (max-width: 520px) {
   .topbar-left, .topbar-right {
     gap: 7px;
@@ -3483,10 +3468,6 @@ html[data-theme="light"] .plan-compare-row .pro-col {
   .month-select {
     padding: 0 32px 0 12px;
     font-size: 0.83rem;
-  }
-  .btn-upgrade-chip.is-pro {
-    width: 40px;
-    padding: 0;
   }
 }
 
