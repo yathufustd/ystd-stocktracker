@@ -16,7 +16,7 @@ window.YSTD_CONFIG = {
   },
   // Link checkout produk Lynk.id (otomatis aktifkan Pro saat terbayar)
   LYNK_CHECKOUT: {
-    monthly: '',
-    yearly: ''
+    monthly: 'https://lynk.id/wildanrharahap/odx5eewrgg73',
+    yearly: 'https://lynk.id/wildanrharahap/2re2ddvd615g'
   }
 };
