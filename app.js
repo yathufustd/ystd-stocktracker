@@ -1053,6 +1053,7 @@
       return;
     }
     closeModal('accountModal');
+    closeModal('settingsModal');
     closeStoreDropdown();
     ownerDeleteState = {
       tenantId: target.tenant.id,
@@ -1428,12 +1429,13 @@
   function openModal(id) { $(`#${id}`).classList.remove('hidden'); }
   function closeModal(id) { $(`#${id}`).classList.add('hidden'); }
 
-  async function openAccountModal() {
+  function openAccountModal() {
     if (isActiveTenantLocked() || !state) {
       renderLockedAccountScreen();
       return;
     }
     closeStoreDropdown();
+    closeModal('settingsModal');
     $('#accEmailLabel').textContent = currentUser ? currentUser.email : '-';
     const pro = isProPlan();
     const days = getDaysRemaining();
@@ -1442,6 +1444,17 @@
     const expText = days !== null ? ` | Sisa ${Math.max(0, days)} hari` : '';
     $('#accProStar').classList.toggle('hidden', !pro);
     $('#accPlanLabel').textContent = `${planLabel}${expText}${roleTag}`;
+    renderAccountStoreSwitcher();
+    openModal('accountModal');
+  }
+
+  async function openSettingsModal() {
+    if (isActiveTenantLocked() || !state) {
+      renderLockedAccountScreen();
+      return;
+    }
+    closeStoreDropdown();
+    closeModal('accountModal');
     $('#settingStoreName').value = state?.storeName || 'Toko Saya';
     $('#settingStoreName').disabled = !isOwnerRole();
     $('#btnSaveStoreName').classList.toggle('hidden', !isOwnerRole());
@@ -1449,8 +1462,7 @@
     const delStoreBtn = $('#btnOwnerDeleteStore');
     if (delStoreBtn) delStoreBtn.classList.toggle('hidden', !canDeleteCurrent);
     $('#btnLogout').textContent = 'Logout';
-    renderAccountStoreSwitcher();
-    openModal('accountModal');
+    openModal('settingsModal');
     await loadTenantMembers();
   }
 
@@ -2176,6 +2188,7 @@
       if (m) m.tenant.name = clean;
     }
     closeModal('accountModal');
+    closeModal('settingsModal');
     renderAll(true);
     showToast('Nama toko diperbarui.');
   }
@@ -2248,6 +2261,8 @@
       ? '+ Buka Toko Pribadi'
       : (isAtMaxStores ? `Toko Pribadi (${owned.length}/${PLAN_LIMITS.pro.maxStores})` : '+ Buka Toko Baru');
 
+    const gearSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`;
+
     pop.innerHTML = `
       ${pendingBlock}
       ${renderGroup('Toko Pribadi', owned)}
@@ -2259,6 +2274,12 @@
           <span>${actionLabel}</span>
         </span>
         ${needsPro ? '<span class="sa-badge pro">Pro</span>' : (isFirstPersonal ? '<span class="sa-badge active">Gratis</span>' : `<span class="sa-badge free">${owned.length}/${PLAN_LIMITS.pro.maxStores}</span>`)}
+      </button>
+      <button type="button" class="store-pop-action" role="menuitem" data-open-settings="1">
+        <span class="store-pop-action-left">
+          ${gearSvg}
+          <span>Pengaturan</span>
+        </span>
       </button>
     `;
   }
@@ -3384,6 +3405,7 @@
 
   function requestLogout() {
     closeModal('accountModal');
+    closeModal('settingsModal');
     $('#logoutEmailPreview').textContent = currentUser?.email || 'Anda';
     openModal('confirmLogoutModal');
     setTimeout(() => $('#btnConfirmLogoutOk').focus(), 30);
@@ -3392,6 +3414,7 @@
   async function handleLogout() {
     closeModal('confirmLogoutModal');
     closeModal('accountModal');
+    closeModal('settingsModal');
     flushPendingSoldUpdates();
     clearWorkspaceCache();
     if (sb) {
@@ -3615,6 +3638,7 @@
       if (declineInvBtn) { respondToInvite(declineInvBtn.dataset.declineInvite, false); return; }
 
       if (e.target.closest('[data-create-store]')) { requestOpenCreateStore(); return; }
+      if (e.target.closest('[data-open-settings]')) { openSettingsModal(); return; }
 
       const goto = e.target.closest('[data-goto]');
       if (goto) { switchTab(goto.dataset.goto); return; }
@@ -3785,18 +3809,22 @@
       showScreen('onboardingScreen');
     });
 
-    // Account modal
+    // Account & Pengaturan modal
     $('#btnAccountMenu').addEventListener('click', openAccountModal);
+    $('#btnOpenSettingsModal').addEventListener('click', openSettingsModal);
+    $('#btnBackToAccount').addEventListener('click', openAccountModal);
     $('#storeSettingsForm').addEventListener('submit', (e) => {
       e.preventDefault();
       renameStore($('#settingStoreName').value);
     });
     $('#btnReplayTourFromAcc').addEventListener('click', () => {
       closeModal('accountModal');
+      closeModal('settingsModal');
       startInteractiveTour(true);
     });
     $('#btnInstallPwaFromAcc').addEventListener('click', () => {
       closeModal('accountModal');
+      closeModal('settingsModal');
       openInstallPwaModal(false);
     });
     $('#btnConfirmInstallPwa').addEventListener('click', triggerNativePwaInstall);
@@ -3829,7 +3857,11 @@
 
     // Upgrade ke Pro, Expired Helpdesk & Multi-Kasir events
     $('#btnUpgradeTop').addEventListener('click', () => openUpgradeModal());
-    $('#btnUpgradeFromStaff').addEventListener('click', () => { closeModal('accountModal'); openUpgradeModal('Multi kasir hingga 3 user (1 pemilik + 2 kasir) tersedia di Paket Pro.'); });
+    $('#btnUpgradeFromStaff').addEventListener('click', () => {
+      closeModal('accountModal');
+      closeModal('settingsModal');
+      openUpgradeModal('Multi user hingga 3 user (1 pemilik + 2 pengelola) tersedia di Paket Pro.');
+    });
     $('#btnExpiredHelpdesk').addEventListener('click', proceedExpiredHelpdesk);
     $('#btnExpiredLogout').addEventListener('click', requestLogout);
     $('#btnProceedUpgrade').addEventListener('click', proceedUpgradeRequest);

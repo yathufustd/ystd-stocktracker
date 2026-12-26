@@ -2251,6 +2251,12 @@ html[data-theme="light"] .bnav-btn.active svg {
   margin-bottom: 16px;
 }
 
+.modal-head-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
+
 .modal-head h2 {
   margin: 0;
   font-size: 1.15rem;
