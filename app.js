@@ -58,6 +58,11 @@
   let deleteMonthCountdown = 0;
   let deleteMonthUnlockedSig = '';
   let awaitingPaymentRefresh = false;
+  let sharedRealtimeChannel = null;
+  let sharedRealtimeTenantId = null;
+  let sharedSyncInFlight = false;
+  let lastSharedSyncAt = 0;
+  let sharedSyncDebounceTimer = null;
   const soldSyncTimers = new Map();
   const pendingSoldUpdates = new Map();
   const CACHE_PREFIX = 'stokar_ws_cache_v2_';
@@ -130,6 +135,7 @@
     if (!sb || !activeTenant || !currentUser || !state || !actionType || !title) return;
     if (!Array.isArray(state.activities)) state.activities = [];
     const actor = getActorMeta();
+    const roleVal = activeRole === 'staff' ? 'staff' : 'owner';
     const tempId = 'tmp_' + uid();
     const nowIso = new Date().toISOString();
     const entry = {
@@ -147,6 +153,7 @@
       actor_id: actor.id,
       actor_email: actor.email,
       actor_name: actor.name,
+      actor_role: roleVal,
       tx_date: txDate || todayISO(),
       created_at: nowIso
     };
@@ -171,6 +178,7 @@
         actor_id: entry.actor_id,
         actor_email: entry.actor_email,
         actor_name: entry.actor_name,
+        actor_role: roleVal,
         tx_date: entry.tx_date
       })
       .select('id, created_at')
@@ -187,6 +195,133 @@
           }
         }
       });
+  }
+
+  function unsubscribeSharedRealtime() {
+    clearTimeout(sharedSyncDebounceTimer);
+    sharedSyncDebounceTimer = null;
+    if (sharedRealtimeChannel && sb) {
+      try { sb.removeChannel(sharedRealtimeChannel); } catch { /* ignore */ }
+    }
+    sharedRealtimeChannel = null;
+    sharedRealtimeTenantId = null;
+  }
+
+  function scheduleSharedStoreSync() {
+    clearTimeout(sharedSyncDebounceTimer);
+    sharedSyncDebounceTimer = setTimeout(() => {
+      refreshSharedStoreData(true);
+    }, 260);
+  }
+
+  function subscribeSharedRealtime(tenantId) {
+    if (!sb || !tenantId || typeof sb.channel !== 'function') return;
+    if (sharedRealtimeTenantId === tenantId && sharedRealtimeChannel) return;
+    unsubscribeSharedRealtime();
+    sharedRealtimeTenantId = tenantId;
+    sharedRealtimeChannel = sb
+      .channel(`stokar-shared-${tenantId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'activity_logs',
+          filter: `tenant_id=eq.${tenantId}`
+        },
+        (payload) => {
+          const isOwnInsert = payload.eventType === 'INSERT'
+            && payload.new
+            && currentUser
+            && payload.new.actor_id === currentUser.id;
+          if (!isOwnInsert) {
+            scheduleSharedStoreSync();
+          }
+        }
+      )
+      .subscribe();
+  }
+
+  async function refreshSharedStoreData(force = false) {
+    if (!sb || !activeTenant || !state || sharedSyncInFlight || navigator.onLine === false) return;
+    if (!force && (Date.now() - lastSharedSyncAt) < 4000) return;
+    if (pendingSoldUpdates.size > 0) return;
+
+    sharedSyncInFlight = true;
+    const tid = activeTenant.id;
+    try {
+      const [monthsRes, productsRes, cashRes, actRes] = await Promise.all([
+        sb.from('months').select('id, month_key, stor_paid, stor_paid_at').eq('tenant_id', tid).order('month_key', { ascending: true }),
+        sb.from('products').select('id, month_id, name, category, harga_stor, harga_jual, stok_awal, barang_laku, sort_order').eq('tenant_id', tid).order('sort_order', { ascending: true }).order('created_at', { ascending: true }),
+        sb.from('cashflows').select('id, month_id, type, amount, description, tx_date').eq('tenant_id', tid).order('tx_date', { ascending: false }),
+        sb.from('activity_logs')
+          .select('id, month_id, action_type, category, target_id, title, detail, amount_delta, qty_delta, before_data, after_data, actor_id, actor_email, actor_name, actor_role, tx_date, created_at')
+          .eq('tenant_id', tid)
+          .order('created_at', { ascending: false })
+          .limit(500)
+      ]);
+
+      if (!activeTenant || activeTenant.id !== tid || !state) return;
+      if (monthsRes.error || productsRes.error || cashRes.error) return;
+
+      const monthsMap = {};
+      const idToKey = {};
+      for (const m of (monthsRes.data || [])) {
+        idToKey[m.id] = m.month_key;
+        monthsMap[m.month_key] = {
+          id: m.id,
+          products: [],
+          cashflows: [],
+          storPaid: Boolean(m.stor_paid),
+          storPaidAt: m.stor_paid_at
+        };
+      }
+      if (Object.keys(monthsMap).length === 0) return;
+
+      for (const p of (productsRes.data || [])) {
+        const mk = idToKey[p.month_id];
+        if (!mk) continue;
+        monthsMap[mk].products.push({
+          id: p.id,
+          name: p.name,
+          category: p.category || 'Umum',
+          stor: p.harga_stor,
+          jual: p.harga_jual,
+          stokAwal: p.stok_awal,
+          laku: p.barang_laku,
+          sortOrder: p.sort_order || 0
+        });
+      }
+
+      for (const c of (cashRes.data || [])) {
+        const mk = idToKey[c.month_id];
+        if (!mk) continue;
+        monthsMap[mk].cashflows.push({
+          id: c.id,
+          type: c.type,
+          amount: c.amount,
+          desc: c.description,
+          date: c.tx_date
+        });
+      }
+
+      const sortedKeys = Object.keys(monthsMap).sort();
+      state.months = monthsMap;
+      if (!state.months[state.activeMonth]) {
+        state.activeMonth = sortedKeys[sortedKeys.length - 1];
+      }
+      if (!actRes.error && Array.isArray(actRes.data)) {
+        state.activities = actRes.data;
+      }
+
+      lastSharedSyncAt = Date.now();
+      renderAll(false);
+      renderMonthSelector();
+    } catch {
+      /* silent background sync */
+    } finally {
+      sharedSyncInFlight = false;
+    }
   }
 
   function getSavedTenantId(userId) {
@@ -983,7 +1118,7 @@
         sb.from('products').select('id, month_id, name, category, harga_stor, harga_jual, stok_awal, barang_laku, sort_order').eq('tenant_id', activeTenant.id).order('sort_order', { ascending: true }).order('created_at', { ascending: true }),
         sb.from('cashflows').select('id, month_id, type, amount, description, tx_date').eq('tenant_id', activeTenant.id).order('tx_date', { ascending: false }),
         sb.from('activity_logs')
-          .select('id, month_id, action_type, category, target_id, title, detail, amount_delta, qty_delta, before_data, after_data, actor_email, actor_name, tx_date, created_at')
+          .select('id, month_id, action_type, category, target_id, title, detail, amount_delta, qty_delta, before_data, after_data, actor_id, actor_email, actor_name, actor_role, tx_date, created_at')
           .eq('tenant_id', activeTenant.id)
           .order('created_at', { ascending: false })
           .limit(500)
@@ -1064,6 +1199,8 @@
 
       updatePlanVisibility();
       saveWorkspaceCache();
+      lastSharedSyncAt = Date.now();
+      subscribeSharedRealtime(activeTenant.id);
       setSyncBadge('', 'Tersinkronisasi ke cloud');
       showScreen('appShell');
       setLoading(false);
@@ -1156,6 +1293,7 @@
     }
     closeStoreDropdown();
     closeModal('accountModal');
+    unsubscribeSharedRealtime();
     flushPendingSoldUpdates();
     clearWorkspaceCache();
     state = null;
@@ -1603,6 +1741,7 @@
     $$('.nav-btn, .bnav-btn').forEach((btn) => btn.classList.toggle('active', btn.dataset.tab === tabName));
     window.scrollTo(0, 0);
     renderAll();
+    refreshSharedStoreData(false);
   }
 
   function showToast(msg, actionLabel, actionCb) {
@@ -3603,6 +3742,7 @@
 
       const act = item.data;
       const vis = getActivityVisual(act);
+      const roleTag = act.actor_role === 'staff' ? 'Staf' : 'Pemilik';
       const actorText = act.actor_email || act.actor_name || 'Pengguna';
       const timeText = formatDateTimeShortID(act.created_at);
       const canEditCashflow = owner && act.action_type === 'cashflow_create' && act.target_id && liveCashflowIds.has(act.target_id);
@@ -3614,7 +3754,7 @@
             <div style="min-width:0">
               <div class="tx-desc">${escHtml(act.title)}</div>
               ${act.detail ? `<div class="tx-date">${escHtml(act.detail)}</div>` : ''}
-              <div class="act-actor-meta">${escHtml(actorText)} | ${escHtml(timeText)}</div>
+              <div class="act-actor-meta">${roleTag} | ${escHtml(actorText)} | ${escHtml(timeText)}</div>
             </div>
           </div>
           <div class="tx-right">
@@ -4625,6 +4765,7 @@
     closeModal('confirmLogoutModal');
     closeModal('accountModal');
     closeModal('settingsModal');
+    unsubscribeSharedRealtime();
     flushPendingSoldUpdates();
     clearWorkspaceCache();
     if (sb) {
@@ -5139,17 +5280,19 @@
     $('#categoryFilter').addEventListener('change', renderStock);
     $('#statusFilter').addEventListener('change', renderStock);
 
-    // Flush any pending optimistic sales updates if user switches tab/closes app
+    // Flush any pending optimistic sales updates & keep shared store synced across Owner & Staff
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') {
         flushPendingSoldUpdates();
-      } else if (awaitingPaymentRefresh && activeTenant) {
-        setTimeout(() => checkProActivationStatus(true), 600);
+      } else if (activeTenant) {
+        if (awaitingPaymentRefresh) setTimeout(() => checkProActivationStatus(true), 600);
+        refreshSharedStoreData(false);
       }
     });
     window.addEventListener('focus', () => {
-      if (awaitingPaymentRefresh && activeTenant) {
-        setTimeout(() => checkProActivationStatus(true), 600);
+      if (activeTenant) {
+        if (awaitingPaymentRefresh) setTimeout(() => checkProActivationStatus(true), 600);
+        refreshSharedStoreData(false);
       }
     });
     window.addEventListener('pagehide', flushPendingSoldUpdates);
