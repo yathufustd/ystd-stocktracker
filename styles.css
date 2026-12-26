@@ -440,6 +440,10 @@ button {
   display: block;
 }
 
+body.tour-active .tab-panel {
+  animation: none !important;
+}
+
 @keyframes fadeSlide {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }
@@ -1240,6 +1244,7 @@ html[data-theme="light"] .text-link-btn {
 .action-row {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
 }
 
@@ -1348,13 +1353,23 @@ html[data-theme="light"] .text-link-btn {
 }
 
 .btn-danger-ghost {
-  padding: 10px 15px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 10px 16px;
   border-radius: 13px;
   background: transparent;
   color: var(--accent-coral);
   border: 1px solid color-mix(in srgb, var(--accent-coral) 45%, transparent);
   font-weight: 600;
   font-size: 0.86rem;
+  line-height: 1.2;
+}
+
+.btn-danger-ghost svg {
+  flex-shrink: 0;
+  display: block;
 }
 
 .btn-danger-ghost:hover {
@@ -3350,10 +3365,11 @@ html[data-theme="light"] .plan-compare-row .pro-col {
 
 .tour-spotlight {
   position: fixed;
-  border-radius: 16px;
+  box-sizing: border-box;
+  border-radius: 18px;
   border: 2.5px solid var(--accent-lime);
   box-shadow: 0 0 0 9999px rgba(5, 5, 7, 0.72), 0 0 0 6px rgba(221, 247, 89, 0.25);
-  transition: top 0.22s ease, left 0.22s ease, width 0.22s ease, height 0.22s ease;
+  transition: top 0.22s ease, left 0.22s ease, width 0.22s ease, height 0.22s ease, border-radius 0.22s ease;
   pointer-events: none;
 }
 

@@ -4633,12 +4633,14 @@
     if (!force && hasCompletedTour()) return;
     tourActive = true;
     tourStepIdx = 0;
+    document.body.classList.add('tour-active');
     $('#tourOverlay').classList.remove('hidden');
     positionTourStep();
   }
 
   function endInteractiveTour(triggerInstallSuggestion = false) {
     tourActive = false;
+    document.body.classList.remove('tour-active');
     $('#tourOverlay').classList.add('hidden');
     markTourCompleted();
     if (activeTab !== 'dashboard' && state) switchTab('dashboard');
@@ -4697,20 +4699,26 @@
     }
 
     const rect = target.getBoundingClientRect();
-    const pad = isMobile ? 4 : 6;
+    const pad = isMobile ? 6 : 8;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
 
-    const sTop = Math.max(4, rect.top - pad);
-    const sLeft = Math.max(4, rect.left - pad);
-    const sW = Math.min(vw - sLeft - 4, rect.width + pad * 2);
-    const sH = Math.min(vh - sTop - 4, rect.height + pad * 2);
+    const sLeft = Math.max(4, Math.round(rect.left - pad));
+    const sTop = Math.max(4, Math.round(rect.top - pad));
+    const sRight = Math.min(vw - 4, Math.round(rect.right + pad));
+    const sBottom = Math.min(vh - 4, Math.round(rect.bottom + pad));
+    const sW = Math.max(0, sRight - sLeft);
+    const sH = Math.max(0, sBottom - sTop);
+
+    const targetRadius = parseFloat(window.getComputedStyle(target).borderRadius) || 14;
+    const spotRadius = Math.min(24, Math.max(14, Math.round(targetRadius + pad * 0.6)));
 
     spotlight.style.opacity = '1';
     spotlight.style.top = `${sTop}px`;
     spotlight.style.left = `${sLeft}px`;
     spotlight.style.width = `${sW}px`;
     spotlight.style.height = `${sH}px`;
+    spotlight.style.borderRadius = `${spotRadius}px`;
 
     // Position animated pointing hand neatly on desktop & mobile screens
     hand.classList.remove('hidden');
