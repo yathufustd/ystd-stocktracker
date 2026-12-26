@@ -3354,8 +3354,10 @@
       const prodUsed = md.products.length;
       trialBanner.className = 'trial-strip';
       trialBanner.innerHTML = `
-        <span><strong>Free</strong> | Produk ${prodUsed}/${PLAN_LIMITS.free.maxProducts}</span>
-        <button type="button" class="text-link-btn" data-open-upgrade="1">Upgrade ke Pro</button>
+        <span>Produk <strong>${prodUsed}/${PLAN_LIMITS.free.maxProducts}</strong></span>
+        <button type="button" class="text-link-btn" data-open-upgrade="1" title="Upgrade ke Pro" aria-label="Upgrade ke Pro" style="display:inline-flex;align-items:center;justify-content:center;padding:2px">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+        </button>
       `;
       trialBanner.classList.remove('hidden');
     } else {
