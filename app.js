@@ -32,6 +32,9 @@
   let activeTab = 'dashboard';
   let stockViewMode = 'cards';
   let cashFilter = 'all';
+  let recapMode = 'monthly';      // 'daily' | 'monthly' | 'yearly'
+  let recapDate = todayISO();     // 'YYYY-MM-DD'
+  let recapYear = String(new Date().getFullYear());
   let toastTimer = null;
   let lastDeletedProduct = null;
   let lastDeletedCashflow = null;
@@ -65,6 +68,121 @@
     } catch {
       return String(iso);
     }
+  }
+
+  function formatDateTimeShortID(iso) {
+    if (!iso) return '-';
+    try {
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return String(iso);
+      const dStr = d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+      const tStr = d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false }).replace('.', ':');
+      return `${dStr}, ${tStr}`;
+    } catch {
+      return String(iso);
+    }
+  }
+
+  function formatShortDayID(isoDate) {
+    if (!isoDate) return '-';
+    try {
+      const d = new Date(isoDate + 'T00:00:00');
+      if (isNaN(d.getTime())) return isoDate;
+      return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short' });
+    } catch {
+      return isoDate;
+    }
+  }
+
+  function getActorMeta() {
+    const email = currentUser?.email || '';
+    const name = (currentUser?.user_metadata?.full_name || currentUser?.user_metadata?.name || '').trim()
+      || (email ? email.split('@')[0] : '')
+      || 'Pengguna';
+    return { id: currentUser?.id || null, email, name };
+  }
+
+  function getMonthKeyById(monthId) {
+    if (!state || !state.months || !monthId) return null;
+    for (const [k, m] of Object.entries(state.months)) {
+      if (m && m.id === monthId) return k;
+    }
+    return null;
+  }
+
+  function recordActivity({
+    monthId = null,
+    actionType,
+    category = 'lainnya',
+    targetId = null,
+    title,
+    detail = '',
+    amountDelta = 0,
+    qtyDelta = 0,
+    beforeData = null,
+    afterData = null,
+    txDate = todayISO()
+  }) {
+    if (!sb || !activeTenant || !currentUser || !state || !actionType || !title) return;
+    if (!Array.isArray(state.activities)) state.activities = [];
+    const actor = getActorMeta();
+    const tempId = 'tmp_' + uid();
+    const nowIso = new Date().toISOString();
+    const entry = {
+      id: tempId,
+      month_id: monthId || null,
+      action_type: actionType,
+      category,
+      target_id: targetId || null,
+      title,
+      detail: detail || '',
+      amount_delta: Math.round(Number(amountDelta) || 0),
+      qty_delta: Math.round(Number(qtyDelta) || 0),
+      before_data: beforeData || null,
+      after_data: afterData || null,
+      actor_id: actor.id,
+      actor_email: actor.email,
+      actor_name: actor.name,
+      tx_date: txDate || todayISO(),
+      created_at: nowIso
+    };
+
+    state.activities.unshift(entry);
+    if (state.activities.length > 500) state.activities.length = 500;
+    saveWorkspaceCache();
+
+    sb.from('activity_logs')
+      .insert({
+        tenant_id: activeTenant.id,
+        month_id: entry.month_id,
+        action_type: entry.action_type,
+        category: entry.category,
+        target_id: entry.target_id,
+        title: entry.title,
+        detail: entry.detail,
+        amount_delta: entry.amount_delta,
+        qty_delta: entry.qty_delta,
+        before_data: entry.before_data,
+        after_data: entry.after_data,
+        actor_id: entry.actor_id,
+        actor_email: entry.actor_email,
+        actor_name: entry.actor_name,
+        tx_date: entry.tx_date
+      })
+      .select('id, created_at')
+      .single()
+      .then(({ data, error }) => {
+        if (!error && data) {
+          const item = (state?.activities || []).find((a) => a.id === tempId);
+          if (item) {
+            item.id = data.id;
+            if (data.created_at) item.created_at = data.created_at;
+            saveWorkspaceCache();
+            const btn = document.querySelector(`[data-revert-activity="${tempId}"]`);
+            if (btn) btn.dataset.revertActivity = data.id;
+          }
+        }
+      });
   }
 
   function getSavedTenantId(userId) {
@@ -787,11 +905,16 @@
         return;
       }
 
-      // 2. Load months, products, and cashflows in parallel (narrow columns for faster mobile payload)
-      const [monthsRes, productsRes, cashRes] = await Promise.all([
+      // 2. Load months, products, cashflows, and activity logs in parallel (narrow columns for faster mobile payload)
+      const [monthsRes, productsRes, cashRes, actRes] = await Promise.all([
         sb.from('months').select('id, month_key, stor_paid, stor_paid_at').eq('tenant_id', activeTenant.id).order('month_key', { ascending: true }),
         sb.from('products').select('id, month_id, name, category, harga_stor, harga_jual, stok_awal, barang_laku, sort_order').eq('tenant_id', activeTenant.id).order('sort_order', { ascending: true }).order('created_at', { ascending: true }),
-        sb.from('cashflows').select('id, month_id, type, amount, description, tx_date').eq('tenant_id', activeTenant.id).order('tx_date', { ascending: false })
+        sb.from('cashflows').select('id, month_id, type, amount, description, tx_date').eq('tenant_id', activeTenant.id).order('tx_date', { ascending: false }),
+        sb.from('activity_logs')
+          .select('id, month_id, action_type, category, target_id, title, detail, amount_delta, qty_delta, before_data, after_data, actor_email, actor_name, tx_date, created_at')
+          .eq('tenant_id', activeTenant.id)
+          .order('created_at', { ascending: false })
+          .limit(500)
       ]);
 
       if (monthsRes.error || productsRes.error || cashRes.error) {
@@ -858,11 +981,16 @@
       for (const k of visibleKeys) trimmedMonths[k] = monthsMap[k];
 
       const prevMonth = state?.activeMonth;
+      const loadedActiveMonth = (prevMonth && trimmedMonths[prevMonth]) ? prevMonth : (visibleKeys[visibleKeys.length - 1] || currentMonthKey());
       state = {
         storeName: activeTenant.name,
-        activeMonth: (prevMonth && trimmedMonths[prevMonth]) ? prevMonth : (visibleKeys[visibleKeys.length - 1] || currentMonthKey()),
-        months: trimmedMonths
+        activeMonth: loadedActiveMonth,
+        months: trimmedMonths,
+        activities: (!actRes.error && Array.isArray(actRes.data)) ? actRes.data : []
       };
+      if (!recapYear || !visibleKeys.some((k) => k.startsWith(recapYear + '-'))) {
+        recapYear = loadedActiveMonth.slice(0, 4);
+      }
 
       updatePlanVisibility();
       saveWorkspaceCache();
@@ -1585,7 +1713,8 @@
 
     const btn = $('#btnRestockSubmit');
     if (btn) btn.disabled = true;
-    const nextAwal = p.stokAwal + qty;
+    const beforeAwal = p.stokAwal;
+    const nextAwal = beforeAwal + qty;
     setSyncBadge('syncing', 'Menyimpan restock...');
     const { error } = await sb
       .from('products')
@@ -1600,6 +1729,18 @@
       return;
     }
     p.stokAwal = nextAwal;
+    recordActivity({
+      monthId: md.id,
+      actionType: 'restock',
+      category: 'stok',
+      targetId: p.id,
+      title: `Restock: ${p.name}`,
+      detail: `+${qty} pcs (stok awal ${beforeAwal} jadi ${nextAwal})`,
+      qtyDelta: qty,
+      beforeData: { productId: p.id, name: p.name, stokAwal: beforeAwal },
+      afterData: { productId: p.id, name: p.name, stokAwal: nextAwal },
+      txDate: todayISO()
+    });
     setSyncBadge('', 'Tersinkronisasi ke cloud');
     closeModal('restockModal');
     renderAll();
@@ -1738,10 +1879,27 @@
     const p = md.products.find((item) => item.id === productId);
     if (!p) return;
 
-    const nextLaku = p.laku + delta;
+    const lakuBefore = p.laku;
+    const nextLaku = lakuBefore + delta;
     if (nextLaku < 0 || nextLaku > p.stokAwal) return;
 
     p.laku = nextLaku;
+    const isAdd = delta > 0;
+    const absQty = Math.abs(delta);
+    const nextSisa = Math.max(0, p.stokAwal - nextLaku);
+    recordActivity({
+      monthId: md.id,
+      actionType: isAdd ? 'sale_add' : 'sale_sub',
+      category: 'stok',
+      targetId: p.id,
+      title: isAdd ? `Barang Laku: ${p.name}` : `Kurangi Laku: ${p.name}`,
+      detail: `${isAdd ? '+' : '-'}${absQty} pcs (${lakuBefore} jadi ${nextLaku} laku, sisa ${nextSisa})`,
+      amountDelta: delta * (Number(p.jual) || 0),
+      qtyDelta: delta,
+      beforeData: { productId: p.id, name: p.name, category: p.category, stor: p.stor, jual: p.jual, stokAwal: p.stokAwal, laku: lakuBefore },
+      afterData: { productId: p.id, name: p.name, category: p.category, stor: p.stor, jual: p.jual, stokAwal: p.stokAwal, laku: nextLaku },
+      txDate: todayISO()
+    });
     saveWorkspaceCache();
     renderAll();
 
@@ -1781,6 +1939,8 @@
 
     setSyncBadge('syncing', 'Menyimpan ke cloud...');
     if (id) {
+      const ex = md.products.find((p) => p.id === id);
+      const beforeSnap = ex ? { ...ex } : null;
       const { error } = await sb
         .from('products')
         .update({ name, category, harga_stor: stor, harga_jual: jual, stok_awal: stokAwal, barang_laku: laku, updated_at: new Date().toISOString() })
@@ -1791,8 +1951,27 @@
         setSyncBadge('error', 'Gagal sinkronisasi');
         return;
       }
-      const ex = md.products.find((p) => p.id === id);
       if (ex) Object.assign(ex, { name, category, stor, jual, stokAwal, laku });
+      const changes = [];
+      if (beforeSnap) {
+        if (beforeSnap.name !== name) changes.push(`nama`);
+        if ((beforeSnap.category || 'Umum') !== category) changes.push(`kategori`);
+        if (beforeSnap.stor !== stor) changes.push(`harga modal ${formatRp(stor)}`);
+        if (beforeSnap.jual !== jual) changes.push(`harga jual ${formatRp(jual)}`);
+        if (beforeSnap.stokAwal !== stokAwal) changes.push(`stok awal ${beforeSnap.stokAwal} jadi ${stokAwal}`);
+        if (beforeSnap.laku !== laku) changes.push(`laku ${beforeSnap.laku} jadi ${laku}`);
+      }
+      recordActivity({
+        monthId: md.id,
+        actionType: 'product_update',
+        category: 'stok',
+        targetId: id,
+        title: `Ubah Produk: ${name}`,
+        detail: changes.length ? `Diubah: ${changes.join(', ')}` : 'Data produk diperbarui',
+        beforeData: beforeSnap,
+        afterData: { id, name, category, stor, jual, stokAwal, laku, sortOrder: ex?.sortOrder || 0 },
+        txDate: todayISO()
+      });
       showToast(`"${name}" diperbarui.`);
     } else {
       const { data, error } = await sb
@@ -1819,7 +1998,19 @@
         }
         return;
       }
-      md.products.push({ id: data.id, name, category, stor, jual, stokAwal, laku, sortOrder: data.sort_order });
+      const created = { id: data.id, name, category, stor, jual, stokAwal, laku, sortOrder: data.sort_order };
+      md.products.push(created);
+      recordActivity({
+        monthId: md.id,
+        actionType: 'product_create',
+        category: 'stok',
+        targetId: data.id,
+        title: `Produk Baru: ${name}`,
+        detail: `Kategori ${category} | Stok awal ${stokAwal} pcs | Jual ${formatRp(jual)}`,
+        qtyDelta: stokAwal,
+        afterData: created,
+        txDate: todayISO()
+      });
       showToast(`"${name}" ditambahkan.`);
     }
     setSyncBadge('', 'Tersinkronisasi ke cloud');
@@ -1870,6 +2061,17 @@
       return;
     }
 
+    recordActivity({
+      monthId: md.id,
+      actionType: 'product_delete',
+      category: 'stok',
+      targetId: removed.id,
+      title: `Hapus Produk: ${removed.name}`,
+      detail: `Kategori ${removed.category || 'Umum'} | Stok awal ${removed.stokAwal}, laku ${removed.laku}`,
+      beforeData: { ...removed, monthId: md.id },
+      txDate: todayISO()
+    });
+
     showToast(`"${removed.name}" dihapus.`, 'Batalkan', async () => {
       if (!lastDeletedProduct || !state.months[lastDeletedProduct.monthKey]) return;
       const target = lastDeletedProduct;
@@ -1918,6 +2120,8 @@
         showToast('Hanya Pemilik toko yang dapat mengubah catatan transaksi.');
         return;
       }
+      const ex = md.cashflows.find((t) => t.id === id);
+      const beforeTx = ex ? { ...ex } : null;
       const { error } = await sb
         .from('cashflows')
         .update({ type, amount, description: desc, tx_date: date })
@@ -1928,8 +2132,21 @@
         showToast('Gagal mengubah transaksi: ' + error.message);
         return;
       }
-      const ex = md.cashflows.find((t) => t.id === id);
       if (ex) Object.assign(ex, { type, amount, desc, date });
+      const prevSigned = beforeTx ? (beforeTx.type === 'in' ? beforeTx.amount : -beforeTx.amount) : 0;
+      const nextSigned = type === 'in' ? amount : -amount;
+      recordActivity({
+        monthId: md.id,
+        actionType: 'cashflow_update',
+        category: 'transaksi',
+        targetId: id,
+        title: `Ubah Transaksi: ${desc}`,
+        detail: `${type === 'in' ? 'Pemasukan' : 'Pengeluaran'} ${formatRp(amount)} | Tanggal ${formatDateID(date)}`,
+        amountDelta: nextSigned - prevSigned,
+        beforeData: beforeTx,
+        afterData: { id, type, amount, desc, date },
+        txDate: date
+      });
       closeModal('cashModal');
       renderAll();
       showToast('Catatan transaksi diperbarui.');
@@ -1946,7 +2163,19 @@
       showToast('Gagal menyimpan transaksi: ' + error.message);
       return;
     }
-    md.cashflows.push({ id: data.id, type, amount, desc, date });
+    const createdTx = { id: data.id, type, amount, desc, date };
+    md.cashflows.push(createdTx);
+    recordActivity({
+      monthId: md.id,
+      actionType: 'cashflow_create',
+      category: 'transaksi',
+      targetId: data.id,
+      title: desc,
+      detail: `${type === 'in' ? 'Pemasukan' : 'Pengeluaran'} | Tanggal ${formatDateID(date)}`,
+      amountDelta: type === 'in' ? amount : -amount,
+      afterData: createdTx,
+      txDate: date
+    });
     closeModal('cashModal');
     renderAll();
     showToast('Catatan transaksi tersimpan.');
@@ -2003,6 +2232,18 @@
       showToast('Gagal menghapus transaksi: ' + error.message);
       return;
     }
+
+    recordActivity({
+      monthId: md.id,
+      actionType: 'cashflow_delete',
+      category: 'transaksi',
+      targetId: removed.id,
+      title: `Hapus Transaksi: ${removed.desc}`,
+      detail: `${removed.type === 'in' ? 'Pemasukan' : 'Pengeluaran'} ${formatRp(removed.amount)}`,
+      amountDelta: removed.type === 'in' ? -removed.amount : removed.amount,
+      beforeData: { ...removed, monthId: md.id },
+      txDate: removed.date || todayISO()
+    });
 
     showToast('Catatan transaksi dihapus.', 'Batalkan', async () => {
       if (!lastDeletedCashflow || !state.months[lastDeletedCashflow.monthKey]) return;
@@ -2067,7 +2308,9 @@
 
   async function toggleStorPaid() {
     const md = getActiveMonthData();
-    md.storPaid = !md.storPaid;
+    const prevPaid = md.storPaid;
+    const prevPaidAt = md.storPaidAt;
+    md.storPaid = !prevPaid;
     md.storPaidAt = md.storPaid ? todayISO() : null;
     renderAll();
 
@@ -2079,9 +2322,23 @@
       .eq('tenant_id', activeTenant.id);
     setSyncBadge('', 'Tersinkronisasi ke cloud');
     if (error) {
+      md.storPaid = prevPaid;
+      md.storPaidAt = prevPaidAt;
+      renderAll();
       showToast('Gagal update status setor: ' + error.message);
       return;
     }
+    recordActivity({
+      monthId: md.id,
+      actionType: 'stor_paid_toggle',
+      category: 'transaksi',
+      targetId: md.id,
+      title: md.storPaid ? 'Tandai Modal Sudah Setor' : 'Batal Status Setor Modal',
+      detail: `Periode ${formatMonthLabel(state.activeMonth)}`,
+      beforeData: { monthId: md.id, monthKey: state.activeMonth, storPaid: prevPaid, storPaidAt: prevPaidAt },
+      afterData: { monthId: md.id, monthKey: state.activeMonth, storPaid: md.storPaid, storPaidAt: md.storPaidAt },
+      txDate: todayISO()
+    });
     showToast(md.storPaid ? 'Modal ditandai sudah disetor.' : 'Status setor dikembalikan ke belum disetor.');
   }
 
@@ -2171,6 +2428,12 @@
   async function renameStore(newName) {
     const clean = newName.trim();
     if (!clean) return;
+    const oldName = activeTenant?.name || state.storeName || 'Toko Saya';
+    if (oldName === clean) {
+      closeModal('accountModal');
+      closeModal('settingsModal');
+      return;
+    }
     state.storeName = clean;
     if (activeTenant) {
       setSyncBadge('syncing', 'Menyimpan...');
@@ -2180,17 +2443,299 @@
         .eq('id', activeTenant.id);
       setSyncBadge('', 'Tersinkronisasi ke cloud');
       if (error) {
+        state.storeName = oldName;
         showToast('Gagal mengubah nama toko: ' + error.message);
         return;
       }
       activeTenant.name = clean;
       const m = userMemberships.find((x) => x.tenant && x.tenant.id === activeTenant.id);
       if (m) m.tenant.name = clean;
+      recordActivity({
+        monthId: null,
+        actionType: 'store_rename',
+        category: 'lainnya',
+        targetId: activeTenant.id,
+        title: 'Ubah Nama Toko',
+        detail: `Dari "${oldName}" menjadi "${clean}"`,
+        beforeData: { name: oldName },
+        afterData: { name: clean },
+        txDate: todayISO()
+      });
     }
     closeModal('accountModal');
     closeModal('settingsModal');
     renderAll(true);
     showToast('Nama toko diperbarui.');
+  }
+
+  function describeActivityRevert(act) {
+    const qty = Math.abs(Number(act.qty_delta) || 0);
+    switch (act.action_type) {
+      case 'sale_add':
+        return `Barang laku akan dikurangi kembali ${qty} pcs dan sisa stok bertambah ${qty} pcs.`;
+      case 'sale_sub':
+        return `Barang laku akan ditambah kembali ${qty} pcs dan sisa stok berkurang ${qty} pcs.`;
+      case 'restock':
+        return `Stok awal produk akan dikurangi kembali ${qty} pcs seperti sebelum restock.`;
+      case 'product_create':
+        return 'Produk yang ditambahkan pada aktivitas ini akan dihapus kembali dari daftar produk.';
+      case 'product_update':
+        return 'Data produk (nama, kategori, harga, stok) akan dikembalikan ke kondisi sebelum diubah.';
+      case 'product_delete':
+        return 'Produk yang sebelumnya dihapus akan dimunculkan kembali ke daftar produk.';
+      case 'cashflow_create':
+        return 'Catatan transaksi kas ini akan dihapus dan saldo kembali seperti sebelumnya.';
+      case 'cashflow_update':
+        return 'Catatan transaksi kas akan dikembalikan ke nominal dan keterangan sebelumnya.';
+      case 'cashflow_delete':
+        return 'Catatan transaksi kas yang terhapus akan dikembalikan seperti semula.';
+      case 'stor_paid_toggle':
+        return 'Status setor modal akan dikembalikan ke status sebelumnya.';
+      case 'store_rename':
+        return `Nama toko akan dikembalikan menjadi "${act.before_data?.name || ''}".`;
+      default:
+        return 'Data terkait aktivitas ini akan dikembalikan ke kondisi sebelumnya.';
+    }
+  }
+
+  function requestRevertActivity(actId) {
+    if (!isOwnerRole()) {
+      showToast('Hanya Pemilik toko yang dapat menghapus & mengembalikan aktivitas.');
+      return;
+    }
+    const act = (state?.activities || []).find((a) => a.id === actId);
+    if (!act) return;
+    if (String(act.id).startsWith('tmp_')) {
+      showToast('Aktivitas sedang disimpan ke server. Tunggu sebentar lalu coba lagi.');
+      return;
+    }
+
+    pendingStepConfirm = null;
+    pendingCustomConfirm = () => executeRevertActivity(actId);
+    $('#confirmStepTitle').textContent = 'Hapus & Kembalikan Aktivitas?';
+    $('#confirmStepBody').innerHTML = `
+      <div class="confirm-prod-name">${escHtml(act.title)}</div>
+      <p class="muted-text" style="margin:0;line-height:1.5">${escHtml(describeActivityRevert(act))}</p>
+    `;
+    const okBtn = $('#btnConfirmStepOk');
+    okBtn.textContent = 'Ya, Hapus & Kembalikan';
+    okBtn.className = 'btn-danger-solid';
+    openModal('confirmStepModal');
+    setTimeout(() => okBtn.focus(), 30);
+  }
+
+  async function executeRevertActivity(actId) {
+    const act = (state?.activities || []).find((a) => a.id === actId);
+    if (!act || !sb || !activeTenant) return;
+
+    flushPendingSoldUpdates();
+    setSyncBadge('syncing', 'Mengembalikan data...');
+
+    const monthKey = getMonthKeyById(act.month_id) || state.activeMonth;
+    const md = state.months[monthKey] || getActiveMonthData();
+
+    try {
+      const b = act.before_data || {};
+      const a = act.after_data || {};
+
+      if (act.action_type === 'sale_add' || act.action_type === 'sale_sub') {
+        const pid = act.target_id || b.productId || a.productId;
+        const p = md?.products?.find((item) => item.id === pid);
+        if (p) {
+          const revertedLaku = Math.max(0, Math.min(p.stokAwal, p.laku - (Number(act.qty_delta) || 0)));
+          const { error } = await sb
+            .from('products')
+            .update({ barang_laku: revertedLaku, updated_at: new Date().toISOString() })
+            .eq('id', p.id)
+            .eq('tenant_id', activeTenant.id);
+          if (error) throw error;
+          p.laku = revertedLaku;
+        }
+      } else if (act.action_type === 'restock') {
+        const pid = act.target_id || b.productId || a.productId;
+        const p = md?.products?.find((item) => item.id === pid);
+        if (p) {
+          const qty = Math.abs(Number(act.qty_delta) || 0);
+          const revertedAwal = Math.max(p.laku, p.stokAwal - qty);
+          const { error } = await sb
+            .from('products')
+            .update({ stok_awal: revertedAwal, updated_at: new Date().toISOString() })
+            .eq('id', p.id)
+            .eq('tenant_id', activeTenant.id);
+          if (error) throw error;
+          p.stokAwal = revertedAwal;
+        }
+      } else if (act.action_type === 'product_create') {
+        const pid = act.target_id || a.id;
+        if (pid) {
+          const { error } = await sb
+            .from('products')
+            .delete()
+            .eq('id', pid)
+            .eq('tenant_id', activeTenant.id);
+          if (error) throw error;
+          if (md) md.products = md.products.filter((item) => item.id !== pid);
+        }
+      } else if (act.action_type === 'product_update') {
+        const pid = act.target_id || b.id;
+        const p = md?.products?.find((item) => item.id === pid);
+        if (pid && b && b.name) {
+          const { error } = await sb
+            .from('products')
+            .update({
+              name: b.name,
+              category: b.category || 'Umum',
+              harga_stor: Number(b.stor) || 0,
+              harga_jual: Number(b.jual) || 0,
+              stok_awal: Math.max(0, Number(b.stokAwal) || 0),
+              barang_laku: Math.max(0, Number(b.laku) || 0),
+              updated_at: new Date().toISOString()
+            })
+            .eq('id', pid)
+            .eq('tenant_id', activeTenant.id);
+          if (error) throw error;
+          if (p) {
+            Object.assign(p, {
+              name: b.name,
+              category: b.category || 'Umum',
+              stor: Number(b.stor) || 0,
+              jual: Number(b.jual) || 0,
+              stokAwal: Math.max(0, Number(b.stokAwal) || 0),
+              laku: Math.max(0, Number(b.laku) || 0)
+            });
+          }
+        }
+      } else if (act.action_type === 'product_delete') {
+        const targetMonthId = b.monthId || act.month_id || md?.id;
+        const alreadyExists = md?.products?.some((item) => item.id === b.id);
+        if (!alreadyExists && targetMonthId && b.name) {
+          const insertPayload = {
+            tenant_id: activeTenant.id,
+            month_id: targetMonthId,
+            name: b.name,
+            category: b.category || 'Umum',
+            harga_stor: Number(b.stor) || 0,
+            harga_jual: Number(b.jual) || 0,
+            stok_awal: Math.max(0, Number(b.stokAwal) || 0),
+            barang_laku: Math.max(0, Number(b.laku) || 0),
+            sort_order: Number(b.sortOrder) || 0
+          };
+          if (b.id && /^[0-9a-f-]{36}$/i.test(String(b.id))) insertPayload.id = b.id;
+          const { data: restored, error } = await sb.from('products').insert(insertPayload).select().single();
+          if (error) throw error;
+          if (md && restored) {
+            md.products.push({
+              id: restored.id,
+              name: restored.name,
+              category: restored.category || 'Umum',
+              stor: restored.harga_stor,
+              jual: restored.harga_jual,
+              stokAwal: restored.stok_awal,
+              laku: restored.barang_laku,
+              sortOrder: restored.sort_order || 0
+            });
+            md.products.sort((x, y) => (x.sortOrder || 0) - (y.sortOrder || 0));
+          }
+        }
+      } else if (act.action_type === 'cashflow_create') {
+        const cid = act.target_id || a.id;
+        if (cid) {
+          const { error } = await sb
+            .from('cashflows')
+            .delete()
+            .eq('id', cid)
+            .eq('tenant_id', activeTenant.id);
+          if (error) throw error;
+          if (md) md.cashflows = (md.cashflows || []).filter((t) => t.id !== cid);
+        }
+      } else if (act.action_type === 'cashflow_update') {
+        const cid = act.target_id || b.id;
+        if (cid && b && b.desc) {
+          const { error } = await sb
+            .from('cashflows')
+            .update({
+              type: b.type || 'out',
+              amount: Math.max(0, Number(b.amount) || 0),
+              description: b.desc,
+              tx_date: b.date || todayISO()
+            })
+            .eq('id', cid)
+            .eq('tenant_id', activeTenant.id);
+          if (error) throw error;
+          const ex = md?.cashflows?.find((t) => t.id === cid);
+          if (ex) Object.assign(ex, { type: b.type, amount: b.amount, desc: b.desc, date: b.date });
+        }
+      } else if (act.action_type === 'cashflow_delete') {
+        const targetMonthId = b.monthId || act.month_id || md?.id;
+        const alreadyExists = md?.cashflows?.some((t) => t.id === b.id);
+        if (!alreadyExists && targetMonthId && b.desc) {
+          const insertPayload = {
+            tenant_id: activeTenant.id,
+            month_id: targetMonthId,
+            type: b.type || 'out',
+            amount: Math.max(0, Number(b.amount) || 0),
+            description: b.desc,
+            tx_date: b.date || act.tx_date || todayISO()
+          };
+          if (b.id && /^[0-9a-f-]{36}$/i.test(String(b.id))) insertPayload.id = b.id;
+          const { data: restored, error } = await sb.from('cashflows').insert(insertPayload).select().single();
+          if (error) throw error;
+          if (md && restored) {
+            if (!md.cashflows) md.cashflows = [];
+            md.cashflows.push({
+              id: restored.id,
+              type: restored.type,
+              amount: restored.amount,
+              desc: restored.description,
+              date: restored.tx_date
+            });
+          }
+        }
+      } else if (act.action_type === 'stor_paid_toggle') {
+        const targetMd = (b.monthKey && state.months[b.monthKey]) || md;
+        if (targetMd) {
+          const restoredPaid = Boolean(b.storPaid);
+          const restoredAt = b.storPaidAt || null;
+          const { error } = await sb
+            .from('months')
+            .update({ stor_paid: restoredPaid, stor_paid_at: restoredAt })
+            .eq('id', targetMd.id)
+            .eq('tenant_id', activeTenant.id);
+          if (error) throw error;
+          targetMd.storPaid = restoredPaid;
+          targetMd.storPaidAt = restoredAt;
+        }
+      } else if (act.action_type === 'store_rename') {
+        const prevName = String(b.name || '').trim();
+        if (prevName) {
+          const { error } = await sb
+            .from('tenants')
+            .update({ name: prevName, updated_at: new Date().toISOString() })
+            .eq('id', activeTenant.id);
+          if (error) throw error;
+          activeTenant.name = prevName;
+          state.storeName = prevName;
+          const m = userMemberships.find((x) => x.tenant && x.tenant.id === activeTenant.id);
+          if (m) m.tenant.name = prevName;
+        }
+      }
+
+      // Delete the activity log row itself after successful revert
+      const { error: delActErr } = await sb
+        .from('activity_logs')
+        .delete()
+        .eq('id', actId)
+        .eq('tenant_id', activeTenant.id);
+      if (delActErr) throw delActErr;
+
+      state.activities = (state.activities || []).filter((item) => item.id !== actId);
+      setSyncBadge('', 'Tersinkronisasi ke cloud');
+      renderAll(true);
+      showToast('Aktivitas dihapus & data dikembalikan seperti sebelumnya.');
+    } catch (err) {
+      setSyncBadge('error', 'Gagal mengembalikan');
+      showToast('Gagal mengembalikan aktivitas: ' + (err?.message || 'Coba lagi.'));
+    }
   }
 
   // ================= RENDERING =================
@@ -2658,6 +3203,83 @@
     }
   }
 
+  function getActivityVisual(act) {
+    const pencilSvg = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>`;
+    const trashSvg = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>`;
+    const boxSvg = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>`;
+    const checkSvg = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
+
+    const amt = Number(act.amount_delta) || 0;
+    const qty = Number(act.qty_delta) || 0;
+
+    switch (act.action_type) {
+      case 'sale_add':
+        return {
+          iconCls: 'lime',
+          iconHtml: '+',
+          badgeCls: 'in',
+          badgeText: amt > 0 ? `+${formatRp(amt)}` : `+${Math.abs(qty)} pcs`
+        };
+      case 'sale_sub':
+        return {
+          iconCls: 'out',
+          iconHtml: '&minus;',
+          badgeCls: 'out',
+          badgeText: amt < 0 ? `-${formatRp(Math.abs(amt))}` : `-${Math.abs(qty)} pcs`
+        };
+      case 'restock':
+        return {
+          iconCls: 'info',
+          iconHtml: boxSvg,
+          badgeCls: 'teal',
+          badgeText: `+${Math.abs(qty)} pcs`
+        };
+      case 'product_create':
+        return {
+          iconCls: 'in',
+          iconHtml: boxSvg,
+          badgeCls: 'neutral',
+          badgeText: qty > 0 ? `${qty} pcs` : 'Baru'
+        };
+      case 'product_update':
+        return { iconCls: 'info', iconHtml: pencilSvg, badgeCls: 'neutral', badgeText: 'Diubah' };
+      case 'product_delete':
+        return { iconCls: 'out', iconHtml: trashSvg, badgeCls: 'out', badgeText: 'Dihapus' };
+      case 'cashflow_create':
+        return {
+          iconCls: amt >= 0 ? 'in' : 'out',
+          iconHtml: amt >= 0 ? '+' : '&minus;',
+          badgeCls: amt >= 0 ? 'in' : 'out',
+          badgeText: `${amt >= 0 ? '+' : '-'}${formatRp(Math.abs(amt))}`
+        };
+      case 'cashflow_update':
+        return {
+          iconCls: 'info',
+          iconHtml: pencilSvg,
+          badgeCls: amt === 0 ? 'neutral' : (amt > 0 ? 'in' : 'out'),
+          badgeText: amt === 0 ? 'Diubah' : `${amt > 0 ? '+' : '-'}${formatRp(Math.abs(amt))}`
+        };
+      case 'cashflow_delete':
+        return {
+          iconCls: 'out',
+          iconHtml: trashSvg,
+          badgeCls: 'out',
+          badgeText: 'Dihapus'
+        };
+      case 'stor_paid_toggle':
+        return {
+          iconCls: 'info',
+          iconHtml: checkSvg,
+          badgeCls: 'teal',
+          badgeText: act.after_data?.storPaid ? 'Lunas' : 'Belum'
+        };
+      case 'store_rename':
+        return { iconCls: 'info', iconHtml: pencilSvg, badgeCls: 'neutral', badgeText: 'Toko' };
+      default:
+        return { iconCls: 'info', iconHtml: checkSvg, badgeCls: 'neutral', badgeText: '' };
+    }
+  }
+
   function renderCashflow() {
     const md = getActiveMonthData();
     const stats = computeMonthStats(md);
@@ -2678,126 +3300,483 @@
     storBtn.textContent = md.storPaid ? '✓ Sudah Disetor (Batal)' : 'Tandai Sudah Setor';
     storBtn.style.borderColor = md.storPaid ? 'var(--accent-green)' : '';
 
-    let txs = [...(md.cashflows || [])].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-    if (cashFilter !== 'all') txs = txs.filter((t) => t.type === cashFilter);
+    // Merge real activity logs for this month (+ store-level events) with any legacy cashflows created before activity_logs existed
+    const allActivities = Array.isArray(state.activities) ? state.activities : [];
+    const loggedCashflowIds = new Set(
+      allActivities
+        .filter((a) => a.action_type === 'cashflow_create' && a.target_id)
+        .map((a) => a.target_id)
+    );
+    const liveCashflowIds = new Set((md.cashflows || []).map((t) => t.id));
+
+    const monthActivities = allActivities
+      .filter((a) => a.month_id === md.id || a.month_id === null)
+      .map((a) => ({ kind: 'activity', sortTime: a.created_at || '', data: a }));
+
+    const legacyCashflows = (md.cashflows || [])
+      .filter((tx) => !loggedCashflowIds.has(tx.id))
+      .map((tx) => ({
+        kind: 'legacy_cashflow',
+        sortTime: (tx.date || '') + 'T00:00:00Z',
+        data: tx
+      }));
+
+    let feed = [...monthActivities, ...legacyCashflows].sort((a, b) =>
+      String(b.sortTime).localeCompare(String(a.sortTime))
+    );
+
+    if (cashFilter !== 'all') {
+      feed = feed.filter((item) => {
+        const cat = item.kind === 'activity' ? (item.data.category || 'lainnya') : 'transaksi';
+        return cat === cashFilter;
+      });
+    }
 
     const wrap = $('#cashflowList');
-    if (txs.length === 0) {
-      wrap.innerHTML = `<div class="empty-state">Belum ada catatan pemasukan atau pengeluaran tambahan bulan ini.<br/>Ketuk <strong>+ Catat Transaksi</strong> jika ada biaya operasional seperti plastik, ongkir, dll.</div>`;
+    if (feed.length === 0) {
+      wrap.innerHTML = `<div class="empty-state">Belum ada riwayat aktivitas toko pada periode ini.<br/>Semua aktivitas barang laku, restock, produk, transaksi, dan perubahan penting akan tercatat otomatis di sini.</div>`;
       return;
     }
 
-    wrap.innerHTML = txs.map((tx) => {
-      const isIn = tx.type === 'in';
+    const owner = isOwnerRole();
+    const editSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>`;
+
+    wrap.innerHTML = feed.map((item) => {
+      if (item.kind === 'legacy_cashflow') {
+        const tx = item.data;
+        const isIn = tx.type === 'in';
+        return `
+          <div class="tx-item">
+            <div class="tx-left">
+              <div class="tx-icon ${isIn ? 'in' : 'out'}">${isIn ? '+' : '&minus;'}</div>
+              <div style="min-width:0">
+                <div class="tx-desc">${escHtml(tx.desc)}</div>
+                <div class="tx-date">${isIn ? 'Pemasukan' : 'Pengeluaran'} | Tanggal ${formatDateID(tx.date)}</div>
+              </div>
+            </div>
+            <div class="tx-right">
+              <span class="tx-amount ${isIn ? 'in' : 'out'}">${isIn ? '+' : '-'}${formatRp(tx.amount)}</span>
+              ${owner ? `
+                <button type="button" class="mini-icon-btn" data-edit-tx="${tx.id}" title="Ubah catatan" aria-label="Ubah catatan">${editSvg}</button>
+                <button type="button" class="mini-icon-btn danger" data-del-tx="${tx.id}" title="Hapus catatan" aria-label="Hapus catatan">&times;</button>
+              ` : ''}
+            </div>
+          </div>
+        `;
+      }
+
+      const act = item.data;
+      const vis = getActivityVisual(act);
+      const actorText = act.actor_email || act.actor_name || 'Pengguna';
+      const timeText = formatDateTimeShortID(act.created_at);
+      const canEditCashflow = owner && act.action_type === 'cashflow_create' && act.target_id && liveCashflowIds.has(act.target_id);
+
       return `
         <div class="tx-item">
           <div class="tx-left">
-            <div class="tx-icon ${isIn ? 'in' : 'out'}">${isIn ? '+' : '&minus;'}</div>
-            <div>
-              <div class="tx-desc">${escHtml(tx.desc)}</div>
-              <div class="tx-date">${escHtml(tx.date || '')} | ${isIn ? 'Pemasukan' : 'Pengeluaran'}</div>
+            <div class="tx-icon ${vis.iconCls}">${vis.iconHtml}</div>
+            <div style="min-width:0">
+              <div class="tx-desc">${escHtml(act.title)}</div>
+              ${act.detail ? `<div class="tx-date">${escHtml(act.detail)}</div>` : ''}
+              <div class="act-actor-meta">${escHtml(actorText)} | ${escHtml(timeText)}</div>
             </div>
           </div>
           <div class="tx-right">
-            <span class="tx-amount ${isIn ? 'in' : 'out'}">${isIn ? '+' : '-'}${formatRp(tx.amount)}</span>
-            ${isOwnerRole() ? `
-              <button type="button" class="mini-icon-btn" data-edit-tx="${tx.id}" title="Ubah catatan" aria-label="Ubah catatan">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-              </button>
-              <button type="button" class="mini-icon-btn danger" data-del-tx="${tx.id}" title="Hapus catatan" aria-label="Hapus catatan">&times;</button>
-            ` : ''}
+            ${vis.badgeText ? `<span class="tx-amount ${vis.badgeCls}">${vis.badgeText}</span>` : ''}
+            ${canEditCashflow ? `<button type="button" class="mini-icon-btn" data-edit-tx="${act.target_id}" title="Ubah transaksi" aria-label="Ubah transaksi">${editSvg}</button>` : ''}
+            ${owner ? `<button type="button" class="mini-icon-btn danger" data-revert-activity="${act.id}" title="Hapus & kembalikan kondisi sebelumnya" aria-label="Hapus & kembalikan aktivitas">&times;</button>` : ''}
           </div>
         </div>
       `;
     }).join('');
   }
 
-  function renderRecap() {
+  function computeDailySnapshot(dateStr) {
+    const acts = (state?.activities || []).filter(
+      (a) => (a.action_type === 'sale_add' || a.action_type === 'sale_sub') && a.tx_date === dateStr
+    );
+    const liveProductById = new Map();
+    for (const m of Object.values(state?.months || {})) {
+      for (const p of (m.products || [])) liveProductById.set(p.id, p);
+    }
+
+    const byProd = new Map();
+    for (const a of acts) {
+      const snap = a.after_data || a.before_data || {};
+      const pid = a.target_id || snap.productId || snap.name || a.id;
+      const live = liveProductById.get(pid);
+      const name = live?.name || snap.name || a.title.replace(/^(Barang Laku|Kurangi Laku):\s*/i, '');
+      const category = live?.category || snap.category || 'Umum';
+      const stor = Number(live?.stor ?? snap.stor ?? 0);
+      const jual = Number(live?.jual ?? snap.jual ?? 0);
+      const stokAwal = Number(live?.stokAwal ?? snap.stokAwal ?? 0);
+      const sisa = live ? Math.max(0, live.stokAwal - live.laku) : Math.max(0, stokAwal - Number(snap.laku || 0));
+
+      if (!byProd.has(pid)) {
+        byProd.set(pid, { name, category, stor, jual, stokAwal, laku: 0, sisa, totalStor: 0, totalOmzet: 0, totalLaba: 0 });
+      }
+      const row = byProd.get(pid);
+      const dq = Number(a.qty_delta) || 0;
+      row.laku += dq;
+      row.totalStor += dq * stor;
+      row.totalOmzet += dq * jual;
+      row.totalLaba = row.totalOmzet - row.totalStor;
+    }
+
+    const soldProducts = [...byProd.values()]
+      .filter((r) => r.laku > 0)
+      .sort((a, b) => b.laku - a.laku || b.totalOmzet - a.totalOmzet);
+
+    let omzet = 0, totalStor = 0, totalLaku = 0;
+    for (const r of soldProducts) {
+      omzet += r.totalOmzet;
+      totalStor += r.totalStor;
+      totalLaku += r.laku;
+    }
+    const marginJual = omzet - totalStor;
+
+    const cashflows = [];
+    let cashIn = 0, cashOut = 0;
+    for (const m of Object.values(state?.months || {})) {
+      for (const tx of (m.cashflows || [])) {
+        if (tx.date === dateStr) {
+          cashflows.push(tx);
+          const amt = Math.max(0, Number(tx.amount) || 0);
+          if (tx.type === 'in') cashIn += amt;
+          else cashOut += amt;
+        }
+      }
+    }
+
+    const labaBersih = (omzet + cashIn) - (totalStor + cashOut);
+    const activeMd = getActiveMonthData();
+    const activeStats = activeMd ? computeMonthStats(activeMd) : { totalSisaStok: 0, totalStokAwal: 0, productCount: 0 };
+
+    return {
+      stats: {
+        omzet, totalStor, marginJual, totalLaku,
+        totalStokAwal: activeStats.totalStokAwal,
+        totalSisaStok: activeStats.totalSisaStok,
+        productCount: soldProducts.length,
+        cashIn, cashOut, labaBersih
+      },
+      products: soldProducts,
+      soldProducts,
+      cashflows
+    };
+  }
+
+  function buildRecapDataset() {
+    const allMonthKeys = Object.keys(state.months || {}).sort();
+
+    if (recapMode === 'daily') {
+      const targetDate = recapDate || todayISO();
+      const dayData = computeDailySnapshot(targetDate);
+      const chartSeries = [];
+      for (let offset = -6; offset <= 0; offset++) {
+        const dIso = addDaysISO(targetDate, offset);
+        const snap = offset === 0 ? dayData : computeDailySnapshot(dIso);
+        chartSeries.push({
+          label: formatShortDayID(dIso),
+          fullLabel: formatDateID(dIso),
+          attrName: 'data-pick-date',
+          attrVal: dIso,
+          active: dIso === targetDate,
+          omzet: snap.stats.omzet,
+          modal: snap.stats.totalStor,
+          laba: snap.stats.labaBersih
+        });
+      }
+
+      return {
+        mode: 'daily',
+        periodTitle: formatDateID(targetDate),
+        reportKindTitle: 'REKAP HARIAN',
+        fileSlug: `Harian_${targetDate}`,
+        chartTitle: 'Grafik Penjualan 7 Hari Terakhir',
+        chartDesc: `Omzet vs Modal vs Laba Bersih hingga ${formatDateID(targetDate)}`,
+        summaryTitle: `Ringkasan ${formatDateID(targetDate)}`,
+        topTitle: 'Produk Terlaris Hari Ini',
+        tableDesc: `Daftar produk terjual berdasarkan riwayat aktivitas pada ${formatDateID(targetDate)}.`,
+        emptySoldText: 'Belum ada aktivitas penjualan tercatat pada tanggal ini.',
+        storPaidBadge: '',
+        stats: dayData.stats,
+        products: dayData.products,
+        soldProducts: dayData.soldProducts,
+        cashflows: dayData.cashflows,
+        chartSeries
+      };
+    }
+
+    if (recapMode === 'yearly') {
+      const yearStr = recapYear || state.activeMonth.slice(0, 4);
+      const yearKeys = allMonthKeys.filter((k) => k.startsWith(yearStr + '-'));
+
+      let omzet = 0, totalStor = 0, totalLaku = 0, cashIn = 0, cashOut = 0;
+      const mergedProd = new Map();
+      const allYearCashflows = [];
+      const chartSeries = [];
+
+      for (const k of yearKeys) {
+        const m = state.months[k];
+        const st = computeMonthStats(m);
+        omzet += st.omzet;
+        totalStor += st.totalStor;
+        totalLaku += st.totalLaku;
+        cashIn += st.cashIn;
+        cashOut += st.cashOut;
+
+        chartSeries.push({
+          label: formatShortMonth(k),
+          fullLabel: formatMonthLabel(k),
+          attrName: 'data-pick-month',
+          attrVal: k,
+          active: k === state.activeMonth,
+          omzet: st.omzet,
+          modal: st.totalStor,
+          laba: st.labaBersih
+        });
+
+        for (const tx of (m.cashflows || [])) allYearCashflows.push(tx);
+
+        for (const p of (m.products || [])) {
+          const normKey = p.name.trim().toLowerCase();
+          const laku = Math.max(0, Number(p.laku) || 0);
+          const sisa = Math.max(0, (Number(p.stokAwal) || 0) - laku);
+          const pStor = laku * (Number(p.stor) || 0);
+          const pOmzet = laku * (Number(p.jual) || 0);
+
+          if (!mergedProd.has(normKey)) {
+            mergedProd.set(normKey, {
+              name: p.name,
+              category: p.category || 'Umum',
+              stor: Number(p.stor) || 0,
+              jual: Number(p.jual) || 0,
+              stokAwal: Number(p.stokAwal) || 0,
+              laku: 0,
+              sisa,
+              totalStor: 0,
+              totalOmzet: 0,
+              totalLaba: 0
+            });
+          }
+          const rec = mergedProd.get(normKey);
+          rec.stor = Number(p.stor) || rec.stor;
+          rec.jual = Number(p.jual) || rec.jual;
+          rec.stokAwal = Number(p.stokAwal) || 0;
+          rec.sisa = sisa;
+          rec.laku += laku;
+          rec.totalStor += pStor;
+          rec.totalOmzet += pOmzet;
+          rec.totalLaba = rec.totalOmzet - rec.totalStor;
+        }
+      }
+
+      const latestMonth = yearKeys.length ? state.months[yearKeys[yearKeys.length - 1]] : null;
+      const latestStats = latestMonth ? computeMonthStats(latestMonth) : { totalStokAwal: 0, totalSisaStok: 0, productCount: 0 };
+      const marginJual = omzet - totalStor;
+      const labaBersih = (omzet + cashIn) - (totalStor + cashOut);
+      const products = [...mergedProd.values()];
+      const soldProducts = products
+        .filter((p) => p.laku > 0)
+        .sort((a, b) => b.laku - a.laku || b.totalOmzet - a.totalOmzet);
+
+      return {
+        mode: 'yearly',
+        periodTitle: `Tahun ${yearStr}`,
+        reportKindTitle: 'REKAP TAHUNAN',
+        fileSlug: `Tahunan_${yearStr}`,
+        chartTitle: `Grafik Perbandingan Tahun ${yearStr}`,
+        chartDesc: `Omzet vs Modal vs Laba Bersih tiap bulan di tahun ${yearStr} (${yearKeys.length} bulan)`,
+        summaryTitle: `Ringkasan Tahun ${yearStr}`,
+        topTitle: `Produk Terlaris Tahun ${yearStr}`,
+        tableDesc: `Akumulasi penjualan seluruh produk sepanjang tahun ${yearStr}.`,
+        emptySoldText: `Belum ada barang terjual pada tahun ${yearStr}.`,
+        storPaidBadge: '',
+        stats: {
+          omzet, totalStor, marginJual, totalLaku,
+          totalStokAwal: latestStats.totalStokAwal,
+          totalSisaStok: latestStats.totalSisaStok,
+          productCount: products.length,
+          cashIn, cashOut, labaBersih
+        },
+        products,
+        soldProducts,
+        cashflows: allYearCashflows,
+        chartSeries
+      };
+    }
+
+    // Default: monthly
     const md = getActiveMonthData();
     const stats = computeMonthStats(md);
     const label = formatMonthLabel(state.activeMonth);
+    const products = md.products.map((p) => {
+      const sisa = Math.max(0, p.stokAwal - p.laku);
+      const totalStor = p.laku * p.stor;
+      const totalOmzet = p.laku * p.jual;
+      return {
+        name: p.name,
+        category: p.category || 'Umum',
+        stor: p.stor,
+        jual: p.jual,
+        stokAwal: p.stokAwal,
+        laku: p.laku,
+        sisa,
+        totalStor,
+        totalOmzet,
+        totalLaba: totalOmzet - totalStor
+      };
+    });
+    const soldProducts = products
+      .filter((p) => p.laku > 0)
+      .sort((a, b) => b.laku - a.laku || b.totalOmzet - a.totalOmzet);
 
-    $('#recapMonthTitle').textContent = `Ringkasan ${label}`;
-    $('#printTitle').textContent = `${state.storeName || 'Stokar'} | Laporan Rekap Bulanan`;
-    $('#printPeriodLabel').textContent = `Periode: ${label} | Stokar (Catat & Profit) | Dicetak ${new Date().toLocaleDateString('id-ID')}`;
+    const chartSeries = allMonthKeys.map((k) => {
+      const st = computeMonthStats(state.months[k]);
+      return {
+        label: formatShortMonth(k),
+        fullLabel: formatMonthLabel(k),
+        attrName: 'data-pick-month',
+        attrVal: k,
+        active: k === state.activeMonth,
+        omzet: st.omzet,
+        modal: st.totalStor,
+        laba: st.labaBersih
+      };
+    });
 
-    const keys = Object.keys(state.months).sort();
-    const series = keys.map((k) => ({ key: k, stats: computeMonthStats(state.months[k]) }));
-    const maxVal = Math.max(10000, ...series.map((s) => Math.max(s.stats.omzet, s.stats.totalStor, Math.abs(s.stats.labaBersih))));
+    return {
+      mode: 'monthly',
+      periodTitle: label,
+      reportKindTitle: 'REKAP BULANAN',
+      fileSlug: state.activeMonth,
+      chartTitle: 'Grafik Perbandingan Bulanan',
+      chartDesc: 'Omzet vs Modal vs Laba Bersih tiap bulan',
+      summaryTitle: `Ringkasan ${label}`,
+      topTitle: 'Produk Terlaris Bulan Ini',
+      tableDesc: `Daftar produk yang terjual pada bulan ${label}.`,
+      emptySoldText: 'Belum ada barang terjual pada bulan ini.',
+      storPaidBadge: md.storPaid ? '(Lunas)' : '',
+      stats,
+      products,
+      soldProducts,
+      cashflows: md.cashflows || [],
+      chartSeries
+    };
+  }
 
-    $('#monthlyChart').innerHTML = series.map((s) => {
-      const hOmzet = Math.max(4, Math.round((s.stats.omzet / maxVal) * 130));
-      const hStor = Math.max(4, Math.round((s.stats.totalStor / maxVal) * 130));
-      const hLaba = Math.max(4, Math.round((Math.max(0, s.stats.labaBersih) / maxVal) * 130));
-      return `
-        <div class="chart-group ${s.key === state.activeMonth ? 'active' : ''}" data-pick-month="${s.key}" style="cursor:pointer" title="Klik untuk lihat ${formatMonthLabel(s.key)}">
-          <div class="chart-bars">
-            <div class="bar lime" style="height:${hOmzet}px" title="Omzet: ${formatRp(s.stats.omzet)}"></div>
-            <div class="bar teal" style="height:${hStor}px" title="Modal: ${formatRp(s.stats.totalStor)}"></div>
-            <div class="bar green" style="height:${hLaba}px" title="Laba: ${formatRp(s.stats.labaBersih)}"></div>
+  function renderRecap() {
+    // Sync filter controls visibility & values
+    $$('[data-recap-mode]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.recapMode === recapMode);
+    });
+
+    const dateInput = $('#recapDateInput');
+    if (dateInput) {
+      dateInput.classList.toggle('hidden', recapMode !== 'daily');
+      if (!recapDate) recapDate = todayISO();
+      if (dateInput.value !== recapDate) dateInput.value = recapDate;
+    }
+
+    const yearWrap = $('#recapYearWrap');
+    const yearSel = $('#recapYearSelect');
+    if (yearWrap && yearSel) {
+      yearWrap.classList.toggle('hidden', recapMode !== 'yearly');
+      const yearsSet = new Set(Object.keys(state.months || {}).map((k) => k.slice(0, 4)));
+      yearsSet.add(String(new Date().getFullYear()));
+      const years = [...yearsSet].sort().reverse();
+      if (!years.includes(recapYear)) recapYear = years[0];
+      yearSel.innerHTML = years
+        .map((y) => `<option value="${y}" ${y === recapYear ? 'selected' : ''}>Tahun ${y}</option>`)
+        .join('');
+    }
+
+    const ds = buildRecapDataset();
+    const { stats, soldProducts, chartSeries } = ds;
+
+    $('#recapChartTitle').textContent = ds.chartTitle;
+    $('#recapChartDesc').textContent = ds.chartDesc;
+    $('#recapMonthTitle').textContent = ds.summaryTitle;
+    $('#recapTopTitle').textContent = ds.topTitle;
+    $('#recapTableDesc').textContent = ds.tableDesc;
+    $('#printTitle').textContent = `${state.storeName || 'Stokar'} | ${ds.reportKindTitle}`;
+    $('#printPeriodLabel').textContent = `Periode: ${ds.periodTitle} | Stokar (Catat & Profit) | Dicetak ${new Date().toLocaleDateString('id-ID')}`;
+
+    const chartEl = $('#monthlyChart');
+    if (chartSeries.length === 0) {
+      chartEl.innerHTML = `<div class="empty-state" style="width:100%">Belum ada data grafik untuk periode ini.</div>`;
+    } else {
+      const maxVal = Math.max(10000, ...chartSeries.map((s) => Math.max(s.omzet, s.modal, Math.abs(s.laba))));
+      chartEl.innerHTML = chartSeries.map((s) => {
+        const hOmzet = Math.max(4, Math.round((s.omzet / maxVal) * 130));
+        const hStor = Math.max(4, Math.round((s.modal / maxVal) * 130));
+        const hLaba = Math.max(4, Math.round((Math.max(0, s.laba) / maxVal) * 130));
+        return `
+          <div class="chart-group ${s.active ? 'active' : ''}" ${s.attrName}="${s.attrVal}" style="cursor:pointer" title="Klik untuk lihat ${escHtml(s.fullLabel)}">
+            <div class="chart-bars">
+              <div class="bar lime" style="height:${hOmzet}px" title="Omzet: ${formatRp(s.omzet)}"></div>
+              <div class="bar teal" style="height:${hStor}px" title="Modal: ${formatRp(s.modal)}"></div>
+              <div class="bar green" style="height:${hLaba}px" title="Laba: ${formatRp(s.laba)}"></div>
+            </div>
+            <span class="chart-label">${escHtml(s.label)}</span>
           </div>
-          <span class="chart-label">${formatShortMonth(s.key)}</span>
-        </div>
-      `;
-    }).join('');
+        `;
+      }).join('');
+    }
 
+    const periodShort = ds.mode === 'daily' ? 'Hari Ini' : (ds.mode === 'yearly' ? 'Tahun Ini' : 'Bulan Ini');
     $('#recapSummaryList').innerHTML = `
-      <div class="recap-dl-row"><dt>Total Jenis Produk</dt><dd>${stats.productCount} produk</dd></div>
+      <div class="recap-dl-row"><dt>${ds.mode === 'daily' ? 'Produk Terjual' : 'Total Jenis Produk'}</dt><dd>${stats.productCount} produk</dd></div>
       <div class="recap-dl-row"><dt>Total Barang Terjual</dt><dd>${stats.totalLaku} pcs</dd></div>
       <div class="recap-dl-row"><dt>Total Sisa Stok Akhir</dt><dd>${stats.totalSisaStok} pcs</dd></div>
       <div class="recap-dl-row"><dt>Omzet</dt><dd>${formatRp(stats.omzet)}</dd></div>
-      <div class="recap-dl-row"><dt>Modal</dt><dd>${formatRp(stats.totalStor)} ${md.storPaid ? '(Lunas)' : ''}</dd></div>
+      <div class="recap-dl-row"><dt>Modal</dt><dd>${formatRp(stats.totalStor)} ${ds.storPaidBadge}</dd></div>
       <div class="recap-dl-row"><dt>Margin Penjualan</dt><dd>${formatRp(stats.marginJual)}</dd></div>
       <div class="recap-dl-row"><dt>Pemasukan Kas Lain</dt><dd>+${formatRp(stats.cashIn)}</dd></div>
       <div class="recap-dl-row"><dt>Pengeluaran Kas Lain</dt><dd>-${formatRp(stats.cashOut)}</dd></div>
-      <div class="recap-dl-row"><dt>Laba / Saldo Bersih Bulan Ini</dt><dd class="text-green">${formatRp(stats.labaBersih)}</dd></div>
+      <div class="recap-dl-row"><dt>Laba / Saldo Bersih ${periodShort}</dt><dd class="text-green">${formatRp(stats.labaBersih)}</dd></div>
     `;
 
-    const sold = md.products.filter((p) => p.laku > 0).sort((a, b) => b.laku - a.laku || (b.laku * b.jual) - (a.laku * a.jual));
     const topWrap = $('#topProductsList');
-    if (sold.length === 0) {
-      topWrap.innerHTML = `<div class="empty-state">Belum ada produk yang terjual bulan ini.</div>`;
+    if (soldProducts.length === 0) {
+      topWrap.innerHTML = `<div class="empty-state">${escHtml(ds.emptySoldText)}</div>`;
     } else {
-      topWrap.innerHTML = sold.slice(0, 5).map((p, i) => `
+      topWrap.innerHTML = soldProducts.slice(0, 5).map((p, i) => `
         <div class="top-row">
           <span class="top-rank">${i + 1}</span>
           <div class="top-info">
             <div class="top-name">${escHtml(p.name)}</div>
-            <div class="top-sub">${p.laku} pcs laku | Modal ${formatRp(p.laku * p.stor)}</div>
+            <div class="top-sub">${p.laku} pcs laku | Modal ${formatRp(p.totalStor)}</div>
           </div>
-          <strong class="text-green">+${formatRp(p.laku * (p.jual - p.stor))}</strong>
+          <strong class="text-green">+${formatRp(p.totalLaba)}</strong>
         </div>
       `).join('');
     }
 
     const tbody = $('#recapTableBody');
     const tfoot = $('#recapTableFoot');
-    if (sold.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="9" class="center" style="padding:24px;color:var(--text-muted)">Belum ada barang terjual pada bulan ini.</td></tr>`;
+    if (soldProducts.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="9" class="center" style="padding:24px;color:var(--text-muted)">${escHtml(ds.emptySoldText)}</td></tr>`;
       tfoot.innerHTML = '';
     } else {
-      tbody.innerHTML = sold.map((p) => {
-        const sisa = Math.max(0, p.stokAwal - p.laku);
-        const totStor = p.laku * p.stor;
-        const totOmzet = p.laku * p.jual;
-        return `
-          <tr>
-            <td><strong>${escHtml(p.name)}</strong></td>
-            <td class="num">${formatRp(p.stor)}</td>
-            <td class="num">${formatRp(p.jual)}</td>
-            <td class="num">${p.stokAwal}</td>
-            <td class="num"><strong>${p.laku}</strong></td>
-            <td class="num">${sisa}</td>
-            <td class="num"><strong>${formatRp(totStor)}</strong></td>
-            <td class="num">${formatRp(totOmzet)}</td>
-            <td class="num text-green">${formatRp(totOmzet - totStor)}</td>
-          </tr>
-        `;
-      }).join('');
+      tbody.innerHTML = soldProducts.map((p) => `
+        <tr>
+          <td><strong>${escHtml(p.name)}</strong></td>
+          <td class="num">${formatRp(p.stor)}</td>
+          <td class="num">${formatRp(p.jual)}</td>
+          <td class="num">${p.stokAwal}</td>
+          <td class="num"><strong>${p.laku}</strong></td>
+          <td class="num">${p.sisa}</td>
+          <td class="num"><strong>${formatRp(p.totalStor)}</strong></td>
+          <td class="num">${formatRp(p.totalOmzet)}</td>
+          <td class="num text-green">${formatRp(p.totalLaba)}</td>
+        </tr>
+      `).join('');
 
       tfoot.innerHTML = `
         <tr>
-          <td colspan="4">TOTAL PENJUALAN (${sold.length} produk laku)</td>
+          <td colspan="4">TOTAL PENJUALAN (${soldProducts.length} produk laku)</td>
           <td class="num">${stats.totalLaku}</td>
           <td class="num"></td>
           <td class="num">${formatRp(stats.totalStor)}</td>
@@ -2868,11 +3847,12 @@
       const ExcelJS = window.ExcelJS;
       if (!ExcelJS) throw new Error('ExcelJS tidak tersedia');
 
-      const md = getActiveMonthData();
-      const stats = computeMonthStats(md);
-      const label = formatMonthLabel(state.activeMonth);
+      const ds = buildRecapDataset();
+      const stats = ds.stats;
+      const label = ds.periodTitle;
       const store = state.storeName || 'Stokar';
       const printed = new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
+      const exportProducts = ds.products;
 
       const wb = new ExcelJS.Workbook();
       wb.creator = 'Stokar';
@@ -2887,8 +3867,9 @@
         right: { style: 'thin', color: { argb: 'FFDCE0E8' } }
       };
 
-      // ---- SHEET 1: Rekap Bulanan ----
-      const ws = wb.addWorksheet('Rekap Bulanan', { views: [{ showGridLines: true }] });
+      // ---- SHEET 1: Rekap ----
+      const sheetName = ds.mode === 'daily' ? 'Rekap Harian' : (ds.mode === 'yearly' ? 'Rekap Tahunan' : 'Rekap Bulanan');
+      const ws = wb.addWorksheet(sheetName, { views: [{ showGridLines: true }] });
       ws.columns = [
         { width: 5 },  // A: No
         { width: 28 }, // B: Produk
@@ -2906,7 +3887,7 @@
       // Title Banner (Dark Obsidian + Lime Accent)
       ws.mergeCells('A1:K1');
       const titleCell = ws.getCell('A1');
-      titleCell.value = `${store.toUpperCase()} | REKAP BULANAN`;
+      titleCell.value = `${store.toUpperCase()} | ${ds.reportKindTitle}`;
       titleCell.font = { name: FONT_NAME, size: 15, bold: true, color: { argb: 'FFDDF759' } };
       titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0A0B0E' } };
       titleCell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
@@ -2968,23 +3949,19 @@
 
       // Product Rows (Regular Font, Zebra Fill)
       let rowIdx = 8;
-      if (md.products.length === 0) {
+      if (exportProducts.length === 0) {
         ws.mergeCells(`A${rowIdx}:K${rowIdx}`);
         const emptyCell = ws.getCell(`A${rowIdx}`);
-        emptyCell.value = 'Belum ada produk tercatat pada bulan ini.';
+        emptyCell.value = ds.emptySoldText;
         emptyCell.font = { name: FONT_NAME, size: 10, italic: true, color: { argb: 'FF616778' } };
         emptyCell.alignment = { vertical: 'middle', horizontal: 'center' };
         ws.getRow(rowIdx).height = 24;
         rowIdx++;
       } else {
-        md.products.forEach((p, idx) => {
-          const sisa = Math.max(0, p.stokAwal - p.laku);
-          const totHpp = p.laku * p.stor;
-          const totOmzet = p.laku * p.jual;
-          const totLaba = totOmzet - totHpp;
+        exportProducts.forEach((p, idx) => {
           const row = ws.getRow(rowIdx);
           row.height = 22;
-          const vals = [idx + 1, p.name, p.category || 'Umum', p.stor, p.jual, p.stokAwal, p.laku, sisa, totHpp, totOmzet, totLaba];
+          const vals = [idx + 1, p.name, p.category || 'Umum', p.stor, p.jual, p.stokAwal, p.laku, p.sisa, p.totalStor, p.totalOmzet, p.totalLaba];
           const isAlt = idx % 2 === 1;
 
           vals.forEach((v, colIdx) => {
@@ -2994,7 +3971,7 @@
               name: FONT_NAME,
               size: 10,
               bold: colIdx === 1 || colIdx === 10,
-              color: { argb: colIdx === 10 && totLaba > 0 ? 'FF128231' : 'FF101218' }
+              color: { argb: colIdx === 10 && p.totalLaba > 0 ? 'FF128231' : 'FF101218' }
             };
             if (isAlt) {
               c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF4F5F8' } };
@@ -3010,7 +3987,7 @@
       // Bold TOTAL Row (Soft Lime Highlight)
       const totalRow = ws.getRow(rowIdx);
       totalRow.height = 26;
-      const totVals = ['', `TOTAL (${md.products.length} Produk)`, '', '', '', stats.totalStokAwal, stats.totalLaku, stats.totalSisaStok, stats.totalStor, stats.omzet, stats.marginJual];
+      const totVals = ['', `TOTAL (${exportProducts.length} Produk)`, '', '', '', stats.totalStokAwal, stats.totalLaku, stats.totalSisaStok, stats.totalStor, stats.omzet, stats.marginJual];
       totVals.forEach((v, colIdx) => {
         const c = totalRow.getCell(colIdx + 1);
         c.value = v;
@@ -3023,13 +4000,14 @@
       rowIdx += 2;
 
       // Arus Kas & Ringkasan Laba Bersih Block
+      const labaLabel = ds.mode === 'daily' ? 'LABA BERSIH HARI INI' : (ds.mode === 'yearly' ? 'LABA BERSIH TAHUN INI' : 'LABA BERSIH BULAN INI');
       const summaryItems = [
         ['Omzet Penjualan', stats.omzet, false],
         ['Modal', stats.totalStor, false],
         ['Margin Penjualan', stats.marginJual, false],
         ['Pemasukan Kas Tambahan', stats.cashIn, false],
         ['Pengeluaran Kas Tambahan', -stats.cashOut, false],
-        ['LABA BERSIH BULAN INI', stats.labaBersih, true]
+        [labaLabel, stats.labaBersih, true]
       ];
       for (const [sLabel, sVal, isFinal] of summaryItems) {
         ws.mergeCells(`H${rowIdx}:I${rowIdx}`);
@@ -3080,11 +4058,11 @@
         c.border = thinBorder;
       });
 
-      const txs = [...(md.cashflows || [])].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+      const txs = [...(ds.cashflows || [])].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
       if (txs.length === 0) {
         wsCf.mergeCells('A4:E4');
         const ec = wsCf.getCell('A4');
-        ec.value = 'Belum ada catatan pemasukan atau pengeluaran tambahan bulan ini.';
+        ec.value = 'Belum ada catatan pemasukan atau pengeluaran tambahan pada periode ini.';
         ec.font = { name: FONT_NAME, size: 10, italic: true, color: { argb: 'FF616778' } };
         ec.alignment = { vertical: 'middle', horizontal: 'center' };
         wsCf.getRow(4).height = 24;
@@ -3114,7 +4092,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `Rekap_${safeFileSlug(store)}_${state.activeMonth}.xlsx`;
+      a.download = `Rekap_${safeFileSlug(store)}_${ds.fileSlug}.xlsx`;
       a.click();
       URL.revokeObjectURL(url);
       showToast('File Excel (.xlsx) berhasil diunduh.');
@@ -3150,11 +4128,12 @@
       const { jsPDF } = window.jspdf || {};
       if (!jsPDF) throw new Error('jsPDF tidak tersedia');
 
-      const md = getActiveMonthData();
-      const stats = computeMonthStats(md);
-      const label = formatMonthLabel(state.activeMonth);
+      const ds = buildRecapDataset();
+      const stats = ds.stats;
+      const label = ds.periodTitle;
       const store = state.storeName || 'Stokar';
       const printed = new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
+      const exportProducts = ds.products;
 
       const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
       const pageW = doc.internal.pageSize.getWidth();
@@ -3170,7 +4149,7 @@
       doc.setTextColor(221, 247, 89);
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(8.5);
-      doc.text('STOKAR (CATAT & PROFIT) | LAPORAN REKAP BULANAN', margin + 8, 19);
+      doc.text(`STOKAR (CATAT & PROFIT) | LAPORAN ${ds.reportKindTitle}`, margin + 8, 19);
 
       doc.setTextColor(255, 255, 255);
       doc.setFontSize(15);
@@ -3228,27 +4207,21 @@
       doc.text('Rincian Produk & Penjualan', margin, y);
       y += 3;
 
-      const tableRows = md.products.map((p, idx) => {
-        const sisa = Math.max(0, p.stokAwal - p.laku);
-        const totHpp = p.laku * p.stor;
-        const totOmzet = p.laku * p.jual;
-        const totLaba = totOmzet - totHpp;
-        return [
-          String(idx + 1),
-          p.name,
-          formatRp(p.stor),
-          formatRp(p.jual),
-          String(p.stokAwal),
-          String(p.laku),
-          String(sisa),
-          formatRp(totHpp),
-          formatRp(totOmzet),
-          formatRp(totLaba)
-        ];
-      });
+      const tableRows = exportProducts.map((p, idx) => [
+        String(idx + 1),
+        p.name,
+        formatRp(p.stor),
+        formatRp(p.jual),
+        String(p.stokAwal),
+        String(p.laku),
+        String(p.sisa),
+        formatRp(p.totalStor),
+        formatRp(p.totalOmzet),
+        formatRp(p.totalLaba)
+      ]);
 
       if (tableRows.length === 0) {
-        tableRows.push(['-', 'Belum ada produk tercatat pada bulan ini', '-', '-', '0', '0', '0', 'Rp 0', 'Rp 0', 'Rp 0']);
+        tableRows.push(['-', ds.emptySoldText, '-', '-', '0', '0', '0', 'Rp 0', 'Rp 0', 'Rp 0']);
       }
 
       doc.autoTable({
@@ -3256,7 +4229,7 @@
         margin: { left: margin, right: margin },
         head: [['No', 'Produk', 'Hrg Modal', 'Hrg Jual', 'Awal', 'Laku', 'Sisa', 'Modal', 'Omzet', 'Laba']],
         body: tableRows,
-        foot: [['', `TOTAL (${md.products.length} produk)`, '', '', String(stats.totalStokAwal), String(stats.totalLaku), String(stats.totalSisaStok), formatRp(stats.totalStor), formatRp(stats.omzet), formatRp(stats.marginJual)]],
+        foot: [['', `TOTAL (${exportProducts.length} produk)`, '', '', String(stats.totalStokAwal), String(stats.totalLaku), String(stats.totalSisaStok), formatRp(stats.totalStor), formatRp(stats.omzet), formatRp(stats.marginJual)]],
         theme: 'grid',
         styles: {
           font: 'helvetica',
@@ -3305,6 +4278,7 @@
       doc.setFontSize(10.5);
       doc.text('Ringkasan Transaksi', margin, fy);
 
+      const pdfLabaLabel = ds.mode === 'daily' ? 'LABA BERSIH HARI INI' : (ds.mode === 'yearly' ? 'LABA BERSIH TAHUN INI' : 'LABA BERSIH BULAN INI');
       doc.autoTable({
         startY: fy + 3,
         margin: { left: margin, right: margin },
@@ -3314,7 +4288,7 @@
           ['Margin Penjualan', formatRp(stats.marginJual)],
           ['Pemasukan Kas Tambahan', `+${formatRp(stats.cashIn)}`],
           ['Pengeluaran Kas Tambahan', `-${formatRp(stats.cashOut)}`],
-          ['LABA BERSIH BULAN INI', formatRp(stats.labaBersih)]
+          [pdfLabaLabel, formatRp(stats.labaBersih)]
         ],
         theme: 'grid',
         styles: {
@@ -3349,7 +4323,7 @@
         doc.text(`Halaman ${i} dari ${pageCount}`, pageW - margin, 290, { align: 'right' });
       }
 
-      doc.save(`Rekap_${safeFileSlug(store)}_${state.activeMonth}.pdf`);
+      doc.save(`Rekap_${safeFileSlug(store)}_${ds.fileSlug}.pdf`);
       showToast('File PDF berhasil diunduh.');
     } catch (err) {
       console.error(err);
@@ -3709,9 +4683,21 @@
       const delTx = e.target.closest('[data-del-tx]');
       if (delTx) { requestDeleteCashflow(delTx.dataset.delTx); return; }
 
+      const revertAct = e.target.closest('[data-revert-activity]');
+      if (revertAct) { requestRevertActivity(revertAct.dataset.revertActivity); return; }
+
+      const pickDate = e.target.closest('[data-pick-date]');
+      if (pickDate) {
+        recapDate = pickDate.dataset.pickDate;
+        recapMode = 'daily';
+        renderRecap();
+        return;
+      }
+
       const pickMonth = e.target.closest('[data-pick-month]');
       if (pickMonth) {
         state.activeMonth = pickMonth.dataset.pickMonth;
+        if (recapMode === 'yearly') recapMode = 'monthly';
         renderAll(true);
         return;
       }
@@ -3915,6 +4901,27 @@
         $$('[data-cffilter]').forEach((b) => b.classList.toggle('active', b === btn));
         renderCashflow();
       });
+    });
+
+    $$('[data-recap-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        recapMode = btn.dataset.recapMode || 'monthly';
+        renderRecap();
+      });
+    });
+
+    $('#recapDateInput').addEventListener('change', (e) => {
+      if (e.target.value) {
+        recapDate = e.target.value;
+        renderRecap();
+      }
+    });
+
+    $('#recapYearSelect').addEventListener('change', (e) => {
+      if (e.target.value) {
+        recapYear = e.target.value;
+        renderRecap();
+      }
     });
 
     // Confirm lightweight + / - sold change OR custom confirmation (Tandai Sudah Setor, Hapus Produk/Transaksi/User)

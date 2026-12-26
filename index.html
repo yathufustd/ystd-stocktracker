@@ -16,10 +16,10 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="preconnect" href="https://yerfedvcymqjhywrxcbc.supabase.co" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700;9..40,800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261226a" />
+  <link rel="stylesheet" href="styles.css?v=20261226b" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" defer></script>
-  <script src="config.js?v=20261226a" defer></script>
-  <script src="app.js?v=20261226a" defer></script>
+  <script src="config.js?v=20261226b" defer></script>
+  <script src="app.js?v=20261226b" defer></script>
 </head>
 <body>
   <!-- ================= SCREEN 0: FIRST-TIME 3-SLIDE APP PREVIEW ================= -->
@@ -514,15 +514,16 @@
             </div>
           </div>
 
-          <div class="section-head">
+          <div class="section-head wrap-mobile">
             <div>
-              <h2 class="section-title">Catatan Pemasukan &amp; Pengeluaran Lain</h2>
-              <p class="section-desc">Misalnya: beli plastik kemasan, ongkir, sedekah/operasional, atau modal tambahan.</p>
+              <h2 class="section-title">Riwayat Aktivitas Toko</h2>
+              <p class="section-desc">Semua catatan barang laku, restock, produk, transaksi, dan perubahan penting. Menghapus aktivitas akan mengembalikan data seperti sebelumnya.</p>
             </div>
-            <div class="segmented" role="group" aria-label="Filter transaksi">
+            <div class="segmented" role="group" aria-label="Filter riwayat aktivitas">
               <button type="button" class="seg-btn active" data-cffilter="all">Semua</button>
-              <button type="button" class="seg-btn" data-cffilter="in">Masuk</button>
-              <button type="button" class="seg-btn" data-cffilter="out">Keluar</button>
+              <button type="button" class="seg-btn" data-cffilter="stok">Stok</button>
+              <button type="button" class="seg-btn" data-cffilter="transaksi">Transaksi</button>
+              <button type="button" class="seg-btn" data-cffilter="lainnya">Lainnya</button>
             </div>
           </div>
 
@@ -534,7 +535,7 @@
           <div class="section-head wrap-mobile">
             <div>
               <h1 class="page-title">Rekap</h1>
-              <p class="section-desc">Laporan lengkap per bulan, perbandingan tren, ekspor Excel/PDF, dan tutup buku.</p>
+              <p class="section-desc">Laporan lengkap harian, bulanan, dan tahunan, perbandingan tren, serta ekspor Excel/PDF.</p>
             </div>
             <div class="action-row owner-only">
               <div class="export-menu-wrap" id="exportMenuWrap">
@@ -558,16 +559,32 @@
             </div>
           </div>
 
+          <!-- 3-Period Recap Filter Bar (Harian / Bulanan / Tahunan) -->
+          <div class="recap-filter-bar">
+            <div class="segmented" role="group" aria-label="Filter periode rekap">
+              <button type="button" class="seg-btn" data-recap-mode="daily">Harian</button>
+              <button type="button" class="seg-btn active" data-recap-mode="monthly">Bulanan</button>
+              <button type="button" class="seg-btn" data-recap-mode="yearly">Tahunan</button>
+            </div>
+            <div class="recap-period-picker">
+              <input type="date" id="recapDateInput" class="select-chip recap-date-input hidden" aria-label="Pilih tanggal rekap harian" />
+              <div class="select-wrap hidden" id="recapYearWrap">
+                <select id="recapYearSelect" class="select-chip" aria-label="Pilih tahun rekap tahunan"></select>
+                <svg class="select-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+              </div>
+            </div>
+          </div>
+
           <div class="print-only-header">
-            <h2 id="printTitle">Stokar | Laporan Rekap Bulanan</h2>
+            <h2 id="printTitle">Stokar | Laporan Rekap</h2>
             <p id="printPeriodLabel"></p>
           </div>
 
           <div class="surface-card">
             <div class="card-head-row">
               <div>
-                <h2 class="section-title">Grafik Perbandingan Bulanan</h2>
-                <p class="section-desc">Omzet vs Modal vs Laba Bersih tiap bulan</p>
+                <h2 class="section-title" id="recapChartTitle">Grafik Perbandingan Bulanan</h2>
+                <p class="section-desc" id="recapChartDesc">Omzet vs Modal vs Laba Bersih tiap bulan</p>
               </div>
               <div class="chart-legend">
                 <span><i class="dot lime"></i>Omzet</span>
@@ -585,14 +602,14 @@
             </div>
 
             <div class="surface-card">
-              <h2 class="section-title">Produk Terlaris Bulan Ini</h2>
+              <h2 class="section-title" id="recapTopTitle">Produk Terlaris Bulan Ini</h2>
               <div id="topProductsList" class="top-list"></div>
             </div>
           </div>
 
           <div class="surface-card">
             <h2 class="section-title">Rincian Penjualan &amp; Modal</h2>
-            <p class="section-desc">Daftar produk yang terjual pada bulan terpilih.</p>
+            <p class="section-desc" id="recapTableDesc">Daftar produk yang terjual pada bulan terpilih.</p>
             <div class="table-scroll">
               <table class="stock-table compact-table">
                 <thead>
