@@ -54,6 +54,9 @@
   const ACTIVE_TENANT_KEY_PREFIX = 'stokar_active_tenant_v1_';
   const PENDING_DEL_STORE_KEY = 'stokar_pending_del_store_v1';
   let ownerDeleteState = null; // { tenantId, tenantName, verified }
+  let deleteMonthTimer = null;
+  let deleteMonthCountdown = 0;
+  let deleteMonthUnlockedSig = '';
   const soldSyncTimers = new Map();
   const pendingSoldUpdates = new Map();
   const CACHE_PREFIX = 'stokar_ws_cache_v2_';
@@ -1555,7 +1558,10 @@
 
   // ================= MODALS =================
   function openModal(id) { $(`#${id}`).classList.remove('hidden'); }
-  function closeModal(id) { $(`#${id}`).classList.add('hidden'); }
+  function closeModal(id) {
+    $(`#${id}`).classList.add('hidden');
+    if (id === 'deleteMonthModal') stopDeleteMonthCountdown();
+  }
 
   function openAccountModal() {
     if (isActiveTenantLocked() || !state) {
@@ -1783,6 +1789,175 @@
     $('#newMonthInput').value = nextKey;
     $('#carryOverStock').checked = true;
     openModal('newMonthModal');
+  }
+
+  function stopDeleteMonthCountdown() {
+    if (deleteMonthTimer) {
+      clearInterval(deleteMonthTimer);
+      deleteMonthTimer = null;
+    }
+    deleteMonthCountdown = 0;
+    deleteMonthUnlockedSig = '';
+  }
+
+  function openDeleteMonthModal() {
+    if (!isOwnerRole()) {
+      showToast('Hanya Pemilik toko yang dapat menghapus periode bulan.');
+      return;
+    }
+    const keys = Object.keys(state?.months || {}).sort().reverse();
+    if (keys.length < 2) {
+      showToast('Tidak dapat menghapus satu-satunya periode bulan di toko ini.');
+      return;
+    }
+
+    const sel = $('#delMonthSelect');
+    sel.innerHTML = keys
+      .map((k) => `<option value="${k}" ${k === state.activeMonth ? 'selected' : ''}>${formatMonthLabel(k)}</option>`)
+      .join('');
+
+    refreshDeleteMonthModalUI(true);
+    openModal('deleteMonthModal');
+  }
+
+  function refreshDeleteMonthModalUI(resetInputs = false) {
+    const key = $('#delMonthSelect')?.value;
+    const md = key ? state?.months?.[key] : null;
+    if (!md) return;
+
+    const label = formatMonthLabel(key);
+    const stats = computeMonthStats(md);
+    const actCount = (state?.activities || []).filter((a) => a.month_id === md.id).length;
+    const txCount = (md.cashflows || []).length;
+
+    $('#delMonthExpectedLabel').textContent = label;
+    $('#delMonthConfirmInput').placeholder = `Ketik: ${label}`;
+    $('#delMonthWarningBox').innerHTML = `
+      Anda akan menghapus permanen periode <strong>"${escHtml(label)}"</strong>.
+      Seluruh data di bawah ini akan <strong>hilang selamanya</strong> dan tidak dapat dipulihkan:
+      <div class="del-month-impact-grid">
+        <div class="del-month-impact-item"><span>Produk</span><strong>${stats.productCount} jenis</strong></div>
+        <div class="del-month-impact-item"><span>Transaksi Kas</span><strong>${txCount} catatan</strong></div>
+        <div class="del-month-impact-item"><span>Riwayat Aktivitas</span><strong>${actCount} log</strong></div>
+        <div class="del-month-impact-item"><span>Omzet Tercatat</span><strong>${formatRp(stats.omzet)}</strong></div>
+      </div>
+    `;
+
+    if (resetInputs) {
+      stopDeleteMonthCountdown();
+      $('#delMonthAckCheck').checked = false;
+      $('#delMonthConfirmInput').value = '';
+      const errEl = $('#delMonthError');
+      if (errEl) { errEl.textContent = ''; errEl.classList.add('hidden'); }
+    }
+    evaluateDeleteMonthReady();
+  }
+
+  function evaluateDeleteMonthReady() {
+    const key = $('#delMonthSelect')?.value || '';
+    const expected = key ? formatMonthLabel(key) : '';
+    const ack = Boolean($('#delMonthAckCheck')?.checked);
+    const typed = ($('#delMonthConfirmInput')?.value || '').trim();
+    const okBtn = $('#btnDelMonthConfirmOk');
+    if (!okBtn) return;
+
+    const matches = Boolean(expected) && typed.toLowerCase() === expected.toLowerCase();
+    const sig = `${key}|${expected.toLowerCase()}`;
+
+    if (!ack || !matches) {
+      stopDeleteMonthCountdown();
+      okBtn.disabled = true;
+      okBtn.textContent = 'Hapus Bulan Permanen';
+      return;
+    }
+
+    // Already finished 3s safety wait for this exact selection
+    if (deleteMonthUnlockedSig === sig && deleteMonthCountdown === 0 && !deleteMonthTimer) {
+      okBtn.disabled = false;
+      okBtn.textContent = 'Hapus Bulan Permanen';
+      return;
+    }
+
+    // Countdown already ticking for this selection
+    if (deleteMonthTimer && deleteMonthUnlockedSig === sig) return;
+
+    stopDeleteMonthCountdown();
+    deleteMonthUnlockedSig = sig;
+    deleteMonthCountdown = 3;
+    okBtn.disabled = true;
+    okBtn.textContent = `Tunggu ${deleteMonthCountdown} dtk...`;
+
+    deleteMonthTimer = setInterval(() => {
+      deleteMonthCountdown -= 1;
+      if (deleteMonthCountdown <= 0) {
+        clearInterval(deleteMonthTimer);
+        deleteMonthTimer = null;
+        deleteMonthCountdown = 0;
+        okBtn.disabled = false;
+        okBtn.textContent = 'Hapus Bulan Permanen';
+      } else {
+        okBtn.textContent = `Tunggu ${deleteMonthCountdown} dtk...`;
+      }
+    }, 1000);
+  }
+
+  async function executeDeleteMonth(e) {
+    e.preventDefault();
+    if (!sb || !activeTenant || !isOwnerRole()) return;
+
+    const key = $('#delMonthSelect')?.value;
+    const md = key ? state?.months?.[key] : null;
+    if (!md) return;
+
+    const expected = formatMonthLabel(key);
+    const typed = ($('#delMonthConfirmInput')?.value || '').trim();
+    const ack = Boolean($('#delMonthAckCheck')?.checked);
+    const errEl = $('#delMonthError');
+    if (errEl) errEl.classList.add('hidden');
+
+    if (!ack || typed.toLowerCase() !== expected.toLowerCase() || deleteMonthCountdown > 0 || deleteMonthTimer) {
+      return;
+    }
+
+    const btn = $('#btnDelMonthConfirmOk');
+    btn.disabled = true;
+    btn.textContent = 'Menghapus...';
+
+    flushPendingSoldUpdates();
+    const { error } = await sb.rpc('owner_delete_month', {
+      p_tenant_id: activeTenant.id,
+      p_month_id: md.id,
+      p_confirm_label: typed
+    });
+
+    if (error) {
+      btn.disabled = false;
+      btn.textContent = 'Hapus Bulan Permanen';
+      if (errEl) {
+        errEl.textContent = error.message || 'Gagal menghapus bulan.';
+        errEl.classList.remove('hidden');
+      }
+      return;
+    }
+
+    const deletedMonthId = md.id;
+    delete state.months[key];
+    if (Array.isArray(state.activities)) {
+      state.activities = state.activities.filter((a) => a.month_id !== deletedMonthId);
+    }
+
+    const remainingKeys = Object.keys(state.months).sort();
+    if (state.activeMonth === key && remainingKeys.length > 0) {
+      state.activeMonth = remainingKeys[remainingKeys.length - 1];
+    }
+    if (remainingKeys.length > 0 && !remainingKeys.some((k) => k.startsWith(recapYear + '-'))) {
+      recapYear = state.activeMonth.slice(0, 4);
+    }
+
+    stopDeleteMonthCountdown();
+    closeModal('deleteMonthModal');
+    renderAll(true);
+    showToast(`Periode ${expected} berhasil dihapus permanen.`);
   }
 
   // ================= MUTATIONS (OPTIMISTIC + CLOUD SYNC) =================
@@ -4726,7 +4901,10 @@
       const closeBtn = e.target.closest('[data-close-modal]');
       if (closeBtn) { closeModal(closeBtn.dataset.closeModal); return; }
 
-      if (e.target.classList.contains('modal-backdrop')) e.target.classList.add('hidden');
+      if (e.target.classList.contains('modal-backdrop')) {
+        if (e.target.id === 'deleteMonthModal') stopDeleteMonthCountdown();
+        e.target.classList.add('hidden');
+      }
     });
 
     // Store switcher & create store
@@ -4985,8 +5163,13 @@
     window.addEventListener('online', updateOnlineStatus);
     window.addEventListener('offline', updateOnlineStatus);
 
-    // New Month
+    // New Month & Strict Delete Month
     $('#btnStartNewMonth').addEventListener('click', () => openNewMonthModal());
+    $('#btnDeleteMonth').addEventListener('click', openDeleteMonthModal);
+    $('#delMonthSelect').addEventListener('change', () => refreshDeleteMonthModalUI(true));
+    $('#delMonthAckCheck').addEventListener('change', evaluateDeleteMonthReady);
+    $('#delMonthConfirmInput').addEventListener('input', evaluateDeleteMonthReady);
+    $('#deleteMonthForm').addEventListener('submit', executeDeleteMonth);
     $('#newMonthForm').addEventListener('submit', (e) => {
       e.preventDefault();
       const key = $('#newMonthInput').value;

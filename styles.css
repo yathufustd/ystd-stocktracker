@@ -3815,3 +3815,52 @@ html[data-theme="light"] .intro-bar.active {
   font-size: 0.94rem;
   border-radius: 14px;
 }
+
+/* ================= STRICT DELETE MONTH MODAL ================= */
+.del-month-check {
+  align-items: flex-start;
+  line-height: 1.45;
+  font-size: 0.82rem;
+}
+
+.del-month-check input[type="checkbox"] {
+  margin-top: 2px;
+}
+
+.del-expected-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 7px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+
+.del-month-impact-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.del-month-impact-item {
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
+  border-radius: 10px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.del-month-impact-item span {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.del-month-impact-item strong {
+  font-size: 0.86rem;
+  color: var(--text);
+  font-weight: 800;
+}

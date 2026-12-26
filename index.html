@@ -16,10 +16,10 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="preconnect" href="https://yerfedvcymqjhywrxcbc.supabase.co" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700;9..40,800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261226b" />
+  <link rel="stylesheet" href="styles.css?v=20261226c" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" defer></script>
-  <script src="config.js?v=20261226b" defer></script>
-  <script src="app.js?v=20261226b" defer></script>
+  <script src="config.js?v=20261226c" defer></script>
+  <script src="app.js?v=20261226c" defer></script>
 </head>
 <body>
   <!-- ================= SCREEN 0: FIRST-TIME 3-SLIDE APP PREVIEW ================= -->
@@ -556,6 +556,10 @@
                 </div>
               </div>
               <button class="btn-primary" id="btnStartNewMonth" type="button">Mulai Bulan Baru</button>
+              <button class="btn-danger-ghost" id="btnDeleteMonth" type="button" title="Hapus periode bulan">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
+                <span>Hapus Bulan</span>
+              </button>
             </div>
           </div>
 
@@ -887,6 +891,44 @@
         <div class="modal-actions">
           <button type="button" class="btn-secondary" data-close-modal="newMonthModal">Batal</button>
           <button type="submit" class="btn-primary">Buat Bulan Baru</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Strict Delete Month Modal (3-Layer Confirmation: Impact + Checkbox + Exact Typing + 3s Countdown) -->
+  <div class="modal-backdrop hidden" id="deleteMonthModal" role="dialog" aria-modal="true" aria-labelledby="deleteMonthTitle">
+    <div class="modal-sheet">
+      <div class="modal-head" style="margin-bottom:10px">
+        <h2 id="deleteMonthTitle" style="color:var(--accent-coral)">Hapus Bulan Permanen</h2>
+        <button type="button" class="icon-close" data-close-modal="deleteMonthModal" aria-label="Tutup">&times;</button>
+      </div>
+      <form id="deleteMonthForm" class="modal-form" autocomplete="off">
+        <div class="field">
+          <label for="delMonthSelect">Pilih Periode Bulan yang Akan Dihapus</label>
+          <div class="select-wrap" style="width:100%">
+            <select id="delMonthSelect" class="select-chip" style="width:100%" aria-label="Pilih bulan yang akan dihapus"></select>
+            <svg class="select-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+          </div>
+        </div>
+
+        <div class="danger-box" id="delMonthWarningBox"></div>
+
+        <label class="checkbox-row del-month-check">
+          <input type="checkbox" id="delMonthAckCheck" />
+          <span>Saya paham seluruh produk, catatan transaksi kas, dan riwayat aktivitas bulan ini akan <strong>terhapus permanen</strong> dan tidak dapat dikembalikan.</span>
+        </label>
+
+        <div class="field">
+          <label for="delMonthConfirmInput">Ketik persis <strong id="delMonthExpectedLabel" class="del-expected-pill"></strong> untuk membuka tombol hapus:</label>
+          <input type="text" id="delMonthConfirmInput" placeholder="Ketik nama bulan..." autocomplete="off" required />
+        </div>
+
+        <div id="delMonthError" class="auth-notice hidden" style="margin:0"></div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" data-close-modal="deleteMonthModal">Batal</button>
+          <button type="submit" class="btn-danger-solid" id="btnDelMonthConfirmOk" disabled>Hapus Bulan Permanen</button>
         </div>
       </form>
     </div>
