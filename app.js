@@ -16,7 +16,7 @@
 
   // Batas Paket Free (Lifetime) vs Pro
   const PLAN_LIMITS = {
-    free: { maxProducts: 10, maxMonths: 2, maxUsers: 1, maxStores: 1 },
+    free: { maxProducts: 10, maxMonths: Infinity, maxUsers: 1, maxStores: 1 },
     pro:  { maxProducts: Infinity, maxMonths: Infinity, maxUsers: 3, maxStores: 3 }
   };
 
@@ -969,9 +969,7 @@
       }
 
       const sortedKeys = Object.keys(monthsMap).sort();
-      const visibleKeys = activeTenant.plan === 'pro'
-        ? sortedKeys
-        : sortedKeys.slice(-PLAN_LIMITS.free.maxMonths);
+      const visibleKeys = sortedKeys;
       const trimmedMonths = {};
       for (const k of visibleKeys) trimmedMonths[k] = monthsMap[k];
 
@@ -1766,10 +1764,6 @@
   function openNewMonthModal(prefillKey = '') {
     if (!isOwnerRole()) {
       showToast('Hanya Pemilik toko yang dapat memulai bulan baru.');
-      return;
-    }
-    if (!isProPlan() && Object.keys(state.months).length >= PLAN_LIMITS.free.maxMonths) {
-      openUpgradeModal(`Free terbatas maksimal ${PLAN_LIMITS.free.maxMonths} bulan arsip rekap. Upgrade ke Pro untuk arsip bulanan unlimited.`);
       return;
     }
     let nextKey = prefillKey;
@@ -3144,7 +3138,7 @@
       const prodUsed = md.products.length;
       trialBanner.className = 'trial-strip';
       trialBanner.innerHTML = `
-        <span><strong>Free</strong> | Produk ${prodUsed}/${PLAN_LIMITS.free.maxProducts} | Rekap maks. ${PLAN_LIMITS.free.maxMonths} bln</span>
+        <span><strong>Free</strong> | Produk ${prodUsed}/${PLAN_LIMITS.free.maxProducts}</span>
         <button type="button" class="text-link-btn" data-open-upgrade="1">Upgrade ke Pro</button>
       `;
       trialBanner.classList.remove('hidden');
