@@ -667,12 +667,12 @@
 
   function openUpgradeModal(reason = '') {
     const cfg = window.YSTD_CONFIG || {};
-    const monthly = cfg.PRICING?.monthly || 19000;
-    const yearly = cfg.PRICING?.yearly || 149000;
+    const monthly = cfg.PRICING?.monthly || 14500;
+    const yearly = cfg.PRICING?.yearly || 99000;
     $('#priceMonthlyLabel').textContent = `Rp${monthly.toLocaleString('id-ID')}/bulan`;
-    $('#priceMonthlyDaily').textContent = 'Rp640/hari';
+    $('#priceMonthlyDaily').textContent = 'Rp483/hari';
     $('#priceYearlyLabel').textContent = `Rp${yearly.toLocaleString('id-ID')}/tahun`;
-    $('#priceYearlyDaily').textContent = 'Rp410/hari';
+    $('#priceYearlyDaily').textContent = 'Rp271/hari';
 
     const pro = isProPlan();
     const days = getDaysRemaining();
@@ -700,8 +700,8 @@
     const cfg = window.YSTD_CONFIG || {};
     const cycleEl = document.querySelector('input[name="upgradeCycle"]:checked');
     const isMonthly = cycleEl && cycleEl.value === 'monthly';
-    const monthly = cfg.PRICING?.monthly || 19000;
-    const yearly = cfg.PRICING?.yearly || 149000;
+    const monthly = cfg.PRICING?.monthly || 14500;
+    const yearly = cfg.PRICING?.yearly || 99000;
     const paketText = isMonthly
       ? `Pro Bulanan (Rp${monthly.toLocaleString('id-ID')}/bulan)`
       : `Pro Tahunan (Rp${yearly.toLocaleString('id-ID')}/tahun)`;

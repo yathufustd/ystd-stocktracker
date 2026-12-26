@@ -11,7 +11,7 @@ window.YSTD_CONFIG = {
   UPGRADE_WHATSAPP: '6285183188155',
   UPGRADE_EMAIL: 'yathufustd@gmail.com',
   PRICING: {
-    monthly: 19000,
-    yearly: 149000
+    monthly: 14500,
+    yearly: 99000
   }
 };
