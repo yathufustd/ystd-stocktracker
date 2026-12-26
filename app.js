@@ -14,9 +14,9 @@
     'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
   ];
 
-  // Batas Paket Free vs Pro
+  // Batas Paket Free (Lifetime) vs Pro
   const PLAN_LIMITS = {
-    free: { maxProducts: 10, maxMonths: 2, maxUsers: 1, maxStores: 1, trialDays: 60 },
+    free: { maxProducts: 10, maxMonths: 2, maxUsers: 1, maxStores: 1 },
     pro:  { maxProducts: Infinity, maxMonths: Infinity, maxUsers: 3, maxStores: 3 }
   };
 
@@ -535,16 +535,8 @@
   }
 
   function getEffectiveExpiryForTenant(tenant) {
-    if (!tenant) return null;
-    if (tenant.plan_expires_at) return tenant.plan_expires_at;
-    if (tenant.plan === 'free' && tenant.created_at) {
-      const d = new Date(tenant.created_at);
-      if (!isNaN(d.getTime())) {
-        d.setDate(d.getDate() + PLAN_LIMITS.free.trialDays);
-        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-      }
-    }
-    return null;
+    if (!tenant || tenant.plan !== 'pro') return null;
+    return tenant.plan_expires_at || null;
   }
 
   function getDaysRemainingForTenant(tenant) {
@@ -692,7 +684,7 @@
       box.classList.remove('hidden');
     } else {
       const planText = pro ? 'Pro' : 'Free';
-      const expInfo = days !== null ? ` | Sisa ${Math.max(0, days)} hari` : '';
+      const expInfo = pro && days !== null ? ` | Sisa ${Math.max(0, days)} hari` : (!pro ? ' | Gratis Selamanya' : '');
       box.innerHTML = `<strong>${planText}</strong>${expInfo}`;
       box.classList.remove('hidden');
     }
@@ -772,7 +764,7 @@
 
     $('#expiredTitle').textContent = isSuspended
       ? 'Akses Akun Terkunci'
-      : (isPro ? 'Masa Aktif Pro Berakhir' : 'Masa Trial 60 Hari Berakhir');
+      : 'Masa Aktif Pro Berakhir';
 
     $('#expiredDesc').textContent = isSuspended
       ? `Akses toko "${activeTenant?.name || '-'}" sedang dinonaktifkan. Semua fitur terkunci kecuali menghubungi Admin Helpdesk via WhatsApp.`
@@ -1111,7 +1103,7 @@
     const isFirstPersonal = ownedCount === 0;
     $('#createStoreModalTitle').textContent = isFirstPersonal ? 'Buka Toko Pribadi' : 'Buka Toko Baru';
     $('#createStoreModalDesc').textContent = isFirstPersonal
-      ? 'Buat ruang toko pribadi Anda sendiri (Gratis trial 60 hari). Anda tetap bisa berpindah ke toko Owner kapan saja.'
+      ? 'Buat ruang toko pribadi Anda sendiri (Gratis selamanya). Anda tetap bisa berpindah ke toko Owner kapan saja.'
       : `Sebagai pengguna Paket Pro, Anda dapat mengelola hingga ${PLAN_LIMITS.pro.maxStores} toko pribadi (${ownedCount}/${PLAN_LIMITS.pro.maxStores} terpakai) dan berpindah toko kapan saja.`;
     $('#btnCreateStoreSubmit').textContent = isFirstPersonal ? 'Buka Toko Pribadi' : 'Buat Toko Baru';
     $('#newStoreNameInput').value = '';
@@ -3146,15 +3138,13 @@
     setSmartRp($('#kpiTotalStor'), stats.totalStor);
     $('#kpiKasSaldo').textContent = 'Modal';
 
-    // 3. Trial / Plan Banner on Dashboard (only shown to Owner on Free)
+    // 3. Plan Banner on Dashboard (only shown to Owner on Free)
     const trialBanner = $('#trialBanner');
     if (!isProPlan() && activeTenant && isOwnerRole()) {
-      const days = getDaysRemaining();
-      const daysText = days !== null ? `Sisa <strong>${Math.max(0, days)} hari</strong> trial` : 'Trial 60 hari';
       const prodUsed = md.products.length;
-      trialBanner.className = 'trial-strip' + (days !== null && days <= 7 ? ' warning' : '');
+      trialBanner.className = 'trial-strip';
       trialBanner.innerHTML = `
-        <span><strong>Free</strong> | ${daysText} | Produk ${prodUsed}/${PLAN_LIMITS.free.maxProducts} | Rekap maks. ${PLAN_LIMITS.free.maxMonths} bln</span>
+        <span><strong>Free</strong> | Produk ${prodUsed}/${PLAN_LIMITS.free.maxProducts} | Rekap maks. ${PLAN_LIMITS.free.maxMonths} bln</span>
         <button type="button" class="text-link-btn" data-open-upgrade="1">Upgrade ke Pro</button>
       `;
       trialBanner.classList.remove('hidden');
