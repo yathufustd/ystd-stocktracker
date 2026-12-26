@@ -16,10 +16,10 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="preconnect" href="https://yerfedvcymqjhywrxcbc.supabase.co" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700;9..40,800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261226m" />
+  <link rel="stylesheet" href="styles.css?v=20261226n" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" defer></script>
-  <script src="config.js?v=20261226m" defer></script>
-  <script src="app.js?v=20261226m" defer></script>
+  <script src="config.js?v=20261226n" defer></script>
+  <script src="app.js?v=20261226n" defer></script>
 </head>
 <body>
   <!-- ================= SCREEN 0: FIRST-TIME 3-SLIDE APP PREVIEW ================= -->
@@ -881,8 +881,23 @@
           <strong>Stok Akhir</strong> bulan ini akan otomatis menjadi <strong>Stok Awal</strong> di bulan baru!
         </p>
         <div class="field">
-          <label for="newMonthInput">Pilih Bulan &amp; Tahun Baru</label>
-          <input type="month" id="newMonthInput" required />
+          <div class="cal-picker-label-row">
+            <label>Pilih Bulan &amp; Tahun Baru</label>
+            <span class="cal-selected-badge" id="newMonthSelectedLabel">-</span>
+          </div>
+          <input type="hidden" id="newMonthInput" required />
+          <div class="month-cal-picker" id="newMonthCalPicker">
+            <div class="month-cal-year-bar">
+              <button type="button" class="mini-icon-btn" id="btnNewMonthPrevYear" aria-label="Tahun sebelumnya">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+              </button>
+              <strong id="newMonthYearDisplay" class="month-cal-year">2026</strong>
+              <button type="button" class="mini-icon-btn" id="btnNewMonthNextYear" aria-label="Tahun berikutnya">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+              </button>
+            </div>
+            <div class="month-cal-grid" id="newMonthGrid"></div>
+          </div>
         </div>
         <label class="checkbox-row">
           <input type="checkbox" id="carryOverStock" checked />

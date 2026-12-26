@@ -57,6 +57,8 @@
   let deleteMonthTimer = null;
   let deleteMonthCountdown = 0;
   let deleteMonthUnlockedSig = '';
+  let newMonthPickerYear = new Date().getFullYear();
+  let newMonthPickerSelected = currentMonthKey();
   let awaitingPaymentRefresh = false;
   let sharedRealtimeChannel = null;
   let sharedRealtimeTenantId = null;
@@ -1977,6 +1979,34 @@
     setTimeout(() => $('#cashAmount').focus(), 40);
   }
 
+  const MONTH_SHORT_NAMES = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
+    'Jul', 'Agt', 'Sep', 'Okt', 'Nov', 'Des'
+  ];
+
+  function renderNewMonthCalendar() {
+    const yearEl = $('#newMonthYearDisplay');
+    const gridEl = $('#newMonthGrid');
+    const badgeEl = $('#newMonthSelectedLabel');
+    const hiddenEl = $('#newMonthInput');
+    if (!gridEl) return;
+
+    if (yearEl) yearEl.textContent = String(newMonthPickerYear);
+    if (hiddenEl) hiddenEl.value = newMonthPickerSelected;
+    if (badgeEl) {
+      const exists = Boolean(state?.months?.[newMonthPickerSelected]);
+      badgeEl.textContent = formatMonthLabel(newMonthPickerSelected) + (exists ? ' (Sudah ada)' : '');
+    }
+
+    gridEl.innerHTML = MONTH_SHORT_NAMES.map((shortName, idx) => {
+      const mStr = String(idx + 1).padStart(2, '0');
+      const key = `${newMonthPickerYear}-${mStr}`;
+      const isSelected = key === newMonthPickerSelected;
+      const exists = Boolean(state?.months?.[key]);
+      return `<button type="button" class="month-cal-btn${isSelected ? ' active' : ''}${exists ? ' exists' : ''}" data-pick-new-month="${key}" title="${formatMonthLabel(key)}${exists ? ' (sudah ada)' : ''}">${shortName}</button>`;
+    }).join('');
+  }
+
   function openNewMonthModal(prefillKey = '') {
     if (!isOwnerRole()) {
       showToast('Hanya Pemilik toko yang dapat memulai bulan baru.');
@@ -1988,7 +2018,9 @@
       const nextDate = new Date(y, m, 1);
       nextKey = `${nextDate.getFullYear()}-${String(nextDate.getMonth() + 1).padStart(2, '0')}`;
     }
-    $('#newMonthInput').value = nextKey;
+    newMonthPickerSelected = nextKey;
+    newMonthPickerYear = parseInt(nextKey.split('-')[0], 10) || new Date().getFullYear();
+    renderNewMonthCalendar();
     $('#carryOverStock').checked = true;
     openModal('newMonthModal');
   }
@@ -5089,6 +5121,13 @@
         return;
       }
 
+      const pickNewMonth = e.target.closest('[data-pick-new-month]');
+      if (pickNewMonth) {
+        newMonthPickerSelected = pickNewMonth.dataset.pickNewMonth;
+        renderNewMonthCalendar();
+        return;
+      }
+
       const removeStaff = e.target.closest('[data-remove-staff]');
       if (removeStaff) {
         const uidToRemove = removeStaff.dataset.removeStaff;
@@ -5399,6 +5438,18 @@
 
     // New Month & Strict Delete Month
     $('#btnStartNewMonth').addEventListener('click', () => openNewMonthModal());
+    $('#btnNewMonthPrevYear').addEventListener('click', () => {
+      if (newMonthPickerYear > 2020) {
+        newMonthPickerYear -= 1;
+        renderNewMonthCalendar();
+      }
+    });
+    $('#btnNewMonthNextYear').addEventListener('click', () => {
+      if (newMonthPickerYear < 2040) {
+        newMonthPickerYear += 1;
+        renderNewMonthCalendar();
+      }
+    });
     $('#btnDeleteMonth').addEventListener('click', openDeleteMonthModal);
     $('#delMonthSelect').addEventListener('change', () => refreshDeleteMonthModalUI(true));
     $('#delMonthAckCheck').addEventListener('change', evaluateDeleteMonthReady);

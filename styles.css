@@ -3912,3 +3912,104 @@ html[data-theme="light"] .intro-bar.active {
   color: var(--text);
   word-break: break-all;
 }
+
+/* ================= VISUAL YEAR & MONTH CALENDAR PICKER ================= */
+.cal-picker-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cal-selected-badge {
+  font-size: 0.78rem;
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent-lime) 30%, var(--surface-2));
+  color: var(--text);
+}
+
+.month-cal-picker {
+  background: var(--surface-2);
+  border-radius: 16px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.month-cal-year-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.month-cal-year-bar .mini-icon-btn {
+  width: 34px;
+  height: 34px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.month-cal-year {
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+
+.month-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.month-cal-btn {
+  position: relative;
+  height: 40px;
+  border-radius: 11px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-weight: 700;
+  font-size: 0.82rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
+}
+
+.month-cal-btn:hover {
+  border-color: var(--border-strong);
+}
+
+.month-cal-btn:active {
+  transform: scale(0.96);
+}
+
+.month-cal-btn.active {
+  background: var(--accent-lime);
+  color: var(--ink-on-accent);
+  border-color: transparent;
+  font-weight: 800;
+}
+
+.month-cal-btn.exists::after {
+  content: '';
+  position: absolute;
+  bottom: 5px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 14px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--accent-teal);
+}
+
+.month-cal-btn.active.exists::after {
+  background: var(--ink-on-accent);
+  opacity: 0.45;
+}
