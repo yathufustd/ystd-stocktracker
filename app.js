@@ -1026,6 +1026,15 @@
     // Cloud indicator removed per user preference
   }
 
+  function prepareOnboardingScreen() {
+    const defaultName = (currentUser?.user_metadata?.full_name || currentUser?.user_metadata?.name || '').trim();
+    const userInp = $('#onboardUserName');
+    const storeInp = $('#onboardStoreName');
+    if (userInp) userInp.value = defaultName;
+    if (storeInp) storeInp.value = '';
+    showScreen('onboardingScreen');
+  }
+
   function setAuthNotice(msg, isSuccess = false) {
     const el = $('#authNotice');
     if (!msg) {
@@ -1098,11 +1107,7 @@
           showScreen('inviteScreen');
           return;
         }
-        const suggested = currentUser.user_metadata?.full_name
-          ? `Toko ${currentUser.user_metadata.full_name.split(' ')[0]}`
-          : '';
-        $('#onboardStoreName').value = suggested;
-        showScreen('onboardingScreen');
+        prepareOnboardingScreen();
         return;
       }
 
@@ -1238,8 +1243,9 @@
     }
   }
 
-  async function bootstrapNewTenant(storeName, fromCreateModal = false) {
+  async function bootstrapNewTenant(storeName, fromCreateModal = false, ownerName = '') {
     const cleanName = String(storeName || '').trim();
+    const cleanOwnerName = String(ownerName || '').trim();
     if (!cleanName) return;
 
     const ownedCount = getOwnedMemberships().length;
@@ -1256,6 +1262,25 @@
 
     setLoading(true, 'Menyiapkan ruang toko Anda...');
     try {
+      // 0. Save owner display name if provided during onboarding
+      if (cleanOwnerName && currentUser) {
+        const curFullName = (currentUser.user_metadata?.full_name || '').trim();
+        if (cleanOwnerName !== curFullName) {
+          const { data: uData } = await sb.auth.updateUser({
+            data: { full_name: cleanOwnerName, name: cleanOwnerName }
+          });
+          if (uData?.user) {
+            currentUser = uData.user;
+          } else {
+            currentUser.user_metadata = {
+              ...(currentUser.user_metadata || {}),
+              full_name: cleanOwnerName,
+              name: cleanOwnerName
+            };
+          }
+        }
+      }
+
       // 1. Insert tenant (Postgres trigger automatically sets Free 60d for 1st owned store or Pro for 2nd+ owned store)
       const { data: tenant, error: tErr } = await sb
         .from('tenants')
@@ -1606,11 +1631,7 @@
             renderInviteScreen();
             showScreen('inviteScreen');
           } else {
-            const suggested = currentUser?.user_metadata?.full_name
-              ? `Toko ${currentUser.user_metadata.full_name.split(' ')[0]}`
-              : '';
-            $('#onboardStoreName').value = suggested;
-            showScreen('onboardingScreen');
+            prepareOnboardingScreen();
           }
         } else {
           saveWorkspaceCache();
@@ -5521,18 +5542,14 @@
     $('#emailAuthForm').addEventListener('submit', handleEmailAuth);
     $('#onboardingForm').addEventListener('submit', (e) => {
       e.preventDefault();
-      const name = $('#onboardStoreName').value.trim();
-      if (!name) return;
-      bootstrapNewTenant(name);
+      const ownerName = ($('#onboardUserName')?.value || '').trim();
+      const storeName = ($('#onboardStoreName')?.value || '').trim();
+      if (!ownerName || !storeName) return;
+      bootstrapNewTenant(storeName, false, ownerName);
     });
-    $('#btnOnboardLogout').addEventListener('click', requestLogout);
     $('#btnInviteLogout').addEventListener('click', requestLogout);
     $('#btnInviteOpenPersonal').addEventListener('click', () => {
-      const suggested = currentUser?.user_metadata?.full_name
-        ? `Toko ${currentUser.user_metadata.full_name.split(' ')[0]}`
-        : '';
-      $('#onboardStoreName').value = suggested;
-      showScreen('onboardingScreen');
+      prepareOnboardingScreen();
     });
 
     // Account & Pengaturan modal
