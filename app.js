@@ -67,7 +67,7 @@
   let sharedSyncDebounceTimer = null;
   const soldSyncTimers = new Map();
   const pendingSoldUpdates = new Map();
-  const CACHE_PREFIX = 'stokar_ws_cache_v2_';
+  const CACHE_PREFIX = 'stokar_ws_cache_v3_';
 
   function formatDateID(iso) {
     if (!iso) return '-';
@@ -254,7 +254,7 @@
     try {
       const [monthsRes, productsRes, cashRes, actRes] = await Promise.all([
         sb.from('months').select('id, month_key, stor_paid, stor_paid_at').eq('tenant_id', tid).order('month_key', { ascending: true }),
-        sb.from('products').select('id, month_id, name, category, harga_stor, harga_jual, stok_awal, barang_laku, sort_order').eq('tenant_id', tid).order('sort_order', { ascending: true }).order('created_at', { ascending: true }),
+        sb.from('products').select('id, month_id, name, category, harga_stor, harga_jual, stok_awal, barang_laku, omzet_terkunci, modal_terkunci, sort_order').eq('tenant_id', tid).order('sort_order', { ascending: true }).order('created_at', { ascending: true }),
         sb.from('cashflows').select('id, month_id, type, amount, description, tx_date').eq('tenant_id', tid).order('tx_date', { ascending: false }),
         sb.from('activity_logs')
           .select('id, month_id, action_type, category, target_id, title, detail, amount_delta, qty_delta, before_data, after_data, actor_id, actor_email, actor_name, actor_role, tx_date, created_at')
@@ -283,6 +283,7 @@
       for (const p of (productsRes.data || [])) {
         const mk = idToKey[p.month_id];
         if (!mk) continue;
+        const lakuVal = Math.max(0, Number(p.barang_laku) || 0);
         monthsMap[mk].products.push({
           id: p.id,
           name: p.name,
@@ -290,7 +291,9 @@
           stor: p.harga_stor,
           jual: p.harga_jual,
           stokAwal: p.stok_awal,
-          laku: p.barang_laku,
+          laku: lakuVal,
+          omzetTerkunci: p.omzet_terkunci ?? (lakuVal * (Number(p.harga_jual) || 0)),
+          modalTerkunci: p.modal_terkunci ?? (lakuVal * (Number(p.harga_stor) || 0)),
           sortOrder: p.sort_order || 0
         });
       }
@@ -382,11 +385,19 @@
     if (!sb || !activeTenant || pendingSoldUpdates.size === 0) return;
     const entries = [...pendingSoldUpdates.entries()];
     pendingSoldUpdates.clear();
-    for (const [productId, lakuVal] of entries) {
+    for (const [productId, payload] of entries) {
       clearTimeout(soldSyncTimers.get(productId));
       soldSyncTimers.delete(productId);
+      const upd = (payload && typeof payload === 'object')
+        ? {
+            barang_laku: payload.laku,
+            omzet_terkunci: payload.omzetTerkunci,
+            modal_terkunci: payload.modalTerkunci,
+            updated_at: new Date().toISOString()
+          }
+        : { barang_laku: payload, updated_at: new Date().toISOString() };
       sb.from('products')
-        .update({ barang_laku: lakuVal, updated_at: new Date().toISOString() })
+        .update(upd)
         .eq('id', productId)
         .eq('tenant_id', activeTenant.id)
         .then(() => {});
@@ -1117,7 +1128,7 @@
       // 2. Load months, products, cashflows, and activity logs in parallel (narrow columns for faster mobile payload)
       const [monthsRes, productsRes, cashRes, actRes] = await Promise.all([
         sb.from('months').select('id, month_key, stor_paid, stor_paid_at').eq('tenant_id', activeTenant.id).order('month_key', { ascending: true }),
-        sb.from('products').select('id, month_id, name, category, harga_stor, harga_jual, stok_awal, barang_laku, sort_order').eq('tenant_id', activeTenant.id).order('sort_order', { ascending: true }).order('created_at', { ascending: true }),
+        sb.from('products').select('id, month_id, name, category, harga_stor, harga_jual, stok_awal, barang_laku, omzet_terkunci, modal_terkunci, sort_order').eq('tenant_id', activeTenant.id).order('sort_order', { ascending: true }).order('created_at', { ascending: true }),
         sb.from('cashflows').select('id, month_id, type, amount, description, tx_date').eq('tenant_id', activeTenant.id).order('tx_date', { ascending: false }),
         sb.from('activity_logs')
           .select('id, month_id, action_type, category, target_id, title, detail, amount_delta, qty_delta, before_data, after_data, actor_id, actor_email, actor_name, actor_role, tx_date, created_at')
@@ -1158,6 +1169,7 @@
       for (const p of (productsRes.data || [])) {
         const mk = idToKey[p.month_id];
         if (!mk) continue;
+        const lakuVal = Math.max(0, Number(p.barang_laku) || 0);
         monthsMap[mk].products.push({
           id: p.id,
           name: p.name,
@@ -1165,7 +1177,9 @@
           stor: p.harga_stor,
           jual: p.harga_jual,
           stokAwal: p.stok_awal,
-          laku: p.barang_laku,
+          laku: lakuVal,
+          omzetTerkunci: p.omzet_terkunci ?? (lakuVal * (Number(p.harga_jual) || 0)),
+          modalTerkunci: p.modal_terkunci ?? (lakuVal * (Number(p.harga_stor) || 0)),
           sortOrder: p.sort_order || 0
         });
       }
@@ -1615,6 +1629,101 @@
     return state.months[state.activeMonth] || null;
   }
 
+  function getProductLockedTotals(p) {
+    if (!p) return { totalOmzet: 0, totalStor: 0, totalLaba: 0, hasPriceHistory: false };
+    const laku = Math.max(0, Number(p.laku) || 0);
+    const jual = Math.max(0, Number(p.jual) || 0);
+    const stor = Math.max(0, Number(p.stor) || 0);
+    if (laku <= 0) {
+      return { totalOmzet: 0, totalStor: 0, totalLaba: 0, hasPriceHistory: false };
+    }
+    const fallbackOmzet = laku * jual;
+    const fallbackStor = laku * stor;
+    const totalOmzet = (p.omzetTerkunci !== undefined && p.omzetTerkunci !== null)
+      ? Math.max(0, Math.round(Number(p.omzetTerkunci) || 0))
+      : fallbackOmzet;
+    const totalStor = (p.modalTerkunci !== undefined && p.modalTerkunci !== null)
+      ? Math.max(0, Math.round(Number(p.modalTerkunci) || 0))
+      : fallbackStor;
+    const totalLaba = totalOmzet - totalStor;
+    const hasPriceHistory = (totalOmzet !== fallbackOmzet) || (totalStor !== fallbackStor);
+    return { totalOmzet, totalStor, totalLaba, hasPriceHistory };
+  }
+
+  function computeSaleReductionDeltas(monthId, p, removeQty) {
+    const curLaku = Math.max(0, Number(p?.laku) || 0);
+    const { totalOmzet, totalStor } = getProductLockedTotals(p);
+    const qtyToRemove = Math.max(0, Math.min(curLaku, Math.round(Number(removeQty) || 0)));
+    if (qtyToRemove <= 0 || curLaku <= 0) return { reduceOmzet: 0, reduceModal: 0 };
+    if (qtyToRemove >= curLaku) return { reduceOmzet: totalOmzet, reduceModal: totalStor };
+
+    const prodActs = (state?.activities || []).filter(
+      (a) => a.month_id === monthId && a.target_id === p.id && (a.action_type === 'sale_add' || a.action_type === 'sale_sub')
+    );
+
+    // Replay chronological sale lots (oldest -> newest) so reducing laku unwinds the newest price lots first (LIFO)
+    const lots = [];
+    for (let i = prodActs.length - 1; i >= 0; i--) {
+      const act = prodActs[i];
+      const dq = Math.round(Number(act.qty_delta) || 0);
+      if (dq > 0) {
+        const snap = act.after_data || act.before_data || {};
+        const fallbackUnitJual = act.amount_delta ? (Number(act.amount_delta) / dq) : p.jual;
+        const unitJual = Math.max(0, Number(snap.snapUnitJual ?? snap.jual ?? fallbackUnitJual ?? 0));
+        const unitStor = Math.max(0, Number(snap.snapUnitStor ?? snap.stor ?? p.stor ?? 0));
+        lots.push({ qty: dq, unitJual, unitStor });
+      } else if (dq < 0) {
+        let toPop = Math.abs(dq);
+        while (toPop > 0 && lots.length > 0) {
+          const top = lots[lots.length - 1];
+          const take = Math.min(top.qty, toPop);
+          top.qty -= take;
+          toPop -= take;
+          if (top.qty <= 0) lots.pop();
+        }
+      }
+    }
+
+    let totalLotQty = lots.reduce((s, l) => s + l.qty, 0);
+    while (totalLotQty > curLaku && lots.length > 0) {
+      const oldest = lots[0];
+      const drop = Math.min(oldest.qty, totalLotQty - curLaku);
+      oldest.qty -= drop;
+      totalLotQty -= drop;
+      if (oldest.qty <= 0) lots.shift();
+    }
+
+    const allLotsOmzet = lots.reduce((s, l) => s + l.qty * l.unitJual, 0);
+    const allLotsStor = lots.reduce((s, l) => s + l.qty * l.unitStor, 0);
+
+    let rem = qtyToRemove;
+    let reduceOmzet = 0;
+    let reduceModal = 0;
+
+    while (rem > 0 && lots.length > 0) {
+      const newest = lots[lots.length - 1];
+      const take = Math.min(newest.qty, rem);
+      reduceOmzet += take * newest.unitJual;
+      reduceModal += take * newest.unitStor;
+      newest.qty -= take;
+      rem -= take;
+      if (newest.qty <= 0) lots.pop();
+    }
+
+    if (rem > 0) {
+      const unloggedQty = Math.max(1, curLaku - totalLotQty);
+      const unloggedOmzet = Math.max(0, totalOmzet - allLotsOmzet);
+      const unloggedStor = Math.max(0, totalStor - allLotsStor);
+      reduceOmzet += Math.round((unloggedOmzet / unloggedQty) * rem);
+      reduceModal += Math.round((unloggedStor / unloggedQty) * rem);
+    }
+
+    return {
+      reduceOmzet: Math.max(0, Math.min(totalOmzet, Math.round(reduceOmzet))),
+      reduceModal: Math.max(0, Math.min(totalStor, Math.round(reduceModal)))
+    };
+  }
+
   function computeMonthStats(monthData) {
     let omzet = 0, totalStor = 0, totalLaku = 0, totalStokAwal = 0, totalSisaStok = 0;
     let emptyCount = 0, lowCount = 0;
@@ -1623,8 +1732,9 @@
       const awal = Math.max(0, Number(p.stokAwal) || 0);
       const laku = Math.max(0, Number(p.laku) || 0);
       const sisa = Math.max(0, awal - laku);
-      omzet += laku * (Number(p.jual) || 0);
-      totalStor += laku * (Number(p.stor) || 0);
+      const locked = getProductLockedTotals(p);
+      omzet += locked.totalOmzet;
+      totalStor += locked.totalStor;
       totalLaku += laku;
       totalStokAwal += awal;
       totalSisaStok += sisa;
@@ -1875,7 +1985,11 @@
 
   function updateMarginPreview() {
     const diff = parseRpInput($('#prodJual').value) - parseRpInput($('#prodStor').value);
-    $('#prodMarginPreview').innerHTML = `Estimasi laba per item: <strong>${formatRp(diff)}</strong>`;
+    const isEditingSold = Boolean($('#prodId')?.value) && (Number($('#prodLaku')?.value) || 0) > 0;
+    const snapHint = isEditingSold
+      ? `<span style="display:block;font-size:0.74rem;margin-top:3px;opacity:0.82">Snapshot aktif: ubah harga hanya berlaku untuk penjualan berikutnya (omzet &amp; modal lama tetap terkunci).</span>`
+      : '';
+    $('#prodMarginPreview').innerHTML = `Estimasi laba per item: <strong>${formatRp(diff)}</strong>${snapHint}`;
   }
 
   function openRestockModal(productId) {
@@ -2292,21 +2406,66 @@
     const nextLaku = lakuBefore + delta;
     if (nextLaku < 0 || nextLaku > p.stokAwal) return;
 
-    p.laku = nextLaku;
+    const prevLocked = getProductLockedTotals(p);
+    const omzetBefore = prevLocked.totalOmzet;
+    const modalBefore = prevLocked.totalStor;
     const isAdd = delta > 0;
     const absQty = Math.abs(delta);
+    const unitJual = Math.max(0, Number(p.jual) || 0);
+    const unitStor = Math.max(0, Number(p.stor) || 0);
+
+    let deltaOmzet = 0;
+    let deltaModal = 0;
+    if (isAdd) {
+      deltaOmzet = absQty * unitJual;
+      deltaModal = absQty * unitStor;
+    } else {
+      const { reduceOmzet, reduceModal } = computeSaleReductionDeltas(md.id, p, absQty);
+      deltaOmzet = -reduceOmzet;
+      deltaModal = -reduceModal;
+    }
+
+    p.laku = nextLaku;
+    p.omzetTerkunci = nextLaku === 0 ? 0 : Math.max(0, omzetBefore + deltaOmzet);
+    p.modalTerkunci = nextLaku === 0 ? 0 : Math.max(0, modalBefore + deltaModal);
+
     const nextSisa = Math.max(0, p.stokAwal - nextLaku);
+    const priceNote = isAdd ? ` @ ${formatRp(unitJual)}` : '';
     recordActivity({
       monthId: md.id,
       actionType: isAdd ? 'sale_add' : 'sale_sub',
       category: 'stok',
       targetId: p.id,
       title: isAdd ? `Barang Laku: ${p.name}` : `Kurangi Laku: ${p.name}`,
-      detail: `${isAdd ? '+' : '-'}${absQty} pcs (${lakuBefore} jadi ${nextLaku} laku, sisa ${nextSisa})`,
-      amountDelta: delta * (Number(p.jual) || 0),
+      detail: `${isAdd ? '+' : '-'}${absQty} pcs${priceNote} (${lakuBefore} jadi ${nextLaku} laku, sisa ${nextSisa})`,
+      amountDelta: deltaOmzet,
       qtyDelta: delta,
-      beforeData: { productId: p.id, name: p.name, category: p.category, stor: p.stor, jual: p.jual, stokAwal: p.stokAwal, laku: lakuBefore },
-      afterData: { productId: p.id, name: p.name, category: p.category, stor: p.stor, jual: p.jual, stokAwal: p.stokAwal, laku: nextLaku },
+      beforeData: {
+        productId: p.id,
+        name: p.name,
+        category: p.category,
+        stor: unitStor,
+        jual: unitJual,
+        stokAwal: p.stokAwal,
+        laku: lakuBefore,
+        omzetTerkunci: omzetBefore,
+        modalTerkunci: modalBefore
+      },
+      afterData: {
+        productId: p.id,
+        name: p.name,
+        category: p.category,
+        stor: unitStor,
+        jual: unitJual,
+        snapUnitStor: unitStor,
+        snapUnitJual: unitJual,
+        deltaOmzet,
+        deltaModal,
+        stokAwal: p.stokAwal,
+        laku: nextLaku,
+        omzetTerkunci: p.omzetTerkunci,
+        modalTerkunci: p.modalTerkunci
+      },
       txDate: todayISO()
     });
     saveWorkspaceCache();
@@ -2314,13 +2473,28 @@
 
     // Debounced cloud sync per product (200ms) + safe flush on tab hide/close
     setSyncBadge('syncing', 'Menyimpan ke cloud...');
-    pendingSoldUpdates.set(productId, p.laku);
+    pendingSoldUpdates.set(productId, {
+      laku: p.laku,
+      omzetTerkunci: p.omzetTerkunci,
+      modalTerkunci: p.modalTerkunci
+    });
     clearTimeout(soldSyncTimers.get(productId));
     soldSyncTimers.set(productId, setTimeout(async () => {
+      const snapPayload = pendingSoldUpdates.get(productId) || {
+        laku: p.laku,
+        omzetTerkunci: p.omzetTerkunci,
+        modalTerkunci: p.modalTerkunci
+      };
       pendingSoldUpdates.delete(productId);
+      soldSyncTimers.delete(productId);
       const { error } = await sb
         .from('products')
-        .update({ barang_laku: p.laku, updated_at: new Date().toISOString() })
+        .update({
+          barang_laku: snapPayload.laku,
+          omzet_terkunci: snapPayload.omzetTerkunci,
+          modal_terkunci: snapPayload.modalTerkunci,
+          updated_at: new Date().toISOString()
+        })
         .eq('id', productId)
         .eq('tenant_id', activeTenant.id);
       if (error) {
@@ -2348,11 +2522,53 @@
 
     setSyncBadge('syncing', 'Menyimpan ke cloud...');
     if (id) {
+      if (soldSyncTimers.has(id)) {
+        clearTimeout(soldSyncTimers.get(id));
+        soldSyncTimers.delete(id);
+      }
+      pendingSoldUpdates.delete(id);
+
       const ex = md.products.find((p) => p.id === id);
-      const beforeSnap = ex ? { ...ex } : null;
+      const prevLocked = ex ? getProductLockedTotals(ex) : { totalOmzet: 0, totalStor: 0 };
+      const beforeSnap = ex
+        ? { ...ex, omzetTerkunci: prevLocked.totalOmzet, modalTerkunci: prevLocked.totalStor }
+        : null;
+
+      let nextOmzetTerkunci = laku * jual;
+      let nextModalTerkunci = laku * stor;
+      if (beforeSnap) {
+        if (laku === 0) {
+          nextOmzetTerkunci = 0;
+          nextModalTerkunci = 0;
+        } else if (laku === beforeSnap.laku) {
+          // Price Snapshot: changing Harga Modal / Harga Jual preserves locked historical totals
+          nextOmzetTerkunci = prevLocked.totalOmzet;
+          nextModalTerkunci = prevLocked.totalStor;
+        } else if (laku > beforeSnap.laku) {
+          const added = laku - beforeSnap.laku;
+          nextOmzetTerkunci = prevLocked.totalOmzet + added * jual;
+          nextModalTerkunci = prevLocked.totalStor + added * stor;
+        } else {
+          const removedQty = beforeSnap.laku - laku;
+          const { reduceOmzet, reduceModal } = computeSaleReductionDeltas(md.id, beforeSnap, removedQty);
+          nextOmzetTerkunci = Math.max(0, prevLocked.totalOmzet - reduceOmzet);
+          nextModalTerkunci = Math.max(0, prevLocked.totalStor - reduceModal);
+        }
+      }
+
       const { error } = await sb
         .from('products')
-        .update({ name, category, harga_stor: stor, harga_jual: jual, stok_awal: stokAwal, barang_laku: laku, updated_at: new Date().toISOString() })
+        .update({
+          name,
+          category,
+          harga_stor: stor,
+          harga_jual: jual,
+          stok_awal: stokAwal,
+          barang_laku: laku,
+          omzet_terkunci: nextOmzetTerkunci,
+          modal_terkunci: nextModalTerkunci,
+          updated_at: new Date().toISOString()
+        })
         .eq('id', id)
         .eq('tenant_id', activeTenant.id);
       if (error) {
@@ -2360,7 +2576,18 @@
         setSyncBadge('error', 'Gagal sinkronisasi');
         return;
       }
-      if (ex) Object.assign(ex, { name, category, stor, jual, stokAwal, laku });
+      if (ex) {
+        Object.assign(ex, {
+          name,
+          category,
+          stor,
+          jual,
+          stokAwal,
+          laku,
+          omzetTerkunci: nextOmzetTerkunci,
+          modalTerkunci: nextModalTerkunci
+        });
+      }
       const changes = [];
       if (beforeSnap) {
         if (beforeSnap.name !== name) changes.push(`nama`);
@@ -2378,11 +2605,24 @@
         title: `Ubah Produk: ${name}`,
         detail: changes.length ? `Diubah: ${changes.join(', ')}` : 'Data produk diperbarui',
         beforeData: beforeSnap,
-        afterData: { id, name, category, stor, jual, stokAwal, laku, sortOrder: ex?.sortOrder || 0 },
+        afterData: {
+          id,
+          name,
+          category,
+          stor,
+          jual,
+          stokAwal,
+          laku,
+          omzetTerkunci: nextOmzetTerkunci,
+          modalTerkunci: nextModalTerkunci,
+          sortOrder: ex?.sortOrder || 0
+        },
         txDate: todayISO()
       });
       showToast(`"${name}" diperbarui.`);
     } else {
+      const initOmzet = laku * jual;
+      const initModal = laku * stor;
       const { data, error } = await sb
         .from('products')
         .insert({
@@ -2393,6 +2633,8 @@
           harga_jual: jual,
           stok_awal: stokAwal,
           barang_laku: laku,
+          omzet_terkunci: initOmzet,
+          modal_terkunci: initModal,
           sort_order: md.products.length
         })
         .select()
@@ -2407,7 +2649,18 @@
         }
         return;
       }
-      const created = { id: data.id, name, category, stor, jual, stokAwal, laku, sortOrder: data.sort_order };
+      const created = {
+        id: data.id,
+        name,
+        category,
+        stor,
+        jual,
+        stokAwal,
+        laku,
+        omzetTerkunci: data.omzet_terkunci ?? initOmzet,
+        modalTerkunci: data.modal_terkunci ?? initModal,
+        sortOrder: data.sort_order
+      };
       md.products.push(created);
       recordActivity({
         monthId: md.id,
@@ -2455,7 +2708,16 @@
     const idx = md.products.findIndex((item) => item.id === productId);
     if (idx === -1) return;
 
+    if (soldSyncTimers.has(productId)) {
+      clearTimeout(soldSyncTimers.get(productId));
+      soldSyncTimers.delete(productId);
+    }
+    pendingSoldUpdates.delete(productId);
+
     const removed = md.products[idx];
+    const removedLocked = getProductLockedTotals(removed);
+    removed.omzetTerkunci = removedLocked.totalOmzet;
+    removed.modalTerkunci = removedLocked.totalStor;
     md.products.splice(idx, 1);
     lastDeletedProduct = { monthKey: state.activeMonth, monthId: md.id, index: idx, product: removed };
     renderAll();
@@ -2489,6 +2751,7 @@
 
       setSyncBadge('syncing', 'Mengembalikan...');
       const p = target.product;
+      const pLocked = getProductLockedTotals(p);
       const { data, error: insErr } = await sb.from('products').insert({
         tenant_id: activeTenant.id,
         month_id: target.monthId,
@@ -2498,11 +2761,18 @@
         harga_jual: p.jual,
         stok_awal: p.stokAwal,
         barang_laku: p.laku,
+        omzet_terkunci: pLocked.totalOmzet,
+        modal_terkunci: pLocked.totalStor,
         sort_order: p.sortOrder || target.index
       }).select().single();
       setSyncBadge('', 'Tersinkronisasi ke cloud');
       if (!insErr && data) {
-        list.splice(target.index, 0, { ...p, id: data.id });
+        list.splice(target.index, 0, {
+          ...p,
+          id: data.id,
+          omzetTerkunci: data.omzet_terkunci ?? pLocked.totalOmzet,
+          modalTerkunci: data.modal_terkunci ?? pLocked.totalStor
+        });
         renderAll();
         showToast('Produk dikembalikan.');
       }
@@ -2801,6 +3071,8 @@
           harga_jual: p.jual,
           stok_awal: p.stokAwal,
           barang_laku: 0,
+          omzet_terkunci: 0,
+          modal_terkunci: 0,
           sort_order: p.sortOrder
         })))
         .select();
@@ -2815,6 +3087,8 @@
           jual: p.harga_jual,
           stokAwal: p.stok_awal,
           laku: p.barang_laku,
+          omzetTerkunci: p.omzet_terkunci ?? 0,
+          modalTerkunci: p.modal_terkunci ?? 0,
           sortOrder: p.sort_order
         }));
       }
@@ -2951,14 +3225,33 @@
         const pid = act.target_id || b.productId || a.productId;
         const p = md?.products?.find((item) => item.id === pid);
         if (p) {
-          const revertedLaku = Math.max(0, Math.min(p.stokAwal, p.laku - (Number(act.qty_delta) || 0)));
+          const dq = Number(act.qty_delta) || 0;
+          const revertedLaku = Math.max(0, Math.min(p.stokAwal, p.laku - dq));
+          const curLocked = getProductLockedTotals(p);
+          const dOmzet = Math.round(Number(
+            a.deltaOmzet ?? (act.amount_delta !== undefined && act.amount_delta !== null && act.amount_delta !== 0
+              ? act.amount_delta
+              : dq * Number(a.snapUnitJual ?? a.jual ?? b.jual ?? p.jual ?? 0))
+          ) || 0);
+          const dModal = Math.round(Number(
+            a.deltaModal ?? (dq * Number(a.snapUnitStor ?? a.stor ?? b.stor ?? p.stor ?? 0))
+          ) || 0);
+          const revertedOmzet = revertedLaku === 0 ? 0 : Math.max(0, curLocked.totalOmzet - dOmzet);
+          const revertedModal = revertedLaku === 0 ? 0 : Math.max(0, curLocked.totalStor - dModal);
           const { error } = await sb
             .from('products')
-            .update({ barang_laku: revertedLaku, updated_at: new Date().toISOString() })
+            .update({
+              barang_laku: revertedLaku,
+              omzet_terkunci: revertedOmzet,
+              modal_terkunci: revertedModal,
+              updated_at: new Date().toISOString()
+            })
             .eq('id', p.id)
             .eq('tenant_id', activeTenant.id);
           if (error) throw error;
           p.laku = revertedLaku;
+          p.omzetTerkunci = revertedOmzet;
+          p.modalTerkunci = revertedModal;
         }
       } else if (act.action_type === 'restock') {
         const pid = act.target_id || b.productId || a.productId;
@@ -2989,15 +3282,22 @@
         const pid = act.target_id || b.id;
         const p = md?.products?.find((item) => item.id === pid);
         if (pid && b && b.name) {
+          const bLaku = Math.max(0, Number(b.laku) || 0);
+          const bStor = Number(b.stor) || 0;
+          const bJual = Number(b.jual) || 0;
+          const bOmzet = bLaku === 0 ? 0 : Math.max(0, Math.round(Number(b.omzetTerkunci ?? (bLaku * bJual)) || 0));
+          const bModal = bLaku === 0 ? 0 : Math.max(0, Math.round(Number(b.modalTerkunci ?? (bLaku * bStor)) || 0));
           const { error } = await sb
             .from('products')
             .update({
               name: b.name,
               category: b.category || 'Umum',
-              harga_stor: Number(b.stor) || 0,
-              harga_jual: Number(b.jual) || 0,
+              harga_stor: bStor,
+              harga_jual: bJual,
               stok_awal: Math.max(0, Number(b.stokAwal) || 0),
-              barang_laku: Math.max(0, Number(b.laku) || 0),
+              barang_laku: bLaku,
+              omzet_terkunci: bOmzet,
+              modal_terkunci: bModal,
               updated_at: new Date().toISOString()
             })
             .eq('id', pid)
@@ -3007,10 +3307,12 @@
             Object.assign(p, {
               name: b.name,
               category: b.category || 'Umum',
-              stor: Number(b.stor) || 0,
-              jual: Number(b.jual) || 0,
+              stor: bStor,
+              jual: bJual,
               stokAwal: Math.max(0, Number(b.stokAwal) || 0),
-              laku: Math.max(0, Number(b.laku) || 0)
+              laku: bLaku,
+              omzetTerkunci: bOmzet,
+              modalTerkunci: bModal
             });
           }
         }
@@ -3018,15 +3320,22 @@
         const targetMonthId = b.monthId || act.month_id || md?.id;
         const alreadyExists = md?.products?.some((item) => item.id === b.id);
         if (!alreadyExists && targetMonthId && b.name) {
+          const bLaku = Math.max(0, Number(b.laku) || 0);
+          const bStor = Number(b.stor) || 0;
+          const bJual = Number(b.jual) || 0;
+          const bOmzet = bLaku === 0 ? 0 : Math.max(0, Math.round(Number(b.omzetTerkunci ?? (bLaku * bJual)) || 0));
+          const bModal = bLaku === 0 ? 0 : Math.max(0, Math.round(Number(b.modalTerkunci ?? (bLaku * bStor)) || 0));
           const insertPayload = {
             tenant_id: activeTenant.id,
             month_id: targetMonthId,
             name: b.name,
             category: b.category || 'Umum',
-            harga_stor: Number(b.stor) || 0,
-            harga_jual: Number(b.jual) || 0,
+            harga_stor: bStor,
+            harga_jual: bJual,
             stok_awal: Math.max(0, Number(b.stokAwal) || 0),
-            barang_laku: Math.max(0, Number(b.laku) || 0),
+            barang_laku: bLaku,
+            omzet_terkunci: bOmzet,
+            modal_terkunci: bModal,
             sort_order: Number(b.sortOrder) || 0
           };
           if (b.id && /^[0-9a-f-]{36}$/i.test(String(b.id))) insertPayload.id = b.id;
@@ -3041,6 +3350,8 @@
               jual: restored.harga_jual,
               stokAwal: restored.stok_awal,
               laku: restored.barang_laku,
+              omzetTerkunci: restored.omzet_terkunci ?? bOmzet,
+              modalTerkunci: restored.modal_terkunci ?? bModal,
               sortOrder: restored.sort_order || 0
             });
             md.products.sort((x, y) => (x.sortOrder || 0) - (y.sortOrder || 0));
@@ -3509,8 +3820,7 @@
     if (stockViewMode === 'cards') {
       cardsWrap.innerHTML = items.map((p) => {
         const sisa = Math.max(0, p.stokAwal - p.laku);
-        const totalStor = p.laku * p.stor;
-        const laba = p.laku * (p.jual - p.stor);
+        const { totalStor, totalLaba: laba } = getProductLockedTotals(p);
         const pillClass = sisa === 0 ? 'empty' : sisa === 1 ? 'low' : '';
         return `
           <article class="prod-card">
@@ -3560,8 +3870,7 @@
           lastCat = cat;
         }
         const sisa = Math.max(0, p.stokAwal - p.laku);
-        const totalStor = p.laku * p.stor;
-        const laba = p.laku * (p.jual - p.stor);
+        const { totalStor, totalLaba: laba } = getProductLockedTotals(p);
 
         sumAwal += p.stokAwal; sumLaku += p.laku; sumAkhir += sisa; sumStor += totalStor; sumLaba += laba;
 
@@ -3806,25 +4115,34 @@
     }
 
     const byProd = new Map();
-    for (const a of acts) {
+    for (let i = acts.length - 1; i >= 0; i--) {
+      const a = acts[i];
       const snap = a.after_data || a.before_data || {};
       const pid = a.target_id || snap.productId || snap.name || a.id;
       const live = liveProductById.get(pid);
       const name = live?.name || snap.name || a.title.replace(/^(Barang Laku|Kurangi Laku):\s*/i, '');
       const category = live?.category || snap.category || 'Umum';
-      const stor = Number(live?.stor ?? snap.stor ?? 0);
-      const jual = Number(live?.jual ?? snap.jual ?? 0);
+      const dq = Number(a.qty_delta) || 0;
+      const unitStor = Number(snap.snapUnitStor ?? snap.stor ?? live?.stor ?? 0);
+      const unitJual = Number(snap.snapUnitJual ?? snap.jual ?? live?.jual ?? 0);
       const stokAwal = Number(live?.stokAwal ?? snap.stokAwal ?? 0);
       const sisa = live ? Math.max(0, live.stokAwal - live.laku) : Math.max(0, stokAwal - Number(snap.laku || 0));
 
       if (!byProd.has(pid)) {
-        byProd.set(pid, { name, category, stor, jual, stokAwal, laku: 0, sisa, totalStor: 0, totalOmzet: 0, totalLaba: 0 });
+        byProd.set(pid, { name, category, stor: unitStor, jual: unitJual, stokAwal, laku: 0, sisa, totalStor: 0, totalOmzet: 0, totalLaba: 0 });
       }
       const row = byProd.get(pid);
-      const dq = Number(a.qty_delta) || 0;
+      const dOmzet = (a.after_data && a.after_data.deltaOmzet !== undefined)
+        ? Number(a.after_data.deltaOmzet)
+        : (a.amount_delta ? Number(a.amount_delta) : dq * unitJual);
+      const dStor = (a.after_data && a.after_data.deltaModal !== undefined)
+        ? Number(a.after_data.deltaModal)
+        : dq * unitStor;
+      if (unitStor) row.stor = unitStor;
+      if (unitJual) row.jual = unitJual;
       row.laku += dq;
-      row.totalStor += dq * stor;
-      row.totalOmzet += dq * jual;
+      row.totalStor += dStor;
+      row.totalOmzet += dOmzet;
       row.totalLaba = row.totalOmzet - row.totalStor;
     }
 
@@ -3948,8 +4266,7 @@
           const normKey = p.name.trim().toLowerCase();
           const laku = Math.max(0, Number(p.laku) || 0);
           const sisa = Math.max(0, (Number(p.stokAwal) || 0) - laku);
-          const pStor = laku * (Number(p.stor) || 0);
-          const pOmzet = laku * (Number(p.jual) || 0);
+          const { totalStor: pStor, totalOmzet: pOmzet } = getProductLockedTotals(p);
 
           if (!mergedProd.has(normKey)) {
             mergedProd.set(normKey, {
@@ -4018,8 +4335,7 @@
     const label = formatMonthLabel(state.activeMonth);
     const products = md.products.map((p) => {
       const sisa = Math.max(0, p.stokAwal - p.laku);
-      const totalStor = p.laku * p.stor;
-      const totalOmzet = p.laku * p.jual;
+      const { totalStor, totalOmzet, totalLaba } = getProductLockedTotals(p);
       return {
         name: p.name,
         category: p.category || 'Umum',
@@ -4030,7 +4346,7 @@
         sisa,
         totalStor,
         totalOmzet,
-        totalLaba: totalOmzet - totalStor
+        totalLaba
       };
     });
     const soldProducts = products
