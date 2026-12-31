@@ -16,10 +16,10 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="preconnect" href="https://yerfedvcymqjhywrxcbc.supabase.co" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700;9..40,800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261231h" />
+  <link rel="stylesheet" href="styles.css?v=20261231i" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" defer></script>
-  <script src="config.js?v=20261231h" defer></script>
-  <script src="app.js?v=20261231h" defer></script>
+  <script src="config.js?v=20261231i" defer></script>
+  <script src="app.js?v=20261231i" defer></script>
 </head>
 <body>
   <!-- ================= SCREEN 0: FIRST-TIME 3-SLIDE APP PREVIEW ================= -->
@@ -1199,6 +1199,19 @@
   <div id="loadingOverlay" class="loading-overlay">
     <div class="spinner" aria-hidden="true"></div>
     <span id="loadingText">Memuat Stokar...</span>
+  </div>
+
+  <!-- Sale Success Confetti & Dynamic Checkmark Overlay -->
+  <div id="saleSuccessOverlay" class="sale-success-overlay hidden" aria-hidden="true">
+    <div class="sale-confetti-layer" id="saleConfettiLayer"></div>
+    <div class="sale-check-wrap">
+      <div class="sale-check-ring"></div>
+      <div class="sale-check-badge">
+        <svg class="sale-check-svg" viewBox="0 0 52 52" fill="none">
+          <path class="sale-check-path" d="M14 27.5L22.5 36L38.5 18" stroke="currentColor" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </div>
+    </div>
   </div>
 
   <!-- Toast Notification -->

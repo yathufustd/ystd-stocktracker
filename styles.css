@@ -4819,3 +4819,159 @@ html[data-theme="light"] .confirm-price-summary .is-profit {
   opacity: 0.86;
   line-height: 1.35;
 }
+
+/* ================= SALE SUCCESS CONFETTI & CHECKMARK ================= */
+.sale-success-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9990;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  overflow: hidden;
+  background: rgba(10, 11, 14, 0.14);
+  animation: saleOverlayFade 1.35s ease forwards;
+}
+
+html[data-theme="dark"] .sale-success-overlay {
+  background: rgba(0, 0, 0, 0.28);
+}
+
+.sale-confetti-layer {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.sale-confetti-piece {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--w, 9px);
+  height: var(--h, 5px);
+  background: var(--color, #DDF759);
+  border-radius: var(--radius, 2px);
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.3);
+  will-change: transform, opacity;
+  animation: saleConfettiBurst var(--dur, 1.05s) cubic-bezier(0.16, 0.84, 0.34, 1) var(--delay, 0s) forwards;
+}
+
+.sale-check-wrap {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sale-check-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  border: 3px solid var(--accent-green);
+  opacity: 0;
+  animation: saleRingExpand 0.72s cubic-bezier(0.18, 0.82, 0.32, 1) 0.04s forwards;
+}
+
+.sale-check-badge {
+  position: relative;
+  width: 84px;
+  height: 84px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, var(--accent-lime) 0%, var(--accent-green) 100%);
+  color: var(--ink-on-accent);
+  box-shadow: 0 14px 36px rgba(146, 246, 91, 0.42), 0 4px 14px rgba(0, 0, 0, 0.16);
+  transform: scale(0.35);
+  opacity: 0;
+  animation: saleBadgePop 0.5s cubic-bezier(0.22, 1.4, 0.4, 1) forwards;
+}
+
+.sale-check-svg {
+  width: 48px;
+  height: 48px;
+}
+
+.sale-check-path {
+  stroke-dasharray: 44;
+  stroke-dashoffset: 44;
+  animation: saleCheckDraw 0.34s cubic-bezier(0.45, 0, 0.25, 1) 0.2s forwards;
+}
+
+@keyframes saleOverlayFade {
+  0% { opacity: 0; }
+  12% { opacity: 1; }
+  76% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes saleBadgePop {
+  0% {
+    opacity: 0;
+    transform: scale(0.35);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes saleRingExpand {
+  0% {
+    opacity: 0.75;
+    transform: scale(0.86);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.72);
+  }
+}
+
+@keyframes saleCheckDraw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes saleConfettiBurst {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0.5) rotate(0deg);
+  }
+  55% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1) rotate(calc(var(--rot) * 0.65));
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--dx) * 1.18), calc(-50% + var(--dy) + 54px)) scale(0.82) rotate(var(--rot));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sale-confetti-piece,
+  .sale-check-ring {
+    display: none;
+  }
+  .sale-check-badge {
+    animation-duration: 0.01s;
+    opacity: 1;
+    transform: scale(1);
+  }
+  .sale-check-path {
+    animation-duration: 0.01s;
+    stroke-dashoffset: 0;
+  }
+}

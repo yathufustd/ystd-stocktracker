@@ -2978,6 +2978,60 @@
     setTimeout(() => $('#btnConfirmStepOk').focus(), 30);
   }
 
+  let saleSuccessTimer = null;
+
+  function triggerSaleSuccessAnimation() {
+    const overlay = $('#saleSuccessOverlay');
+    const confettiLayer = $('#saleConfettiLayer');
+    if (!overlay || !confettiLayer) return;
+
+    if (saleSuccessTimer) {
+      clearTimeout(saleSuccessTimer);
+      saleSuccessTimer = null;
+    }
+
+    // Reset animations cleanly for back-to-back sales
+    overlay.classList.add('hidden');
+    confettiLayer.innerHTML = '';
+
+    const palette = ['#DDF759', '#92F65B', '#3CD1C1', '#FF7A59', '#FFD166', '#60A5FA'];
+    const count = 26;
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < count; i += 1) {
+      const piece = document.createElement('span');
+      piece.className = 'sale-confetti-piece';
+      const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.28;
+      const dist = 78 + Math.random() * 88;
+      const dx = Math.round(Math.cos(angle) * dist);
+      const dy = Math.round(Math.sin(angle) * dist - 22);
+      const rot = Math.round((Math.random() > 0.5 ? 1 : -1) * (180 + Math.random() * 260));
+      const delay = (Math.random() * 0.08).toFixed(3);
+      const dur = (0.9 + Math.random() * 0.3).toFixed(3);
+      const isDot = i % 4 === 0;
+      piece.style.setProperty('--dx', `${dx}px`);
+      piece.style.setProperty('--dy', `${dy}px`);
+      piece.style.setProperty('--rot', `${rot}deg`);
+      piece.style.setProperty('--delay', `${delay}s`);
+      piece.style.setProperty('--dur', `${dur}s`);
+      piece.style.setProperty('--color', palette[i % palette.length]);
+      piece.style.setProperty('--w', isDot ? '7px' : `${8 + Math.round(Math.random() * 4)}px`);
+      piece.style.setProperty('--h', isDot ? '7px' : `${4 + Math.round(Math.random() * 2)}px`);
+      piece.style.setProperty('--radius', isDot ? '999px' : '2px');
+      frag.appendChild(piece);
+    }
+    confettiLayer.appendChild(frag);
+
+    // Force reflow so CSS keyframe animations restart reliably
+    void overlay.offsetWidth;
+    overlay.classList.remove('hidden');
+
+    saleSuccessTimer = setTimeout(() => {
+      overlay.classList.add('hidden');
+      confettiLayer.innerHTML = '';
+      saleSuccessTimer = null;
+    }, 1360);
+  }
+
   function adjustSold(productId, delta, customUnitJual = null) {
     const md = getActiveMonthData();
     if (!md) return;
@@ -3063,6 +3117,7 @@
     });
     saveWorkspaceCache();
     renderAll();
+    if (isAdd) triggerSaleSuccessAnimation();
 
     // Debounced cloud sync per product (200ms) + safe flush on tab hide/close
     setSyncBadge('syncing', 'Menyimpan ke cloud...');
