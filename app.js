@@ -4275,7 +4275,7 @@
       return `
         <div class="quick-item ${isLocked ? 'is-pro-locked' : ''}" ${isLocked ? `data-locked-prod="${p.id}"` : `data-drag-prod="${p.id}"`}>
           <div class="quick-info">
-            <div class="quick-name" title="${escHtml(p.name)}">${escHtml(p.name)}</div>
+            <div class="quick-name" data-full-name="${escHtml(p.name)}">${escHtml(p.name)}</div>
             <div class="quick-meta">
               <span>Jual ${formatRp(p.jual)}</span>
               ${isLocked
@@ -4411,7 +4411,7 @@
 
         rows.push(`
           <tr class="${isLocked ? 'is-pro-locked' : ''}" ${isLocked ? `data-locked-prod="${p.id}"` : `data-drag-prod="${p.id}"`}>
-            <td><strong>${escHtml(p.name)}</strong> ${isLocked ? `<span class="locked-prod-pill">${lockSvg}<span>Pro</span></span>` : ''}</td>
+            <td class="prod-name-cell"><strong>${escHtml(p.name)}</strong> ${isLocked ? `<span class="locked-prod-pill">${lockSvg}<span>Pro</span></span>` : ''}</td>
             <td class="num">${formatRp(p.stor)}</td>
             <td class="num">${formatRp(p.jual)}</td>
             <td class="num">${p.stokAwal}</td>
@@ -5054,7 +5054,7 @@
         <div class="top-row">
           <span class="top-rank">${i + 1}</span>
           <div class="top-info">
-            <div class="top-name">${escHtml(p.name)}</div>
+            <div class="top-name" data-full-name="${escHtml(p.name)}">${escHtml(p.name)}</div>
             <div class="top-sub">${p.laku} pcs laku | Modal ${formatRp(p.totalStor)}</div>
           </div>
           <strong class="text-green">+${formatRp(p.totalLaba)}</strong>
@@ -5070,7 +5070,7 @@
     } else {
       tbody.innerHTML = soldProducts.map((p) => `
         <tr>
-          <td><strong>${escHtml(p.name)}</strong></td>
+          <td class="prod-name-cell"><strong>${escHtml(p.name)}</strong></td>
           <td class="num">${formatRp(p.stor)}</td>
           <td class="num">${formatRp(p.jual)}</td>
           <td class="num">${p.stokAwal}</td>
@@ -5188,6 +5188,154 @@
     }
   }
 
+  function isElementTextClamped(el) {
+    if (!el) return false;
+    return (el.scrollHeight > el.clientHeight + 1) || (el.scrollWidth > el.clientWidth + 1);
+  }
+
+  let hideFullNameTooltipImmediate = () => {};
+
+  function initFullNamePreviewEngine() {
+    let tipEl = null;
+    let hoverTimer = null;
+    let holdTimer = null;
+    let lingerTimer = null;
+    let activeTarget = null;
+    let holdPointerId = null;
+    let startX = 0;
+    let startY = 0;
+    let showingByHold = false;
+
+    const ensureTipEl = () => {
+      if (tipEl) return tipEl;
+      tipEl = document.createElement('div');
+      tipEl.id = 'fullNameTooltip';
+      tipEl.className = 'fullname-tooltip';
+      tipEl.setAttribute('role', 'tooltip');
+      document.body.appendChild(tipEl);
+      return tipEl;
+    };
+
+    const clearTimers = () => {
+      if (hoverTimer) { clearTimeout(hoverTimer); hoverTimer = null; }
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+      if (lingerTimer) { clearTimeout(lingerTimer); lingerTimer = null; }
+    };
+
+    const hideTip = () => {
+      clearTimers();
+      activeTarget = null;
+      holdPointerId = null;
+      showingByHold = false;
+      if (tipEl) tipEl.classList.remove('visible');
+    };
+    hideFullNameTooltipImmediate = hideTip;
+
+    const showTipFor = (el) => {
+      if (!el || !el.isConnected || !isElementTextClamped(el)) return;
+      const fullText = (el.getAttribute('data-full-name') || el.textContent || '').trim();
+      if (!fullText) return;
+
+      const tip = ensureTipEl();
+      tip.textContent = fullText;
+      tip.style.left = '12px';
+      tip.style.top = '-9999px';
+      tip.classList.add('visible');
+
+      const rect = el.getBoundingClientRect();
+      const tipRect = tip.getBoundingClientRect();
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+
+      let left = rect.left;
+      if (left + tipRect.width > vw - 12) left = vw - tipRect.width - 12;
+      if (left < 12) left = 12;
+
+      let top = rect.top - tipRect.height - 8;
+      if (top < 10) {
+        top = Math.min(vh - tipRect.height - 10, rect.bottom + 8);
+      }
+
+      tip.style.left = `${Math.round(left)}px`;
+      tip.style.top = `${Math.round(top)}px`;
+      activeTarget = el;
+    };
+
+    // Desktop Hover
+    document.addEventListener('pointerover', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      const target = e.target.closest('[data-full-name]');
+      if (!target) return;
+      if (target === activeTarget) return;
+      clearTimers();
+      if (!isElementTextClamped(target)) {
+        if (tipEl) tipEl.classList.remove('visible');
+        activeTarget = null;
+        return;
+      }
+      hoverTimer = setTimeout(() => showTipFor(target), 110);
+    });
+
+    document.addEventListener('pointerout', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      const fromEl = e.target.closest('[data-full-name]');
+      if (!fromEl) return;
+      if (e.relatedTarget && fromEl.contains(e.relatedTarget)) return;
+      hideTip();
+    });
+
+    // Mobile / Touch Hold
+    document.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse') {
+        hideTip();
+        return;
+      }
+      const target = e.target.closest('[data-full-name]');
+      if (!target || !isElementTextClamped(target)) {
+        hideTip();
+        return;
+      }
+      clearTimers();
+      if (tipEl) tipEl.classList.remove('visible');
+      holdPointerId = e.pointerId;
+      startX = e.clientX;
+      startY = e.clientY;
+      showingByHold = false;
+      holdTimer = setTimeout(() => {
+        showingByHold = true;
+        showTipFor(target);
+      }, 210);
+    });
+
+    document.addEventListener('pointermove', (e) => {
+      if (holdPointerId === null || e.pointerId !== holdPointerId) return;
+      if (Math.hypot(e.clientX - startX, e.clientY - startY) > 9) {
+        hideTip();
+      }
+    });
+
+    const endTouchHold = (e) => {
+      if (holdPointerId === null) return;
+      if (e && e.pointerId !== undefined && e.pointerId !== holdPointerId) return;
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+      holdPointerId = null;
+      if (showingByHold) {
+        showingByHold = false;
+        lingerTimer = setTimeout(hideTip, 950);
+      }
+    };
+
+    document.addEventListener('pointerup', endTouchHold);
+    document.addEventListener('pointercancel', hideTip);
+    window.addEventListener('scroll', hideTip, { passive: true, capture: true });
+    document.addEventListener('contextmenu', (e) => {
+      const target = e.target.closest('[data-full-name]');
+      if (target && isElementTextClamped(target)) {
+        e.preventDefault();
+      }
+    });
+  }
+
   function initDragAndDropEngine() {
     let dragCtx = null;
 
@@ -5204,6 +5352,7 @@
 
     const activateDrag = () => {
       if (!dragCtx || dragCtx.active) return;
+      hideFullNameTooltipImmediate();
       dragCtx.active = true;
       dragCtx.el.classList.add('is-dragging');
       document.body.classList.add('dragging-sort');
@@ -5257,10 +5406,15 @@
       const t = e.touches && e.touches[0];
       if (!t) return;
       if (!dragCtx.active) {
-        if (Math.hypot(t.clientX - dragCtx.startX, t.clientY - dragCtx.startY) > 9) {
+        const dist = Math.hypot(t.clientX - dragCtx.startX, t.clientY - dragCtx.startY);
+        if (dragCtx.readyOnMove && dist > 8) {
+          activateDrag();
+        } else if (dist > 9) {
           clearPending();
+          return;
+        } else {
+          return;
         }
-        return;
       }
       e.preventDefault();
       performSwapAt(t.clientX, t.clientY);
@@ -5284,6 +5438,8 @@
 
       clearPending();
       const isTouch = e.pointerType === 'touch' || e.pointerType === 'pen';
+      const clampedNameEl = isTouch ? e.target.closest('[data-full-name]') : null;
+      const holdingClampedName = Boolean(clampedNameEl && isElementTextClamped(clampedNameEl));
       const holdMs = catItem ? (isTouch ? 220 : 170) : (isTouch ? 220 : 0);
 
       dragCtx = {
@@ -5297,8 +5453,16 @@
         startX: e.clientX,
         startY: e.clientY,
         active: false,
+        readyOnMove: false,
         moved: false,
-        timer: holdMs > 0 ? setTimeout(activateDrag, holdMs) : null
+        timer: holdMs > 0 ? setTimeout(() => {
+          if (!dragCtx) return;
+          if (holdingClampedName) {
+            dragCtx.readyOnMove = true;
+          } else {
+            activateDrag();
+          }
+        }, holdMs) : null
       };
 
       if (isTouch) {
@@ -6607,7 +6771,8 @@
       saveCashflowFromForm();
     });
 
-    // Drag & Drop Engine for Products & Categories
+    // Drag & Drop Engine + Full Product Name Hold/Hover Preview
+    initFullNamePreviewEngine();
     initDragAndDropEngine();
 
     // Offline / Online live indicator
