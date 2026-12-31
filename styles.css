@@ -1937,8 +1937,14 @@ html[data-theme="light"] .text-green {
 
 .tx-left {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+
+.tx-body {
+  flex: 1;
   min-width: 0;
 }
 
@@ -1988,24 +1994,27 @@ html[data-theme="dark"] .tx-icon.lime {
 .tx-desc {
   font-weight: 700;
   font-size: 0.9rem;
-  line-height: 1.3;
-  overflow-wrap: anywhere;
+  line-height: 1.35;
+  overflow-wrap: break-word;
   word-break: break-word;
 }
 
 .tx-date {
-  font-size: 0.77rem;
+  font-size: 0.78rem;
   color: var(--text-muted);
   margin-top: 2px;
+  line-height: 1.4;
+  overflow-wrap: break-word;
 }
 
 .act-actor-meta {
-  font-size: 0.69rem;
+  font-size: 0.7rem;
   font-weight: 600;
   color: var(--text-muted);
-  opacity: 0.82;
+  opacity: 0.84;
   margin-top: 3px;
-  word-break: break-word;
+  line-height: 1.38;
+  overflow-wrap: break-word;
 }
 
 .tx-amount.neutral {
@@ -2047,6 +2056,13 @@ html[data-theme="light"] .tx-amount.teal {
   display: flex;
   align-items: center;
   gap: 10px;
+  flex-shrink: 0;
+}
+
+.tx-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   flex-shrink: 0;
 }
 
@@ -4577,4 +4593,42 @@ html[data-theme="dark"] .fullname-tooltip {
 .fullname-tooltip.visible {
   opacity: 1;
   transform: translateY(0);
+}
+
+/* ================= MOBILE ACTIVITY HISTORY CARD LAYOUT ================= */
+@media (max-width: 780px) {
+  .tx-item {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 14px;
+  }
+
+  .tx-left {
+    width: 100%;
+    align-items: flex-start;
+    gap: 11px;
+  }
+
+  .tx-right {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-left: 49px;
+    padding-top: 9px;
+    border-top: 1px dashed var(--border);
+  }
+
+  .tx-actions {
+    margin-left: auto;
+    gap: 7px;
+  }
+}
+
+@media (max-width: 360px) {
+  .tx-right {
+    padding-left: 0;
+  }
 }

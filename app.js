@@ -200,7 +200,7 @@
     if (state.activities.length > 500) state.activities.length = 500;
     saveWorkspaceCache();
 
-    sb.from('activity_logs')
+    const syncPromise = sb.from('activity_logs')
       .insert({
         tenant_id: activeTenant.id,
         month_id: entry.month_id,
@@ -235,6 +235,133 @@
           }
         }
       });
+    Object.defineProperty(entry, '_syncPromise', { value: syncPromise, configurable: true });
+  }
+
+  const ACT_CANCEL_MAP_PREFIX = 'stokar_act_cancel_v1_';
+
+  function readLocalActivityCancelMap(tenantId) {
+    if (!tenantId) return {};
+    try {
+      const raw = localStorage.getItem(ACT_CANCEL_MAP_PREFIX + tenantId);
+      const parsed = raw ? JSON.parse(raw) : null;
+      return (parsed && typeof parsed === 'object') ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+
+  function writeLocalActivityCancelState(tenantId, actId, meta) {
+    if (!tenantId || !actId) return;
+    try {
+      const map = readLocalActivityCancelMap(tenantId);
+      if (meta === null) {
+        delete map[actId];
+      } else {
+        map[actId] = meta;
+      }
+      const keys = Object.keys(map);
+      if (keys.length > 600) {
+        keys
+          .sort((ka, kb) => String(map[ka]?.state_updated_at || '').localeCompare(String(map[kb]?.state_updated_at || '')))
+          .slice(0, keys.length - 600)
+          .forEach((k) => { delete map[k]; });
+      }
+      localStorage.setItem(ACT_CANCEL_MAP_PREFIX + tenantId, JSON.stringify(map));
+    } catch { /* ignore storage quota */ }
+  }
+
+  function isSystemCancelStateRow(row) {
+    if (!row) return false;
+    return row.title === '__ACT_CANCEL_STATE__' || Boolean(row.after_data && row.after_data.__sysCancelState);
+  }
+
+  function normalizeActivityLogs(rawRows, tenantId) {
+    if (!Array.isArray(rawRows)) return [];
+    const cloudMarkers = new Map();
+    const realRows = [];
+
+    for (const row of rawRows) {
+      if (!row) continue;
+      if (isSystemCancelStateRow(row)) {
+        const info = row.after_data || {};
+        const targetId = info.targetActivityId || row.target_id;
+        if (targetId && !cloudMarkers.has(targetId)) {
+          cloudMarkers.set(targetId, {
+            is_cancelled: Boolean(info.is_cancelled),
+            cancelled_at: info.is_cancelled ? (info.cancelled_at || row.created_at || null) : null,
+            cancelled_by_id: info.is_cancelled ? (info.cancelled_by_id || row.actor_id || null) : null,
+            cancelled_by_role: info.is_cancelled ? (info.cancelled_by_role || row.actor_role || 'owner') : null,
+            cancelled_by_name: info.is_cancelled ? (info.cancelled_by_name || row.actor_name || '') : '',
+            cancelled_by_email: info.is_cancelled ? (info.cancelled_by_email || row.actor_email || '') : '',
+            restoredTargetId: info.restoredTargetId || null,
+            state_updated_at: info.state_updated_at || row.created_at || ''
+          });
+        }
+        continue;
+      }
+      realRows.push({ ...row });
+    }
+
+    const localMap = readLocalActivityCancelMap(tenantId);
+    let localDirty = false;
+
+    for (const act of realRows) {
+      const hasNativeCol = Object.prototype.hasOwnProperty.call(act, 'is_cancelled');
+      const marker = cloudMarkers.get(act.id) || null;
+      const local = localMap[act.id] || null;
+
+      let chosen = null;
+      if (marker && local) {
+        const mTime = String(marker.state_updated_at || '');
+        const lTime = String(local.state_updated_at || '');
+        if (mTime >= lTime) {
+          chosen = marker;
+          if (local.is_cancelled !== marker.is_cancelled || lTime !== mTime) {
+            localMap[act.id] = marker;
+            localDirty = true;
+          }
+        } else {
+          chosen = local;
+        }
+      } else if (marker) {
+        if (!hasNativeCol || (!act.is_cancelled && !act.cancelled_at)) {
+          chosen = marker;
+          localMap[act.id] = marker;
+          localDirty = true;
+        }
+      } else if (local) {
+        if (!hasNativeCol) {
+          chosen = local;
+        } else {
+          const nativeTime = String(act.cancelled_at || '');
+          const lTime = String(local.state_updated_at || '');
+          if (!nativeTime || lTime >= nativeTime) {
+            chosen = local;
+          }
+        }
+      }
+
+      if (chosen) {
+        act.is_cancelled = Boolean(chosen.is_cancelled);
+        act.cancelled_at = chosen.is_cancelled ? (chosen.cancelled_at || null) : null;
+        act.cancelled_by_id = chosen.is_cancelled ? (chosen.cancelled_by_id || null) : null;
+        act.cancelled_by_role = chosen.is_cancelled ? (chosen.cancelled_by_role || null) : null;
+        act.cancelled_by_name = chosen.is_cancelled ? (chosen.cancelled_by_name || '') : '';
+        act.cancelled_by_email = chosen.is_cancelled ? (chosen.cancelled_by_email || '') : '';
+        if (chosen.restoredTargetId) {
+          act.target_id = chosen.restoredTargetId;
+        }
+      } else {
+        act.is_cancelled = Boolean(act.is_cancelled);
+      }
+    }
+
+    if (localDirty && tenantId) {
+      try { localStorage.setItem(ACT_CANCEL_MAP_PREFIX + tenantId, JSON.stringify(localMap)); } catch { /* ignore */ }
+    }
+
+    return realRows.slice(0, 500);
   }
 
   function unsubscribeSharedRealtime() {
@@ -299,7 +426,7 @@
           .eq('tenant_id', tid)
           .gte('created_at', eighteenMonthsAgoISO())
           .order('created_at', { ascending: false })
-          .limit(500)
+          .limit(650)
       ]);
 
       if (!activeTenant || activeTenant.id !== tid || !state) return;
@@ -356,10 +483,11 @@
         state.activeMonth = sortedKeys[sortedKeys.length - 1];
       }
       if (!actRes.error && Array.isArray(actRes.data)) {
-        state.activities = actRes.data;
+        state.activities = normalizeActivityLogs(actRes.data, tid);
       }
 
       lastSharedSyncAt = Date.now();
+      saveWorkspaceCache();
       renderAll(false);
       renderMonthSelector();
     } catch {
@@ -1223,7 +1351,7 @@
           .eq('tenant_id', activeTenant.id)
           .gte('created_at', eighteenMonthsAgoISO())
           .order('created_at', { ascending: false })
-          .limit(500)
+          .limit(650)
       ]);
 
       if (monthsRes.error || productsRes.error || cashRes.error) {
@@ -1298,7 +1426,9 @@
         categoryOrder: Array.isArray(activeTenant.category_order) ? activeTenant.category_order : [],
         activeMonth: loadedActiveMonth,
         months: trimmedMonths,
-        activities: (!actRes.error && Array.isArray(actRes.data)) ? actRes.data : []
+        activities: (!actRes.error && Array.isArray(actRes.data))
+          ? normalizeActivityLogs(actRes.data, activeTenant.id)
+          : []
       };
       if (!recapYear || !visibleKeys.some((k) => k.startsWith(recapYear + '-'))) {
         recapYear = loadedActiveMonth.slice(0, 4);
@@ -3549,9 +3679,12 @@
     return `${impact} Baris riwayat tidak hilang, melainkan dicoret dengan status "${statusLabel}" dan tetap bisa dipulihkan kembali.`;
   }
 
-  function requestCancelActivity(actId) {
-    const act = (state?.activities || []).find((a) => a.id === actId);
+  async function requestCancelActivity(actId) {
+    let act = (state?.activities || []).find((a) => a.id === actId);
     if (!act) return;
+    if (String(act.id).startsWith('tmp_') && act._syncPromise) {
+      await act._syncPromise;
+    }
     if (String(act.id).startsWith('tmp_')) {
       showToast('Aktivitas sedang disimpan ke server. Tunggu sebentar lalu coba lagi.');
       return;
@@ -3561,8 +3694,9 @@
       return;
     }
 
+    const resolvedId = act.id;
     pendingStepConfirm = null;
-    pendingCustomConfirm = () => executeToggleCancelActivity(actId, true);
+    pendingCustomConfirm = () => executeToggleCancelActivity(resolvedId, true);
     $('#confirmStepTitle').textContent = 'Batalkan Aktivitas?';
     $('#confirmStepBody').innerHTML = `
       <div class="confirm-prod-name">${escHtml(act.title)}</div>
@@ -3697,10 +3831,13 @@
           sort_order: Number(a.sortOrder) || 0
         };
         if (pid && /^[0-9a-f-]{36}$/i.test(String(pid))) payload.id = pid;
-        const { data: restored, error } = await sb.from('products').insert(payload).select().single();
+        const { data: restored, error } = await sb.from('products').upsert(payload, { onConflict: 'id' }).select().single();
         if (error) throw error;
         if (restored) {
-          md.products.push({
+          act.target_id = restored.id;
+          if (act.after_data && typeof act.after_data === 'object') act.after_data.id = restored.id;
+          const existingIdx = md.products.findIndex((item) => item.id === restored.id);
+          const mappedProd = {
             id: restored.id,
             name: restored.name,
             category: restored.category || 'Umum',
@@ -3712,7 +3849,10 @@
             modalTerkunci: restored.modal_terkunci ?? modVal,
             sortOrder: restored.sort_order || 0,
             lastAccessedAt: nowIso
-          });
+          };
+          if (existingIdx >= 0) md.products[existingIdx] = mappedProd;
+          else md.products.push(mappedProd);
+          md.products.sort((x, y) => (x.sortOrder || 0) - (y.sortOrder || 0));
         }
       }
     } else if (act.action_type === 'product_update') {
@@ -3781,7 +3921,7 @@
             sort_order: Number(b.sortOrder) || 0
           };
           if (pid && /^[0-9a-f-]{36}$/i.test(String(pid))) insertPayload.id = pid;
-          const { data: restored, error } = await sb.from('products').insert(insertPayload).select().single();
+          const { data: restored, error } = await sb.from('products').upsert(insertPayload, { onConflict: 'id' }).select().single();
           if (error) throw error;
           if (md && restored) {
             md.products.push({
@@ -3823,17 +3963,22 @@
           tx_date: a.date || act.tx_date || todayISO()
         };
         if (cid && /^[0-9a-f-]{36}$/i.test(String(cid))) payload.id = cid;
-        const { data: restored, error } = await sb.from('cashflows').insert(payload).select().single();
+        const { data: restored, error } = await sb.from('cashflows').upsert(payload, { onConflict: 'id' }).select().single();
         if (error) throw error;
         if (restored) {
+          act.target_id = restored.id;
+          if (act.after_data && typeof act.after_data === 'object') act.after_data.id = restored.id;
           if (!md.cashflows) md.cashflows = [];
-          md.cashflows.push({
+          const exIdx = md.cashflows.findIndex((t) => t.id === restored.id);
+          const mappedCf = {
             id: restored.id,
             type: restored.type,
             amount: restored.amount,
             desc: restored.description,
             date: restored.tx_date
-          });
+          };
+          if (exIdx >= 0) md.cashflows[exIdx] = mappedCf;
+          else md.cashflows.push(mappedCf);
         }
       }
     } else if (act.action_type === 'cashflow_update') {
@@ -3869,7 +4014,7 @@
             tx_date: b.date || act.tx_date || todayISO()
           };
           if (cid && /^[0-9a-f-]{36}$/i.test(String(cid))) insertPayload.id = cid;
-          const { data: restored, error } = await sb.from('cashflows').insert(insertPayload).select().single();
+          const { data: restored, error } = await sb.from('cashflows').upsert(insertPayload, { onConflict: 'id' }).select().single();
           if (error) throw error;
           if (md && restored) {
             if (!md.cashflows) md.cashflows = [];
@@ -3919,6 +4064,17 @@
 
       if (!rpcErr && rpcRow) {
         Object.assign(act, rpcRow);
+        writeLocalActivityCancelState(activeTenant.id, actId, {
+          is_cancelled: Boolean(rpcRow.is_cancelled),
+          cancelled_at: rpcRow.cancelled_at || null,
+          cancelled_by_id: rpcRow.cancelled_by_id || null,
+          cancelled_by_role: rpcRow.cancelled_by_role || null,
+          cancelled_by_name: rpcRow.cancelled_by_name || '',
+          cancelled_by_email: rpcRow.cancelled_by_email || '',
+          restoredTargetId: rpcRow.target_id || act.target_id || null,
+          state_updated_at: rpcRow.cancelled_at || new Date().toISOString()
+        });
+        saveWorkspaceCache();
         lastSharedSyncAt = 0;
         await refreshSharedStoreData(true);
         renderAll(true);
@@ -3930,7 +4086,7 @@
         throw rpcErr;
       }
 
-      // Client fallback if SQL RPC has not been applied yet
+      // Client + Cloud Event-Sourced Persistence if SQL RPC has not been applied yet
       await applyClientActivityDataEffect(act, Boolean(shouldCancel));
       const actor = getActorMeta();
       const roleVal = isOwnerRole() ? 'owner' : 'staff';
@@ -3942,7 +4098,9 @@
             cancelled_by_id: actor.id,
             cancelled_by_role: roleVal,
             cancelled_by_name: actor.name,
-            cancelled_by_email: actor.email
+            cancelled_by_email: actor.email,
+            restoredTargetId: act.target_id || null,
+            state_updated_at: nowIso
           }
         : {
             is_cancelled: false,
@@ -3950,12 +4108,57 @@
             cancelled_by_id: null,
             cancelled_by_role: null,
             cancelled_by_name: '',
-            cancelled_by_email: ''
+            cancelled_by_email: '',
+            restoredTargetId: act.target_id || null,
+            state_updated_at: nowIso
           };
+
       Object.assign(act, cancelMeta);
-      await sb.from('activity_logs').update(cancelMeta).eq('id', actId).eq('tenant_id', activeTenant.id);
-      setSyncBadge('', 'Tersinkronisasi ke cloud');
+      writeLocalActivityCancelState(activeTenant.id, actId, cancelMeta);
+      saveWorkspaceCache();
+      lastSharedSyncAt = Date.now();
       renderAll(true);
+
+      // Persist cancel/restore state into public.activity_logs so it survives refresh, tab switch & multi-device sync
+      const { data: markerRow, error: markerErr } = await sb
+        .from('activity_logs')
+        .insert({
+          tenant_id: activeTenant.id,
+          month_id: act.month_id || null,
+          action_type: 'stor_paid_toggle',
+          category: 'lainnya',
+          target_id: actId,
+          title: '__ACT_CANCEL_STATE__',
+          detail: shouldCancel ? 'cancelled' : 'restored',
+          amount_delta: 0,
+          qty_delta: 0,
+          before_data: null,
+          after_data: {
+            __sysCancelState: true,
+            targetActivityId: actId,
+            ...cancelMeta
+          },
+          actor_id: actor.id,
+          actor_email: actor.email,
+          actor_name: actor.name,
+          actor_role: roleVal,
+          tx_date: todayISO()
+        })
+        .select('id')
+        .single();
+
+      // Keep DB clean by removing older state markers for this same activity when called by Owner
+      if (!markerErr && markerRow?.id && isOwnerRole()) {
+        sb.from('activity_logs')
+          .delete()
+          .eq('tenant_id', activeTenant.id)
+          .eq('target_id', actId)
+          .eq('title', '__ACT_CANCEL_STATE__')
+          .neq('id', markerRow.id)
+          .then(() => {});
+      }
+
+      setSyncBadge('', 'Tersinkronisasi ke cloud');
       showToast(shouldCancel ? 'Aktivitas dibatalkan (dicoret).' : 'Aktivitas dikembalikan seperti semula.');
     } catch (err) {
       setSyncBadge('error', 'Gagal memproses');
@@ -4027,7 +4230,9 @@
       });
 
       if (!rpcErr) {
+        writeLocalActivityCancelState(activeTenant.id, actId, null);
         state.activities = (state.activities || []).filter((item) => item.id !== actId);
+        saveWorkspaceCache();
         closeModal('deleteActivityModal');
         okBtn.textContent = 'Hapus Permanen';
         lastSharedSyncAt = 0;
@@ -4051,6 +4256,13 @@
         .eq('id', actId)
         .eq('tenant_id', activeTenant.id);
       if (delErr) throw delErr;
+      await sb
+        .from('activity_logs')
+        .delete()
+        .eq('tenant_id', activeTenant.id)
+        .eq('target_id', actId)
+        .eq('title', '__ACT_CANCEL_STATE__');
+      writeLocalActivityCancelState(activeTenant.id, actId, null);
 
       state.activities = (state.activities || []).filter((item) => item.id !== actId);
       closeModal('deleteActivityModal');
@@ -4605,7 +4817,7 @@
           <div class="tx-item">
             <div class="tx-left">
               <div class="tx-icon ${isIn ? 'in' : 'out'}">${isIn ? '+' : '&minus;'}</div>
-              <div style="min-width:0">
+              <div class="tx-body">
                 <div class="tx-desc">${escHtml(tx.desc)}</div>
                 <div class="tx-date">${isIn ? 'Pemasukan' : 'Pengeluaran'} | Tanggal ${formatDateID(tx.date)}</div>
               </div>
@@ -4613,8 +4825,10 @@
             <div class="tx-right">
               <span class="tx-amount ${isIn ? 'in' : 'out'}">${isIn ? '+' : '-'}${formatRp(tx.amount)}</span>
               ${owner ? `
-                <button type="button" class="mini-icon-btn" data-edit-tx="${tx.id}" title="Ubah catatan" aria-label="Ubah catatan">${editSvg}</button>
-                <button type="button" class="mini-icon-btn danger" data-del-tx="${tx.id}" title="Hapus catatan" aria-label="Hapus catatan">&times;</button>
+                <div class="tx-actions">
+                  <button type="button" class="mini-icon-btn" data-edit-tx="${tx.id}" title="Ubah catatan" aria-label="Ubah catatan">${editSvg}</button>
+                  <button type="button" class="mini-icon-btn danger" data-del-tx="${tx.id}" title="Hapus catatan" aria-label="Hapus catatan">&times;</button>
+                </div>
               ` : ''}
             </div>
           </div>
@@ -4630,6 +4844,7 @@
       const canEditCashflow = !cancelled && owner && act.action_type === 'cashflow_create' && act.target_id && liveCashflowIds.has(act.target_id);
       const allowCancel = canCancelActivity(act);
       const allowRestore = canRestoreActivity(act);
+      const allowHardDelete = owner && act.action_type !== 'month_create' && act.action_type !== 'month_delete';
 
       let cancelBadgeHtml = '';
       if (cancelled) {
@@ -4639,24 +4854,31 @@
         cancelBadgeHtml = `<div class="act-cancel-badge">${escHtml(cancelRoleLabel)}${cancelWho ? ` (${escHtml(cancelWho)})` : ''}${escHtml(cancelWhen)}</div>`;
       }
 
+      const buttonsHtml = [
+        canEditCashflow ? `<button type="button" class="mini-icon-btn" data-edit-tx="${act.target_id}" title="Ubah transaksi" aria-label="Ubah transaksi">${editSvg}</button>` : '',
+        allowCancel ? `<button type="button" class="mini-icon-btn danger" data-cancel-activity="${act.id}" title="Batalkan aktivitas (Coret)" aria-label="Batalkan aktivitas">&times;</button>` : '',
+        allowRestore ? `<button type="button" class="mini-icon-btn restore" data-restore-activity="${act.id}" title="Kembalikan aktivitas seperti semula" aria-label="Kembalikan aktivitas">${restoreSvg}</button>` : '',
+        allowHardDelete ? `<button type="button" class="mini-icon-btn danger" data-hard-delete-activity="${act.id}" title="Hapus permanen salah input (Khusus Pemilik)" aria-label="Hapus permanen aktivitas">${trashSvg}</button>` : ''
+      ].filter(Boolean).join('');
+      const hasFooter = Boolean(vis.badgeText || buttonsHtml);
+
       return `
         <div class="tx-item ${cancelled ? 'is-cancelled' : ''}">
           <div class="tx-left">
             <div class="tx-icon ${vis.iconCls}">${vis.iconHtml}</div>
-            <div style="min-width:0">
+            <div class="tx-body">
               <div class="tx-desc">${escHtml(act.title)}</div>
               ${act.detail ? `<div class="tx-date">${escHtml(act.detail)}</div>` : ''}
               <div class="act-actor-meta">${roleTag} | ${escHtml(actorText)} | ${escHtml(timeText)}</div>
               ${cancelBadgeHtml}
             </div>
           </div>
-          <div class="tx-right">
-            ${vis.badgeText ? `<span class="tx-amount ${vis.badgeCls}">${vis.badgeText}</span>` : ''}
-            ${canEditCashflow ? `<button type="button" class="mini-icon-btn" data-edit-tx="${act.target_id}" title="Ubah transaksi" aria-label="Ubah transaksi">${editSvg}</button>` : ''}
-            ${allowCancel ? `<button type="button" class="mini-icon-btn danger" data-cancel-activity="${act.id}" title="Batalkan aktivitas (Coret)" aria-label="Batalkan aktivitas">&times;</button>` : ''}
-            ${allowRestore ? `<button type="button" class="mini-icon-btn restore" data-restore-activity="${act.id}" title="Kembalikan aktivitas seperti semula" aria-label="Kembalikan aktivitas">${restoreSvg}</button>` : ''}
-            ${owner && act.action_type !== 'month_create' && act.action_type !== 'month_delete' ? `<button type="button" class="mini-icon-btn danger" data-hard-delete-activity="${act.id}" title="Hapus permanen salah input (Khusus Pemilik)" aria-label="Hapus permanen aktivitas">${trashSvg}</button>` : ''}
-          </div>
+          ${hasFooter ? `
+            <div class="tx-right">
+              ${vis.badgeText ? `<span class="tx-amount ${vis.badgeCls}">${vis.badgeText}</span>` : ''}
+              ${buttonsHtml ? `<div class="tx-actions">${buttonsHtml}</div>` : ''}
+            </div>
+          ` : ''}
         </div>
       `;
     }).join('');

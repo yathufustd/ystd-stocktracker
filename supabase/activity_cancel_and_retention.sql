@@ -19,6 +19,36 @@ ALTER TABLE public.activity_logs
   ADD COLUMN IF NOT EXISTS cancelled_by_name text NOT NULL DEFAULT '',
   ADD COLUMN IF NOT EXISTS cancelled_by_email text NOT NULL DEFAULT '';
 
+-- Migrasi otomatis jika ada marker status batal/pulih yang tersimpan sebelum SQL dijalankan
+WITH latest_markers AS (
+  SELECT DISTINCT ON (COALESCE(NULLIF(after_data->>'targetActivityId', '')::uuid, target_id))
+    COALESCE(NULLIF(after_data->>'targetActivityId', '')::uuid, target_id) AS target_act_id,
+    COALESCE((after_data->>'is_cancelled')::boolean, false) AS is_canc,
+    NULLIF(after_data->>'cancelled_at', '')::timestamptz AS canc_at,
+    NULLIF(after_data->>'cancelled_by_id', '')::uuid AS canc_by_id,
+    CASE WHEN (after_data->>'cancelled_by_role') IN ('owner', 'staff') THEN (after_data->>'cancelled_by_role') ELSE NULL END AS canc_by_role,
+    COALESCE(after_data->>'cancelled_by_name', '') AS canc_by_name,
+    COALESCE(after_data->>'cancelled_by_email', '') AS canc_by_email,
+    NULLIF(after_data->>'restoredTargetId', '')::uuid AS restored_tid
+  FROM public.activity_logs
+  WHERE title = '__ACT_CANCEL_STATE__'
+  ORDER BY COALESCE(NULLIF(after_data->>'targetActivityId', '')::uuid, target_id), created_at DESC
+)
+UPDATE public.activity_logs al
+SET
+  is_cancelled = lm.is_canc,
+  cancelled_at = CASE WHEN lm.is_canc THEN COALESCE(lm.canc_at, now()) ELSE NULL END,
+  cancelled_by_id = CASE WHEN lm.is_canc THEN lm.canc_by_id ELSE NULL END,
+  cancelled_by_role = CASE WHEN lm.is_canc THEN lm.canc_by_role ELSE NULL END,
+  cancelled_by_name = CASE WHEN lm.is_canc THEN lm.canc_by_name ELSE '' END,
+  cancelled_by_email = CASE WHEN lm.is_canc THEN lm.canc_by_email ELSE '' END,
+  target_id = COALESCE(lm.restored_tid, al.target_id)
+FROM latest_markers lm
+WHERE al.id = lm.target_act_id;
+
+DELETE FROM public.activity_logs
+WHERE title = '__ACT_CANCEL_STATE__';
+
 -- 2. Retensi otomatis 1,5 tahun (18 bulan)
 DELETE FROM public.activity_logs
 WHERE created_at < (now() - interval '18 months');
