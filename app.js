@@ -232,6 +232,8 @@
             if (btn) btn.dataset.cancelActivity = data.id;
             const delBtn = document.querySelector(`[data-hard-delete-activity="${tempId}"]`);
             if (delBtn) delBtn.dataset.hardDeleteActivity = data.id;
+            const invBtn = document.querySelector(`[data-download-invoice="${tempId}"]`);
+            if (invBtn) invBtn.dataset.downloadInvoice = data.id;
           }
         }
       });
@@ -4970,9 +4972,12 @@
     const pageFeed = feed.slice(startIdx, endIdx);
 
     const owner = isOwnerRole();
+    const proActive = isProPlan();
     const editSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>`;
     const restoreSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>`;
     const trashSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>`;
+    const invoiceSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M12 18v-6"/><path d="m9.5 15.5 2.5 2.5 2.5-2.5"/></svg>`;
+    const lockMiniSvg = `<svg class="invoice-lock-dot" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`;
 
     wrap.innerHTML = pageFeed.map((item) => {
       if (item.kind === 'legacy_cashflow') {
@@ -5007,6 +5012,7 @@
       const actorText = act.actor_email || act.actor_name || 'Pengguna';
       const timeText = formatDateTimeShortID(act.created_at);
       const canEditCashflow = !cancelled && owner && act.action_type === 'cashflow_create' && act.target_id && liveCashflowIds.has(act.target_id);
+      const allowInvoice = !cancelled && act.action_type === 'sale_add';
       const allowCancel = canCancelActivity(act);
       const allowRestore = canRestoreActivity(act);
       const allowHardDelete = owner && act.action_type !== 'month_create' && act.action_type !== 'month_delete';
@@ -5019,7 +5025,12 @@
         cancelBadgeHtml = `<div class="act-cancel-badge">${escHtml(cancelRoleLabel)}${cancelWho ? ` (${escHtml(cancelWho)})` : ''}${escHtml(cancelWhen)}</div>`;
       }
 
+      const invoiceBtnHtml = allowInvoice
+        ? `<button type="button" class="mini-icon-btn invoice ${proActive ? '' : 'is-locked'}" data-download-invoice="${act.id}" title="${proActive ? 'Unduh Invoice (PDF)' : 'Unduh Invoice (Khusus Pro)'}" aria-label="${proActive ? 'Unduh Invoice' : 'Unduh Invoice Khusus Pro'}">${invoiceSvg}${proActive ? '' : lockMiniSvg}</button>`
+        : '';
+
       const buttonsHtml = [
+        invoiceBtnHtml,
         canEditCashflow ? `<button type="button" class="mini-icon-btn" data-edit-tx="${act.target_id}" title="Ubah transaksi" aria-label="Ubah transaksi">${editSvg}</button>` : '',
         allowCancel ? `<button type="button" class="mini-icon-btn danger" data-cancel-activity="${act.id}" title="Batalkan aktivitas (Coret)" aria-label="Batalkan aktivitas">&times;</button>` : '',
         allowRestore ? `<button type="button" class="mini-icon-btn restore" data-restore-activity="${act.id}" title="Kembalikan aktivitas seperti semula" aria-label="Kembalikan aktivitas">${restoreSvg}</button>` : '',
@@ -6427,6 +6438,203 @@
     }
   }
 
+  // ================= EXPORT SALE INVOICE (.pdf) | PRO ONLY =================
+  async function exportSaleInvoice(actId, triggerBtn = null) {
+    const act = (state?.activities || []).find((a) => a.id === actId);
+    if (!act || act.action_type !== 'sale_add') return;
+    if (isActivityCancelled(act)) {
+      showToast('Transaksi yang sudah dibatalkan tidak dapat dibuat invoice.');
+      return;
+    }
+    if (!isProPlan()) {
+      openUpgradeModal('Fitur Unduh Invoice (PDF) khusus untuk Pro. Upgrade sekarang untuk mengunduh invoice transaksi penjualan secara instan.');
+      return;
+    }
+
+    if (triggerBtn) triggerBtn.disabled = true;
+    showToast('Menyiapkan invoice PDF...');
+
+    try {
+      await loadScriptOnce('https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js');
+      await loadScriptOnce('https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js');
+
+      const { jsPDF } = window.jspdf || {};
+      if (!jsPDF) throw new Error('jsPDF tidak tersedia');
+
+      const snap = act.after_data || {};
+      const before = act.before_data || {};
+      const liveProd = findProductAcrossState(act.target_id || snap.productId || before.productId, act.month_id);
+      const store = state.storeName || 'Stokar';
+      const prodName = String(snap.name || liveProd?.name || act.title.replace(/^Barang Laku:\s*/i, '') || 'Produk').trim();
+      const category = String(snap.category || liveProd?.category || 'Umum').trim();
+      const qty = Math.max(1, Math.abs(Number(act.qty_delta) || 1));
+      const totalAmount = Math.max(0, Math.round(Number(
+        snap.deltaOmzet !== undefined ? snap.deltaOmzet : (act.amount_delta || 0)
+      ) || 0));
+      const unitPrice = Math.max(0, Math.round(Number(
+        snap.snapUnitJual ?? snap.jual ?? before.jual ?? (totalAmount / qty)
+      ) || 0));
+      const subtotal = totalAmount > 0 ? totalAmount : (qty * unitPrice);
+      const normalUnitPrice = Math.max(0, Math.round(Number(snap.normalUnitJual ?? snap.jual ?? before.jual ?? unitPrice) || 0));
+      const isCustomPrice = Boolean(snap.isCustomPrice && normalUnitPrice !== unitPrice);
+      const discountTotal = isCustomPrice && normalUnitPrice > unitPrice ? (normalUnitPrice - unitPrice) * qty : 0;
+      const roleTag = act.actor_role === 'staff' ? 'Staf' : 'Pemilik';
+      const actorLabel = act.actor_name || act.actor_email || roleTag;
+      const dateSlug = String(act.tx_date || todayISO()).replace(/-/g, '');
+      const idCode = String(act.id || '').replace(/[^a-zA-Z0-9]/g, '').slice(-6).toUpperCase() || '000001';
+      const invoiceNo = `INV-${dateSlug}-${idCode}`;
+      const issuedAt = formatDateTimeShortID(act.created_at || new Date().toISOString());
+
+      const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a5' });
+      const pageW = doc.internal.pageSize.getWidth();
+      const pageH = doc.internal.pageSize.getHeight();
+      const margin = 12;
+      const contentW = pageW - margin * 2;
+
+      // Header Banner (Dark Obsidian + Lime Strip)
+      doc.setFillColor(10, 11, 14);
+      doc.roundedRect(margin, 12, contentW, 25, 3.5, 3.5, 'F');
+      doc.setFillColor(221, 247, 89);
+      doc.roundedRect(margin, 12, 3.2, 25, 1.4, 1.4, 'F');
+
+      doc.setTextColor(221, 247, 89);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8);
+      doc.text('INVOICE PENJUALAN', margin + 7, 19);
+
+      doc.setTextColor(255, 255, 255);
+      doc.setFontSize(13.5);
+      doc.text(store, margin + 7, 26.5);
+
+      doc.setTextColor(180, 185, 198);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.5);
+      doc.text(`No. ${invoiceNo}`, margin + 7, 32.5);
+
+      doc.setTextColor(146, 246, 91);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8);
+      doc.text('LUNAS', pageW - margin - 6, 21.5, { align: 'right' });
+
+      // Metadata Box
+      let y = 43;
+      doc.setFillColor(246, 247, 250);
+      doc.roundedRect(margin, y, contentW, 19, 3, 3, 'F');
+
+      doc.setTextColor(110, 116, 130);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.5);
+      doc.text('Tanggal Transaksi', margin + 4.5, y + 6);
+      doc.text('Dicatat Oleh', margin + contentW * 0.52, y + 6);
+
+      doc.setTextColor(16, 18, 24);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.5);
+      doc.text(issuedAt, margin + 4.5, y + 11.5);
+      doc.text(`${roleTag} (${actorLabel})`, margin + contentW * 0.52, y + 11.5, { maxWidth: contentW * 0.44 });
+
+      doc.setTextColor(110, 116, 130);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.5);
+      doc.text(`Kategori: ${category}`, margin + 4.5, y + 16.5);
+
+      // Item Table
+      y += 25;
+      const bodyRows = [[
+        '1',
+        isCustomPrice ? `${prodName}\n(Harga Khusus, normal ${formatRp(normalUnitPrice)})` : prodName,
+        `${qty} pcs`,
+        formatRp(unitPrice),
+        formatRp(subtotal)
+      ]];
+
+      doc.autoTable({
+        startY: y,
+        margin: { left: margin, right: margin },
+        head: [['No', 'Produk', 'Qty', 'Harga', 'Subtotal']],
+        body: bodyRows,
+        theme: 'grid',
+        styles: {
+          font: 'helvetica',
+          fontSize: 8.2,
+          cellPadding: 3,
+          textColor: [20, 22, 28],
+          lineColor: [224, 228, 236],
+          lineWidth: 0.2
+        },
+        headStyles: {
+          fillColor: [18, 18, 22],
+          textColor: [255, 255, 255],
+          fontStyle: 'bold'
+        },
+        columnStyles: {
+          0: { halign: 'center', cellWidth: 9 },
+          1: { fontStyle: 'bold' },
+          2: { halign: 'center', cellWidth: 16 },
+          3: { halign: 'right', cellWidth: 25 },
+          4: { halign: 'right', cellWidth: 27, fontStyle: 'bold' }
+        }
+      });
+
+      // Summary Rows
+      let sy = (doc.lastAutoTable?.finalY || y + 20) + 7;
+      const sumRows = [];
+      if (isCustomPrice && discountTotal > 0) {
+        sumRows.push(['Harga Normal', formatRp(normalUnitPrice * qty)]);
+        sumRows.push(['Diskon / Harga Khusus', `-${formatRp(discountTotal)}`]);
+      } else {
+        sumRows.push(['Subtotal', formatRp(subtotal)]);
+      }
+      sumRows.push(['TOTAL BAYAR', formatRp(subtotal)]);
+
+      doc.autoTable({
+        startY: sy,
+        margin: { left: margin, right: margin },
+        body: sumRows,
+        theme: 'grid',
+        styles: {
+          font: 'helvetica',
+          fontSize: 8.6,
+          cellPadding: 3,
+          textColor: [20, 22, 28],
+          lineColor: [224, 228, 236],
+          lineWidth: 0.2
+        },
+        columnStyles: {
+          0: { cellWidth: contentW * 0.6 },
+          1: { halign: 'right', fontStyle: 'bold' }
+        },
+        didParseCell: (data) => {
+          if (data.row.index === sumRows.length - 1) {
+            data.cell.styles.fillColor = [221, 247, 89];
+            data.cell.styles.textColor = [10, 11, 14];
+            data.cell.styles.fontStyle = 'bold';
+            data.cell.styles.fontSize = 9.8;
+          }
+        }
+      });
+
+      // Thank you note + footer
+      const fy = (doc.lastAutoTable?.finalY || sy + 20) + 12;
+      doc.setTextColor(80, 86, 98);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.2);
+      doc.text('Terima kasih atas pembelian Anda.', pageW / 2, Math.min(fy, pageH - 22), { align: 'center' });
+
+      doc.setTextColor(135, 142, 156);
+      doc.setFontSize(7.2);
+      doc.text(`Stokar (Catat & Profit) | ${store} | ${invoiceNo}`, pageW / 2, pageH - 10, { align: 'center' });
+
+      doc.save(`Invoice_${safeFileSlug(store)}_${dateSlug}_${idCode}.pdf`);
+      showToast('Invoice PDF berhasil diunduh.');
+    } catch (err) {
+      console.error(err);
+      showToast('Gagal membuat invoice PDF: ' + (err.message || 'Periksa koneksi internet Anda.'));
+    } finally {
+      if (triggerBtn) triggerBtn.disabled = false;
+    }
+  }
+
   // ================= AUTH ACTIONS =================
   async function handleGoogleLogin() {
     if (!sb) {
@@ -6827,6 +7035,9 @@
 
       const delTx = e.target.closest('[data-del-tx]');
       if (delTx) { requestDeleteCashflow(delTx.dataset.delTx); return; }
+
+      const invAct = e.target.closest('[data-download-invoice]');
+      if (invAct) { exportSaleInvoice(invAct.dataset.downloadInvoice, invAct); return; }
 
       const cancelAct = e.target.closest('[data-cancel-activity]');
       if (cancelAct) { requestCancelActivity(cancelAct.dataset.cancelActivity); return; }

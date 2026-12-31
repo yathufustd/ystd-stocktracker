@@ -4453,6 +4453,55 @@ html[data-theme="light"] .mini-icon-btn.restore {
   background: color-mix(in srgb, var(--accent-teal) 28%, var(--surface-2));
 }
 
+.mini-icon-btn.invoice {
+  position: relative;
+  background: color-mix(in srgb, var(--accent-lime) 34%, var(--surface-2));
+  color: var(--ink-on-accent);
+  border: none;
+}
+
+html[data-theme="dark"] .mini-icon-btn.invoice {
+  background: color-mix(in srgb, var(--accent-lime) 22%, var(--surface-2));
+  color: var(--accent-lime);
+}
+
+.mini-icon-btn.invoice:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent-lime) 52%, var(--surface-2));
+}
+
+html[data-theme="dark"] .mini-icon-btn.invoice:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent-lime) 32%, var(--surface-2));
+}
+
+.mini-icon-btn.invoice.is-locked {
+  background: var(--surface-2);
+  color: var(--text-muted);
+  opacity: 0.78;
+}
+
+.mini-icon-btn.invoice.is-locked:hover {
+  background: var(--surface-3);
+  color: var(--text);
+  opacity: 1;
+}
+
+.mini-icon-btn.invoice:disabled {
+  opacity: 0.45;
+  cursor: wait;
+}
+
+.invoice-lock-dot {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 12px;
+  height: 12px;
+  padding: 1.5px;
+  border-radius: 999px;
+  background: var(--accent-coral);
+  color: #FFFFFF;
+}
+
 /* ================= 10-LOG ACTIVITY PAGINATION BAR ================= */
 .act-pagination {
   margin-top: 12px;
