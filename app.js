@@ -2842,6 +2842,50 @@
       b.classList.toggle('active', Number(b.dataset.confirmQty) === qty);
     });
 
+    if (isAdd) {
+      const defaultJual = Math.max(0, Number(p.jual) || 0);
+      const unitStor = Math.max(0, Number(p.stor) || 0);
+      const useCustom = Boolean(pendingStepConfirm.useCustomPrice);
+      const effectiveUnitJual = useCustom
+        ? Math.max(0, Math.round(Number(pendingStepConfirm.customUnitJual ?? defaultJual) || 0))
+        : defaultJual;
+      const isDifferentPrice = useCustom && effectiveUnitJual !== defaultJual;
+      const totalOmzetTx = qty * effectiveUnitJual;
+      const totalLabaTx = qty * (effectiveUnitJual - unitStor);
+
+      const priceLabelEl = $('#confirmUnitPriceLabel');
+      const priceValueEl = $('#confirmUnitPriceValue');
+      const toggleBtn = $('#btnToggleCustomPrice');
+      const editorEl = $('#confirmCustomPriceEditor');
+      const summaryEl = $('#confirmPriceSummary');
+      const noteEl = $('#confirmPriceNote');
+
+      if (priceLabelEl) {
+        priceLabelEl.textContent = isDifferentPrice ? 'Harga Khusus Transaksi Ini' : 'Harga Jual';
+      }
+      if (priceValueEl) {
+        priceValueEl.textContent = `${formatRp(effectiveUnitJual)} / pcs`;
+      }
+      if (toggleBtn) {
+        toggleBtn.textContent = useCustom ? 'Pakai Harga Normal' : 'Harga Khusus / Diskon';
+        toggleBtn.classList.toggle('is-active', useCustom);
+      }
+      if (editorEl) {
+        editorEl.classList.toggle('hidden', !useCustom);
+      }
+      if (summaryEl) {
+        const profitCls = totalLabaTx >= 0 ? 'is-profit' : 'is-loss';
+        const profitText = totalLabaTx >= 0
+          ? `Laba +${formatRp(totalLabaTx)}`
+          : `Di bawah modal (Rugi ${formatRp(totalLabaTx)})`;
+        summaryEl.innerHTML = `Total (${qty} pcs): <strong>${formatRp(totalOmzetTx)}</strong> | <span class="${profitCls}">${profitText}</span>`;
+      }
+      if (noteEl) {
+        noteEl.classList.toggle('hidden', !useCustom);
+        noteEl.textContent = `Hanya untuk transaksi ini. Harga asli produk tetap ${formatRp(defaultJual)}.`;
+      }
+    }
+
     const okBtn = $('#btnConfirmStepOk');
     if (okBtn) {
       okBtn.textContent = isAdd ? `Ya, Tambah (+${qty})` : `Ya, Kurangi (-${qty})`;
@@ -2871,9 +2915,17 @@
 
     const isAdd = direction > 0;
     const presets = [1, 2, 5, 10].filter((v) => v <= maxQty);
+    const defaultJual = Math.max(0, Number(p.jual) || 0);
 
     pendingCustomConfirm = null;
-    pendingStepConfirm = { productId, direction, qty: 1, maxQty };
+    pendingStepConfirm = {
+      productId,
+      direction,
+      qty: 1,
+      maxQty,
+      useCustomPrice: false,
+      customUnitJual: defaultJual
+    };
     $('#confirmStepTitle').textContent = isAdd ? 'Tambah Barang Laku?' : 'Kurangi Barang Laku?';
     $('#confirmStepBody').innerHTML = `
       <div class="confirm-prod-name">${escHtml(p.name)}</div>
@@ -2898,13 +2950,33 @@
           </div>
         </div>
       ` : ''}
+      ${isAdd ? `
+        <div class="confirm-price-box">
+          <div class="confirm-price-head">
+            <div class="confirm-price-current">
+              <span id="confirmUnitPriceLabel">Harga Jual</span>
+              <strong id="confirmUnitPriceValue">${formatRp(defaultJual)} / pcs</strong>
+            </div>
+            <button type="button" class="custom-price-toggle-btn" id="btnToggleCustomPrice" data-toggle-custom-price="1">Harga Khusus / Diskon</button>
+          </div>
+          <div class="custom-price-editor hidden" id="confirmCustomPriceEditor">
+            <label class="custom-price-input-wrap" for="confirmCustomPriceInput">
+              <span class="custom-price-prefix">Rp</span>
+              <input type="text" inputmode="numeric" id="confirmCustomPriceInput" class="custom-price-input" value="${formatRpInputValue(defaultJual, true)}" placeholder="0" autocomplete="off" aria-label="Harga khusus per pcs" />
+              <span class="custom-price-suffix">/ pcs</span>
+            </label>
+          </div>
+          <div class="confirm-price-summary" id="confirmPriceSummary"></div>
+          <div class="confirm-price-note hidden" id="confirmPriceNote"></div>
+        </div>
+      ` : ''}
     `;
     updateStepConfirmUI();
     openModal('confirmStepModal');
     setTimeout(() => $('#btnConfirmStepOk').focus(), 30);
   }
 
-  function adjustSold(productId, delta) {
+  function adjustSold(productId, delta, customUnitJual = null) {
     const md = getActiveMonthData();
     if (!md) return;
     const p = md.products.find((item) => item.id === productId);
@@ -2919,7 +2991,13 @@
     const modalBefore = prevLocked.totalStor;
     const isAdd = delta > 0;
     const absQty = Math.abs(delta);
-    const unitJual = Math.max(0, Number(p.jual) || 0);
+    const defaultJual = Math.max(0, Number(p.jual) || 0);
+    const hasCustomPrice = isAdd
+      && customUnitJual !== null
+      && customUnitJual !== undefined
+      && Number.isFinite(Number(customUnitJual))
+      && Math.max(0, Math.round(Number(customUnitJual))) !== defaultJual;
+    const unitJual = hasCustomPrice ? Math.max(0, Math.round(Number(customUnitJual))) : defaultJual;
     const unitStor = Math.max(0, Number(p.stor) || 0);
 
     let deltaOmzet = 0;
@@ -2940,7 +3018,8 @@
     p.lastAccessedAt = nowIso;
 
     const nextSisa = Math.max(0, p.stokAwal - nextLaku);
-    const priceNote = isAdd ? ` @ ${formatRp(unitJual)}` : '';
+    const customTag = hasCustomPrice ? ` [Harga Khusus, normal ${formatRp(defaultJual)}]` : '';
+    const priceNote = isAdd ? ` @ ${formatRp(unitJual)}${customTag}` : '';
     recordActivity({
       monthId: md.id,
       actionType: isAdd ? 'sale_add' : 'sale_sub',
@@ -2955,7 +3034,7 @@
         name: p.name,
         category: p.category,
         stor: unitStor,
-        jual: unitJual,
+        jual: defaultJual,
         stokAwal: p.stokAwal,
         laku: lakuBefore,
         omzetTerkunci: omzetBefore,
@@ -2966,9 +3045,11 @@
         name: p.name,
         category: p.category,
         stor: unitStor,
-        jual: unitJual,
+        jual: defaultJual,
         snapUnitStor: unitStor,
         snapUnitJual: unitJual,
+        isCustomPrice: hasCustomPrice,
+        normalUnitJual: defaultJual,
         deltaOmzet,
         deltaModal,
         stokAwal: p.stokAwal,
@@ -6693,6 +6774,27 @@
         return;
       }
 
+      const toggleCustomPriceBtn = e.target.closest('[data-toggle-custom-price]');
+      if (toggleCustomPriceBtn && pendingStepConfirm) {
+        const md = getActiveMonthData();
+        const p = md ? md.products.find((item) => item.id === pendingStepConfirm.productId) : null;
+        const defaultJual = Math.max(0, Number(p?.jual) || 0);
+        pendingStepConfirm.useCustomPrice = !pendingStepConfirm.useCustomPrice;
+        if (!pendingStepConfirm.useCustomPrice) {
+          pendingStepConfirm.customUnitJual = defaultJual;
+          const inp = $('#confirmCustomPriceInput');
+          if (inp) inp.value = formatRpInputValue(defaultJual, true);
+        }
+        updateStepConfirmUI();
+        if (pendingStepConfirm.useCustomPrice) {
+          setTimeout(() => {
+            const inp = $('#confirmCustomPriceInput');
+            if (inp) { inp.focus(); inp.select(); }
+          }, 25);
+        }
+        return;
+      }
+
       const restockPresetBtn = e.target.closest('[data-restock-preset]');
       if (restockPresetBtn) {
         $('#restockQty').value = restockPresetBtn.dataset.restockPreset;
@@ -7022,12 +7124,24 @@
 
     // Confirm lightweight + / - sold change OR custom confirmation (Tandai Sudah Setor, Hapus Produk/Transaksi/User)
     $('#confirmStepBody').addEventListener('input', (e) => {
-      if (e.target && e.target.id === 'confirmQtyInput' && pendingStepConfirm) {
+      if (!e.target || !pendingStepConfirm) return;
+      if (e.target.id === 'confirmQtyInput') {
         const val = parseInt(e.target.value, 10);
         if (!Number.isNaN(val) && val >= 1) {
           pendingStepConfirm.qty = Math.min(val, pendingStepConfirm.maxQty);
           updateStepConfirmUI();
         }
+      } else if (e.target.id === 'confirmCustomPriceInput') {
+        formatLiveRupiahInput(e.target);
+        pendingStepConfirm.customUnitJual = parseRpInput(e.target.value);
+        updateStepConfirmUI();
+      }
+    });
+
+    $('#confirmStepBody').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && pendingStepConfirm && (e.target?.id === 'confirmQtyInput' || e.target?.id === 'confirmCustomPriceInput')) {
+        e.preventDefault();
+        $('#btnConfirmStepOk')?.click();
       }
     });
 
@@ -7040,10 +7154,10 @@
         return;
       }
       if (!pendingStepConfirm) return;
-      const { productId, direction, qty } = pendingStepConfirm;
+      const { productId, direction, qty, useCustomPrice, customUnitJual } = pendingStepConfirm;
       pendingStepConfirm = null;
       closeModal('confirmStepModal');
-      adjustSold(productId, direction * qty);
+      adjustSold(productId, direction * qty, useCustomPrice ? customUnitJual : null);
     });
 
     // Live Rupiah thousands formatting on all currency fields

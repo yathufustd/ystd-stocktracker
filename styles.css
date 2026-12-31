@@ -4627,8 +4627,146 @@ html[data-theme="dark"] .fullname-tooltip {
   }
 }
 
-@media (max-width: 360px) {
-  .tx-right {
-    padding-left: 0;
+  @media (max-width: 360px) {
+    .tx-right {
+      padding-left: 0;
+    }
   }
+
+/* ================= CUSTOM SALE PRICE OPTION IN CONFIRM MODAL ================= */
+.confirm-price-box {
+  margin-top: 4px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.confirm-price-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.confirm-price-current {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.confirm-price-current span {
+  font-size: 0.73rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.confirm-price-current strong {
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.custom-price-toggle-btn {
+  padding: 5px 10px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--accent-teal) 16%, transparent);
+  border: none;
+  color: var(--accent-teal);
+  font-size: 0.75rem;
+  font-weight: 800;
+  white-space: nowrap;
+  transition: background-color 0.14s ease;
+}
+
+html[data-theme="light"] .custom-price-toggle-btn {
+  color: #0B8579;
+}
+
+.custom-price-toggle-btn:hover {
+  background: color-mix(in srgb, var(--accent-teal) 26%, transparent);
+}
+
+.custom-price-toggle-btn.is-active {
+  background: color-mix(in srgb, var(--accent-coral) 16%, transparent);
+  color: var(--accent-coral);
+}
+
+.custom-price-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 4px;
+  border-top: 1px dashed var(--border);
+}
+
+.custom-price-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 11px;
+  height: 38px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1.5px solid var(--border-strong);
+  transition: border-color 0.14s ease;
+}
+
+.custom-price-input-wrap:focus-within {
+  border-color: var(--accent-lime);
+}
+
+.custom-price-prefix,
+.custom-price-suffix {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.custom-price-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.92rem;
+  font-weight: 800;
+  outline: none;
+}
+
+.confirm-price-summary {
+  font-size: 0.77rem;
+  line-height: 1.42;
+  color: var(--text-muted);
+}
+
+.confirm-price-summary strong {
+  color: var(--text);
+}
+
+.confirm-price-summary .is-profit {
+  color: var(--accent-green);
+  font-weight: 800;
+}
+
+html[data-theme="light"] .confirm-price-summary .is-profit {
+  color: #158C36;
+}
+
+.confirm-price-summary .is-loss {
+  color: var(--accent-coral);
+  font-weight: 800;
+}
+
+.confirm-price-note {
+  font-size: 0.71rem;
+  color: var(--text-muted);
+  opacity: 0.86;
+  line-height: 1.35;
 }
