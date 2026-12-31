@@ -16,10 +16,10 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="preconnect" href="https://yerfedvcymqjhywrxcbc.supabase.co" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700;9..40,800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261231a" />
+  <link rel="stylesheet" href="styles.css?v=20261231b" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" defer></script>
-  <script src="config.js?v=20261231a" defer></script>
-  <script src="app.js?v=20261231a" defer></script>
+  <script src="config.js?v=20261231b" defer></script>
+  <script src="app.js?v=20261231b" defer></script>
 </head>
 <body>
   <!-- ================= SCREEN 0: FIRST-TIME 3-SLIDE APP PREVIEW ================= -->
@@ -150,24 +150,24 @@
   </section>
 
   <!-- ================= SCREEN 2: FIRST-TIME STORE ONBOARDING ================= -->
-  <section id="onboardingScreen" class="auth-screen hidden" aria-label="Buat Toko Baru">
+  <section id="onboardingScreen" class="auth-screen hidden" aria-label="Buat Usaha Baru">
     <div class="auth-card">
       <div class="auth-brand">
         <div class="brand-mark lg" aria-hidden="true">
           <svg viewBox="0 0 100 100" width="100%" height="100%"><path fill="currentColor" d="M44.8 19.54H60.53L54 38.24H23.62L25.45 33C28.4 24.5 35.6 19.54 44.8 19.54ZM22.81 40.37H83.83L77.13 59.54H16.11L22.81 40.37ZM45.94 61.67H76.32L74.49 66.91C71.54 75.41 64.34 80.37 55.14 80.37H39.41L45.94 61.67Z"/></svg>
         </div>
         <h1>Selamat Datang!</h1>
-        <p>Satu langkah lagi, beri nama ruang toko Anda di <strong>Stokar</strong>. Stok awal dimulai dari 0.</p>
+        <p>Satu Langkah Lagi</p>
       </div>
 
-      <form id="onboardingForm" class="modal-form">
+      <form id="onboardingForm" class="modal-form" autocomplete="off">
         <div class="field">
-          <label for="onboardUserName">Nama</label>
-          <input type="text" id="onboardUserName" placeholder="Nama lengkap Anda" maxlength="80" autocomplete="name" required />
+          <label for="onboardUserName"><sup class="req-star" aria-hidden="true">*</sup>Nama</label>
+          <input type="text" id="onboardUserName" maxlength="80" autocomplete="off" required />
         </div>
         <div class="field">
-          <label for="onboardStoreName">Nama Usaha</label>
-          <input type="text" id="onboardStoreName" placeholder="Contoh: Stokar" maxlength="80" required />
+          <label for="onboardStoreName"><sup class="req-star" aria-hidden="true">*</sup>Nama Usaha</label>
+          <input type="text" id="onboardStoreName" placeholder="Contoh: Stokar" maxlength="80" autocomplete="off" required />
         </div>
         <button type="submit" class="btn-primary full-width" id="btnOnboardSubmit">Simpan</button>
       </form>
@@ -175,14 +175,14 @@
   </section>
 
   <!-- ================= SCREEN 2B: ACCOUNT LOCKED / EXPIRED (WA HELPDESK ONLY) ================= -->
-  <section id="expiredScreen" class="auth-screen hidden" aria-label="Masa Aktif Akun Berakhir">
+  <section id="expiredScreen" class="auth-screen hidden" aria-label="Akses Usaha Terkunci">
     <div class="auth-card">
       <div class="auth-brand">
         <div class="brand-mark lg" style="background:var(--accent-coral)" aria-hidden="true">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
         </div>
-        <h1 id="expiredTitle">Masa Aktif Akun Berakhir</h1>
-        <p id="expiredDesc">Seluruh data toko Anda tetap tersimpan aman, namun semua fitur aplikasi sementara terkunci. Hubungi Admin via WhatsApp untuk bantuan aktivasi atau perpanjangan.</p>
+        <h1 id="expiredTitle">Akses Usaha Terkunci</h1>
+        <p id="expiredDesc">Seluruh data usaha Anda tetap tersimpan aman, namun fitur aplikasi sementara dinonaktifkan. Hubungi Admin via WhatsApp untuk bantuan aktivasi.</p>
       </div>
       <div id="expiredMetaBox" class="account-meta-box expired-meta-box"></div>
       <div class="modal-form" style="margin-top:14px">
@@ -197,18 +197,18 @@
   </section>
 
   <!-- ================= SCREEN 2C: STAFF INVITATION CONFIRMATION ================= -->
-  <section id="inviteScreen" class="auth-screen hidden" aria-label="Undangan Mengelola Toko">
+  <section id="inviteScreen" class="auth-screen hidden" aria-label="Undangan Mengelola Usaha">
     <div class="auth-card">
       <div class="auth-brand">
         <div class="brand-mark lg" style="background:var(--accent-teal)" aria-hidden="true">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><polyline points="17 11 19 13 23 9"/></svg>
         </div>
-        <h1>Undangan Mengelola Toko</h1>
-        <p>Konfirmasi undangan berikut untuk mulai mengelola toko sebagai Pengelola di <strong>Stokar</strong>.</p>
+        <h1>Undangan Mengelola Usaha</h1>
+        <p>Konfirmasi undangan berikut untuk mulai mengelola usaha sebagai Pengelola di <strong>Stokar</strong>.</p>
       </div>
       <div id="inviteScreenList" class="invite-screen-list"></div>
       <div class="modal-form" style="margin-top:14px">
-        <button type="button" class="btn-secondary full-width" id="btnInviteOpenPersonal">Atau Buat Toko Pribadi</button>
+        <button type="button" class="btn-secondary full-width" id="btnInviteOpenPersonal">Atau Buat Usaha Pribadi</button>
         <button type="button" class="btn-danger-ghost full-width" id="btnInviteLogout">Logout</button>
       </div>
     </div>
@@ -269,41 +269,45 @@
         </div>
 
         <div class="topbar-right">
+          <div class="notif-menu-wrap" id="notifMenuWrap">
+            <button class="btn-notif-chip" id="btnNotifTop" type="button" title="Notifikasi" aria-label="Notifikasi" aria-haspopup="dialog" aria-expanded="false">
+              <svg class="notif-bell-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M10.3 3.2a1.7 1.7 0 0 1 3.4 0"/>
+                <path d="M18 9a6 6 0 1 0-12 0c0 5.2-2.2 6.8-2.2 8a1 1 0 0 0 1 1h14.4a1 1 0 0 0 1-1c0-1.2-2.2-2.8-2.2-8Z"/>
+                <path d="M9.5 18a2.5 2.5 0 0 0 5 0"/>
+              </svg>
+              <span class="notif-red-dot hidden" id="notifCountBadge">0</span>
+            </button>
+            <div class="notif-popover hidden" id="notifPopover" role="dialog" aria-label="Daftar Notifikasi">
+              <div class="notif-pop-head">
+                <strong>Notifikasi</strong>
+                <span class="sa-badge free" id="notifHeaderCount">0</span>
+              </div>
+              <div class="notif-pop-list" id="notifListWrap"></div>
+            </div>
+          </div>
           <button class="btn-upgrade-chip" id="btnUpgradeTop" type="button" title="Upgrade ke Paket Pro" aria-label="Paket Pro">
             <svg class="pro-star-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
             <span id="btnUpgradeTopLabel">Upgrade ke Pro</span>
           </button>
-          <button class="avatar-badge" id="btnAccountMenu" type="button" title="Pengaturan Toko &amp; Akun" aria-label="Pengaturan Toko dan Akun">
+          <button class="avatar-badge" id="btnAccountMenu" type="button" title="Pengaturan Usaha &amp; Akun" aria-label="Pengaturan Usaha dan Akun">
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
           </button>
         </div>
       </header>
 
-      <!-- Lightweight Offline Status Banner (only shown when internet is disconnected) -->
-      <div id="offlineBanner" class="offline-strip hidden" role="status" aria-live="polite">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="1" y1="1" x2="23" y2="23"/><path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"/><path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"/><path d="M10.71 5.05A16 16 0 0 1 22.58 9"/><path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
-        <span>Anda sedang offline. Sambungkan kembali internet agar perubahan dapat tersimpan.</span>
-      </div>
-
       <!-- Main Scrollable Content -->
       <main class="content">
         <!-- ================= TAB 1: BERANDA (DASHBOARD) ================= -->
         <section id="tab-dashboard" class="tab-panel active">
-          <!-- Pending Staff Invitation Banner (for users who already have a store) -->
-          <div id="pendingInviteBanner" class="invite-strip hidden"></div>
-
-          <!-- New Month Reminder Notification -->
-          <div id="newMonthBanner" class="month-reminder-strip hidden"></div>
-
           <div class="greeting-row">
             <div class="store-switcher-wrap" id="storeSwitcherWrap">
-              <button type="button" class="store-switcher-btn" id="btnStoreDropdown" aria-haspopup="menu" aria-expanded="false" title="Pilih atau buka ruang toko">
+              <button type="button" class="store-switcher-btn" id="btnStoreDropdown" aria-haspopup="menu" aria-expanded="false" title="Pilih atau buka ruang usaha">
                 <h1 class="greeting-title" id="dashboardStoreTitle">Stokar</h1>
-                <span class="store-role-pill hidden" id="dashboardRolePill">Toko Owner</span>
-                <span class="store-invite-badge hidden" id="dashboardInviteBadge">1 Undangan</span>
+                <span class="store-role-pill hidden" id="dashboardRolePill">Usaha Owner</span>
                 <svg class="store-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
               </button>
-              <div class="store-popover hidden" id="storeDropdownPopover" role="menu" aria-label="Pilih ruang toko"></div>
+              <div class="store-popover hidden" id="storeDropdownPopover" role="menu" aria-label="Pilih ruang usaha"></div>
             </div>
           </div>
 
@@ -378,15 +382,11 @@
             </button>
           </div>
 
-          <!-- Trial / Plan Banner -->
-          <div id="trialBanner" class="trial-strip hidden"></div>
+          <!-- Horizontal Draggable Category List (Replaces Trial/Alert Banners) -->
+          <div id="dashboardCategoryBar" class="cat-scroll-bar" role="tablist" aria-label="Kategori produk"></div>
 
-          <!-- Low Stock Alert Strip -->
-          <div id="lowStockBanner" class="alert-strip hidden"></div>
-
-          <!-- Quick Sell List -->
+          <!-- Quick Sell List (Draggable) -->
           <div id="quickSellList" class="quick-list"></div>
-          <div id="quickSellMore" class="quick-more-wrap hidden"></div>
         </section>
 
         <!-- ================= TAB 2: PRODUK ================= -->
@@ -492,35 +492,10 @@
             </div>
           </div>
 
-          <div class="surface-card auto-sync-card">
-            <div class="auto-sync-head">
-              <div>
-                <span class="badge-pill teal">Otomatis dari Produk</span>
-                <h3>Ringkasan Penjualan Bulan Ini</h3>
-                <p class="muted-text">Dihitung otomatis setiap Anda menambah angka <strong>Barang Laku</strong>.</p>
-              </div>
-              <button class="btn-secondary small owner-only" id="btnMarkStorPaid" type="button">Tandai Sudah Setor</button>
-            </div>
-            <div class="auto-sync-metrics">
-              <div>
-                <span class="muted-label">Omzet</span>
-                <strong id="cfAutoOmzet">Rp 0</strong>
-              </div>
-              <div>
-                <span class="muted-label">Modal</span>
-                <strong id="cfAutoStor">Rp 0</strong>
-              </div>
-              <div>
-                <span class="muted-label">Margin Penjualan</span>
-                <strong class="text-green" id="cfAutoMargin">Rp 0</strong>
-              </div>
-            </div>
-          </div>
-
           <div class="section-head wrap-mobile">
             <div>
-              <h2 class="section-title">Riwayat Aktivitas Toko</h2>
-              <p class="section-desc">Satu riwayat bersama antara Pemilik dan seluruh Staf pengelola toko. Menghapus aktivitas akan mengembalikan data seperti sebelumnya.</p>
+              <h2 class="section-title">Riwayat Aktivitas</h2>
+              <p class="section-desc">Satu riwayat bersama antara Pemilik dan seluruh Staf pengelola usaha. Menghapus aktivitas akan mengembalikan data seperti sebelumnya.</p>
             </div>
             <div class="segmented" role="group" aria-label="Filter riwayat aktivitas">
               <button type="button" class="seg-btn active" data-cffilter="all">Semua</button>
@@ -540,12 +515,10 @@
               <h1 class="page-title">Rekap</h1>
               <p class="section-desc">Laporan lengkap harian, bulanan, dan tahunan, perbandingan tren, serta ekspor Excel/PDF.</p>
             </div>
-            <div class="action-row owner-only">
+            <div class="action-row recap-actions-row owner-only">
               <div class="export-menu-wrap" id="exportMenuWrap">
-                <button class="btn-secondary" id="btnDownloadReport" type="button" aria-haspopup="menu" aria-expanded="false">
-                  <span class="pro-lock-icon hidden" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+                <button class="btn-secondary recap-act-btn" id="btnDownloadReport" type="button" aria-haspopup="menu" aria-expanded="false">
                   <span id="downloadReportLabel">Unduh Laporan</span>
-                  <svg class="export-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
                 </button>
                 <div class="export-popover hidden" id="exportMenuPopover" role="menu" aria-label="Pilih format laporan">
                   <button class="export-option-btn" id="btnExportCsv" type="button" role="menuitem">
@@ -558,11 +531,8 @@
                   </button>
                 </div>
               </div>
-              <button class="btn-primary" id="btnStartNewMonth" type="button">Mulai Bulan Baru</button>
-              <button class="btn-danger-ghost" id="btnDeleteMonth" type="button" title="Hapus periode bulan">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
-                <span>Hapus Bulan</span>
-              </button>
+              <button class="btn-primary recap-act-btn" id="btnStartNewMonth" type="button">Bulan Baru</button>
+              <button class="btn-danger-ghost recap-act-btn" id="btnDeleteMonth" type="button" title="Hapus periode bulan">Hapus Bulan</button>
             </div>
           </div>
 
@@ -683,13 +653,13 @@
       <!-- Multi-Store Switcher, Open Personal/Second Store & Pengaturan Button -->
       <div class="store-acc-section" id="accountStoreSection">
         <div class="staff-head">
-          <strong>Ruang Toko</strong>
-          <span class="sa-badge free" id="accStoreCountBadge">1 toko</span>
+          <strong>Ruang Usaha</strong>
+          <span class="sa-badge free" id="accStoreCountBadge">1 usaha</span>
         </div>
         <div id="accountStoreList" class="store-acc-list"></div>
         <button type="button" class="btn-secondary small full-width" id="btnOpenCreateStoreFromAcc">
           <span id="accCreateStoreLock" class="store-lock-icon hidden" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
-          <span id="accCreateStoreLabel">+ Buka Toko Baru</span>
+          <span id="accCreateStoreLabel">+ Buka Usaha Baru</span>
         </button>
         <button type="button" class="btn-secondary small full-width" id="btnOpenSettingsModal">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
@@ -699,7 +669,7 @@
     </div>
   </div>
 
-  <!-- Pengaturan (Store Name, User, Theme, Tutorial, Install, Delete Store, Logout) Modal -->
+  <!-- Pengaturan (Usaha Name, User, Theme, Tutorial, Install, Delete Usaha, Logout) Modal -->
   <div class="modal-backdrop hidden" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
     <div class="modal-sheet">
       <div class="modal-head">
@@ -714,13 +684,13 @@
 
       <form id="storeSettingsForm" class="modal-form">
         <div class="field">
-          <label for="settingStoreName">Nama Toko</label>
+          <label for="settingStoreName">Nama Usaha</label>
           <input type="text" id="settingStoreName" maxlength="80" required />
         </div>
-        <button type="submit" class="btn-primary full-width" id="btnSaveStoreName">Simpan Nama Toko</button>
+        <button type="submit" class="btn-primary full-width" id="btnSaveStoreName">Simpan Nama Usaha</button>
       </form>
 
-      <!-- User / Pengelola Toko Section -->
+      <!-- User / Pengelola Usaha Section -->
       <div class="staff-section" id="staffSection">
         <div class="staff-head">
           <strong>User</strong>
@@ -750,7 +720,7 @@
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
           <span>Instal Aplikasi</span>
         </button>
-        <button type="button" class="btn-danger-ghost full-width hidden" id="btnOwnerDeleteStore">Hapus Toko Ini</button>
+        <button type="button" class="btn-danger-ghost full-width hidden" id="btnOwnerDeleteStore">Hapus Usaha Ini</button>
         <button type="button" class="btn-danger-ghost full-width" id="btnLogout">Logout</button>
       </div>
     </div>
@@ -771,8 +741,9 @@
         </div>
         <div class="field">
           <label for="prodCategory">Kategori</label>
-          <input type="text" id="prodCategory" list="categorySuggestions" placeholder="Contoh: Umum" />
+          <input type="text" id="prodCategory" list="categorySuggestions" placeholder="Contoh: Umum" autocomplete="off" />
           <datalist id="categorySuggestions"></datalist>
+          <div id="prodCategoryChips" class="cat-suggest-row hidden" aria-label="Saran kategori yang pernah dibuat"></div>
         </div>
         <div class="field-row">
           <div class="field">
@@ -875,7 +846,7 @@
   <div class="modal-backdrop hidden" id="newMonthModal" role="dialog" aria-modal="true" aria-labelledby="newMonthModalTitle">
     <div class="modal-sheet">
       <div class="modal-head">
-        <h2 id="newMonthModalTitle">Mulai Bulan Baru</h2>
+        <h2 id="newMonthModalTitle">Bulan Baru</h2>
         <button type="button" class="icon-close" data-close-modal="newMonthModal" aria-label="Tutup">&times;</button>
       </div>
       <form id="newMonthForm" class="modal-form">
@@ -974,7 +945,7 @@
           <span class="pro-col">Unlimited</span>
         </div>
         <div class="plan-compare-row">
-          <span>Mulai Bulan Baru &amp; Rekap</span>
+          <span>Bulan Baru &amp; Rekap</span>
           <span>Aktif</span>
           <span class="pro-col">Aktif</span>
         </div>
@@ -989,9 +960,9 @@
           <span class="pro-col">3 user</span>
         </div>
         <div class="plan-compare-row">
-          <span>Multi Toko</span>
-          <span>1 toko</span>
-          <span class="pro-col">3 toko</span>
+          <span>Multi Usaha</span>
+          <span>1 usaha</span>
+          <span class="pro-col">3 usaha</span>
         </div>
       </div>
 
@@ -1036,18 +1007,18 @@
   <div class="modal-backdrop hidden" id="createStoreModal" role="dialog" aria-modal="true" aria-labelledby="createStoreModalTitle">
     <div class="modal-sheet confirm-sheet">
       <div class="modal-head" style="margin-bottom:10px">
-        <h2 id="createStoreModalTitle">Buka Toko Pribadi</h2>
+        <h2 id="createStoreModalTitle">Buka Usaha Pribadi</h2>
         <button type="button" class="icon-close" data-close-modal="createStoreModal" aria-label="Tutup">&times;</button>
       </div>
       <form id="createStoreForm" class="modal-form">
-        <p class="helper-box" id="createStoreModalDesc">Buat ruang toko pribadi Anda sendiri. Stok awal dimulai dari 0 dan Anda dapat berpindah toko kapan saja.</p>
+        <p class="helper-box" id="createStoreModalDesc">Buat ruang usaha pribadi Anda sendiri. Stok awal dimulai dari 0 dan Anda dapat berpindah usaha kapan saja.</p>
         <div class="field">
-          <label for="newStoreNameInput">Nama Toko / Usaha</label>
-          <input type="text" id="newStoreNameInput" placeholder="Contoh: My Great Shop" maxlength="80" required />
+          <label for="newStoreNameInput">Nama Usaha</label>
+          <input type="text" id="newStoreNameInput" placeholder="Contoh: Stokar" maxlength="80" required />
         </div>
         <div class="modal-actions">
           <button type="button" class="btn-secondary" data-close-modal="createStoreModal">Batal</button>
-          <button type="submit" class="btn-primary" id="btnCreateStoreSubmit">Buat Toko</button>
+          <button type="submit" class="btn-primary" id="btnCreateStoreSubmit">Buat Usaha</button>
         </div>
       </form>
     </div>
@@ -1057,7 +1028,7 @@
   <div class="modal-backdrop hidden" id="ownerDeleteStoreModal" role="dialog" aria-modal="true" aria-labelledby="ownerDeleteStoreTitle">
     <div class="modal-sheet">
       <div class="modal-head" style="margin-bottom:10px">
-        <h2 id="ownerDeleteStoreTitle" style="color:var(--accent-coral)">Hapus Toko Permanen</h2>
+        <h2 id="ownerDeleteStoreTitle" style="color:var(--accent-coral)">Hapus Usaha Permanen</h2>
         <button type="button" class="icon-close" data-close-modal="ownerDeleteStoreModal" aria-label="Tutup">&times;</button>
       </div>
       <div class="modal-form">
@@ -1070,7 +1041,7 @@
             <span class="sa-badge pending" id="ownerDelAuthBadge">Belum Verifikasi</span>
           </div>
           <p class="muted-text" id="ownerDelAuthHint" style="font-size:0.8rem;line-height:1.45">
-            Masukkan kata sandi email Anda melalui Google Credentials sebagai konfirmasi tingkat tinggi sebelum menghapus toko.
+            Masukkan kata sandi email Anda melalui Google Credentials sebagai konfirmasi tingkat tinggi sebelum menghapus usaha.
           </p>
           <button type="button" class="btn-google" id="btnVerifyGoogleDelete">
             <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
@@ -1094,15 +1065,15 @@
         <!-- Step 2: Final Store Name Confirmation (Unlocked After Step 1) -->
         <form id="ownerDeleteStoreForm" class="reauth-step-box locked" autocomplete="off">
           <div class="reauth-step-head">
-            <strong>2. Konfirmasi Nama Toko</strong>
+            <strong>2. Konfirmasi Nama Usaha</strong>
           </div>
           <div class="field">
-            <label for="ownerDelConfirmName">Ketik nama toko persis seperti di atas untuk menghapus:</label>
-            <input type="text" id="ownerDelConfirmName" placeholder="Ketik nama toko..." autocomplete="off" disabled required />
+            <label for="ownerDelConfirmName">Ketik nama usaha persis seperti di atas untuk menghapus:</label>
+            <input type="text" id="ownerDelConfirmName" placeholder="Ketik nama usaha..." autocomplete="off" disabled required />
           </div>
           <div class="modal-actions">
             <button type="button" class="btn-secondary" data-close-modal="ownerDeleteStoreModal">Batal</button>
-            <button type="submit" class="btn-danger-solid" id="btnOwnerDelConfirmOk" disabled>Hapus Toko Permanen</button>
+            <button type="submit" class="btn-danger-solid" id="btnOwnerDelConfirmOk" disabled>Hapus Usaha Permanen</button>
           </div>
         </form>
       </div>

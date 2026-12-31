@@ -533,7 +533,7 @@
         <td>${formatDateID(u.created_at)}</td>
         <td>${formatDateTimeID(u.last_sign_in_at)}</td>
         <td class="center">
-          <button type="button" class="btn-secondary small" data-sa-add-for="${escHtml(u.email || '')}">+ Buat Toko</button>
+          <button type="button" class="btn-secondary small" data-sa-add-for="${escHtml(u.email || '')}">+ Buat Usaha</button>
         </td>
       </tr>
     `).join('');
@@ -571,7 +571,7 @@
     saDetailTenantId = t.id;
     $('#adminDetailTenantTitle').textContent = `Profil: ${t.name}`;
     $('#saDetailBody').innerHTML = `
-      <div class="recap-dl-row"><dt>Nama Toko</dt><dd>${escHtml(t.name)}</dd></div>
+      <div class="recap-dl-row"><dt>Nama Usaha</dt><dd>${escHtml(t.name)}</dd></div>
       <div class="recap-dl-row"><dt>ID Tenant</dt><dd style="font-size:0.75rem">${escHtml(t.id)}</dd></div>
       <div class="recap-dl-row"><dt>Pemilik</dt><dd>${escHtml(t.owner_name || '-')}</dd></div>
       <div class="recap-dl-row"><dt>Email Pemilik</dt><dd>${escHtml(t.owner_email || '-')}</dd></div>
@@ -596,7 +596,7 @@
     $('#saDelExpectedName').value = t.name;
     $('#saDelWarningText').innerHTML = `
       Anda akan menghapus permanen tenant <strong>"${escHtml(t.name)}"</strong> (${escHtml(t.owner_email || '-')}).<br/>
-      Seluruh data <strong>${t.month_count || 0} bulan</strong> dan <strong>${t.product_count || 0} produk</strong> milik toko ini akan terhapus permanen dan <strong>tidak dapat dikembalikan</strong>.
+      Seluruh data <strong>${t.month_count || 0} bulan</strong> dan <strong>${t.product_count || 0} produk</strong> milik usaha ini akan terhapus permanen dan <strong>tidak dapat dikembalikan</strong>.
     `;
     $('#saDelConfirmInput').value = '';
     $('#btnSaDelSubmit').disabled = true;
@@ -685,7 +685,7 @@
 
   function exportSuperadminCsv() {
     const lines = [
-      ['NAMA TOKO', 'PEMILIK', 'EMAIL', 'PROVIDER', 'PAKET', 'STATUS', 'JATUH TEMPO', 'BULAN', 'PRODUK', 'TERJUAL', 'OMZET', 'TOTAL MODAL', 'TGL DAFTAR', 'LOGIN TERAKHIR', 'CATATAN ADMIN']
+      ['NAMA USAHA', 'PEMILIK', 'EMAIL', 'PROVIDER', 'PAKET', 'STATUS', 'JATUH TEMPO', 'BULAN', 'PRODUK', 'TERJUAL', 'OMZET', 'TOTAL MODAL', 'TGL DAFTAR', 'LOGIN TERAKHIR', 'CATATAN ADMIN']
     ];
     for (const t of saTenants) {
       lines.push([
