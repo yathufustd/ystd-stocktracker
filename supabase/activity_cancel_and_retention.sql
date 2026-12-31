@@ -93,9 +93,11 @@ EXCEPTION WHEN OTHERS THEN
 END $$;
 
 -- 3. Helper internal atomik: terapkan revert (batal) atau re-apply (pulihkan) efek data suatu aktivitas
+DROP FUNCTION IF EXISTS private.apply_activity_data_effect(public.activity_logs, boolean);
 CREATE OR REPLACE FUNCTION private.apply_activity_data_effect(
   p_act public.activity_logs,
-  p_revert boolean
+  p_revert boolean,
+  p_force boolean DEFAULT false
 )
 RETURNS void
 LANGUAGE plpgsql
@@ -143,6 +145,9 @@ BEGIN
     FOR UPDATE;
 
     IF NOT FOUND THEN
+      IF p_revert AND p_force THEN
+        RETURN;
+      END IF;
       RAISE EXCEPTION 'Produk terkait aktivitas ini sudah tidak ditemukan di daftar produk.';
     END IF;
 
@@ -163,7 +168,11 @@ BEGIN
         v_next_laku := 0;
       END IF;
       IF v_next_laku > v_awal THEN
-        RAISE EXCEPTION 'Stok awal produk tidak mencukupi untuk membatalkan pengurangan ini.';
+        IF p_force THEN
+          v_next_laku := v_awal;
+        ELSE
+          RAISE EXCEPTION 'Stok awal produk tidak mencukupi untuk membatalkan pengurangan ini.';
+        END IF;
       END IF;
       v_next_omzet := CASE WHEN v_next_laku = 0 THEN 0 ELSE GREATEST(0, v_omzet - v_d_omzet) END;
       v_next_modal := CASE WHEN v_next_laku = 0 THEN 0 ELSE GREATEST(0, v_modal - v_d_modal) END;
@@ -205,12 +214,15 @@ BEGIN
     FOR UPDATE;
 
     IF NOT FOUND THEN
+      IF p_revert AND p_force THEN
+        RETURN;
+      END IF;
       RAISE EXCEPTION 'Produk terkait restock ini sudah tidak ditemukan.';
     END IF;
 
     v_qty := ABS(COALESCE(p_act.qty_delta, 0));
     IF p_revert THEN
-      IF (v_awal - v_qty) < v_laku THEN
+      IF (v_awal - v_qty) < v_laku AND NOT p_force THEN
         RAISE EXCEPTION 'Restock tidak dapat dibatalkan karena stok tersebut sudah terjual.';
       END IF;
       v_next_awal := GREATEST(v_laku, v_awal - v_qty);
@@ -414,12 +426,14 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION private.apply_activity_data_effect(public.activity_logs, boolean) FROM PUBLIC;
+REVOKE ALL ON FUNCTION private.apply_activity_data_effect(public.activity_logs, boolean, boolean) FROM PUBLIC;
 
 -- 4. RPC Publik: Batalkan (Coret) atau Kembalikan (Pulihkan) Aktivitas (Pemilik & Staf sesuai haknya)
+DROP FUNCTION IF EXISTS public.toggle_cancel_activity(uuid, boolean);
 CREATE OR REPLACE FUNCTION public.toggle_cancel_activity(
   p_activity_id uuid,
-  p_cancel boolean
+  p_cancel boolean,
+  p_force boolean DEFAULT false
 )
 RETURNS public.activity_logs
 LANGUAGE plpgsql
@@ -496,7 +510,7 @@ BEGIN
   END IF;
 
   -- Terapkan perubahan efek data (p_revert = true saat batal, false saat pulihkan)
-  PERFORM private.apply_activity_data_effect(v_act, p_cancel);
+  PERFORM private.apply_activity_data_effect(v_act, p_cancel, COALESCE(p_force, false));
 
   IF p_cancel THEN
     SELECT
@@ -538,8 +552,8 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.toggle_cancel_activity(uuid, boolean) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.toggle_cancel_activity(uuid, boolean) TO authenticated;
+REVOKE ALL ON FUNCTION public.toggle_cancel_activity(uuid, boolean, boolean) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.toggle_cancel_activity(uuid, boolean, boolean) TO authenticated;
 
 -- 5. RPC Publik Ketat: Hapus Permanen Log Salah Input (HANYA PEMILIK + Wajib Ketik HAPUS)
 CREATE OR REPLACE FUNCTION public.owner_permanent_delete_activity(
@@ -596,9 +610,13 @@ BEGIN
     RAISE EXCEPTION 'Multi Usaha khusus Paket Pro. Upgrade ke Pro untuk mengakses usaha ini.';
   END IF;
 
-  -- Jika belum berstatus dibatalkan, kembalikan dulu efek datanya sebelum log dihapus permanen
-  IF NOT v_act.is_cancelled THEN
-    PERFORM private.apply_activity_data_effect(v_act, true);
+  -- Jika belum berstatus dibatalkan, kembalikan dulu efek datanya sebelum log dihapus permanen (mode Paksa Hapus aman jika produk/data sudah tidak ada)
+  IF NOT v_act.is_cancelled AND v_act.action_type NOT IN ('product_delete', 'cashflow_delete') THEN
+    BEGIN
+      PERFORM private.apply_activity_data_effect(v_act, true, true);
+    EXCEPTION WHEN OTHERS THEN
+      NULL;
+    END;
   END IF;
 
   DELETE FROM public.activity_logs

@@ -3679,6 +3679,37 @@
     return `${impact} Baris riwayat tidak hilang, melainkan dicoret dengan status "${statusLabel}" dan tetap bisa dipulihkan kembali.`;
   }
 
+  function findProductAcrossState(pid, preferredMonthId = null) {
+    if (!pid || !state?.months) return null;
+    if (preferredMonthId) {
+      const mk = getMonthKeyById(preferredMonthId);
+      const found = state.months[mk]?.products?.find((item) => item.id === pid);
+      if (found) return found;
+    }
+    const activeFound = getActiveMonthData()?.products?.find((item) => item.id === pid);
+    if (activeFound) return activeFound;
+    for (const m of Object.values(state.months)) {
+      const found = (m.products || []).find((item) => item.id === pid);
+      if (found) return found;
+    }
+    return null;
+  }
+
+  function isActivityTargetMissing(act) {
+    if (!act) return false;
+    const b = act.before_data || {};
+    const a = act.after_data || {};
+    if (act.action_type === 'sale_add' || act.action_type === 'sale_sub' || act.action_type === 'restock' || act.action_type === 'product_update') {
+      const pid = act.target_id || b.productId || a.productId || b.id || a.id;
+      return !pid || !findProductAcrossState(pid, act.month_id);
+    }
+    if (act.action_type === 'product_create' && !isActivityCancelled(act)) {
+      const pid = act.target_id || a.id;
+      return Boolean(pid && !findProductAcrossState(pid, act.month_id));
+    }
+    return false;
+  }
+
   async function requestCancelActivity(actId) {
     let act = (state?.activities || []).find((a) => a.id === actId);
     if (!act) return;
@@ -3695,15 +3726,21 @@
     }
 
     const resolvedId = act.id;
+    const targetMissing = isActivityTargetMissing(act);
+    const statusLabel = isOwnerRole() ? 'Dibatalkan oleh Pemilik' : 'Dibatalkan oleh Staf';
+    const bodyDesc = targetMissing
+      ? `Produk terkait aktivitas ini sudah tidak ditemukan di daftar produk. Anda tetap dapat melakukan Paksa Batalkan (Coret) agar baris ini dicoret dengan status "${statusLabel}" dan tidak dihitung pada rekap harian.`
+      : describeActivityCancel(act);
+
     pendingStepConfirm = null;
-    pendingCustomConfirm = () => executeToggleCancelActivity(resolvedId, true);
-    $('#confirmStepTitle').textContent = 'Batalkan Aktivitas?';
+    pendingCustomConfirm = () => executeToggleCancelActivity(resolvedId, true, targetMissing);
+    $('#confirmStepTitle').textContent = targetMissing ? 'Paksa Batalkan Aktivitas?' : 'Batalkan Aktivitas?';
     $('#confirmStepBody').innerHTML = `
       <div class="confirm-prod-name">${escHtml(act.title)}</div>
-      <p class="muted-text" style="margin:0;line-height:1.5">${escHtml(describeActivityCancel(act))}</p>
+      <p class="muted-text" style="margin:0;line-height:1.5">${escHtml(bodyDesc)}</p>
     `;
     const okBtn = $('#btnConfirmStepOk');
-    okBtn.textContent = 'Ya, Batalkan (Coret)';
+    okBtn.textContent = targetMissing ? 'Paksa Batalkan (Coret)' : 'Ya, Batalkan (Coret)';
     okBtn.className = 'btn-danger-solid';
     openModal('confirmStepModal');
     setTimeout(() => okBtn.focus(), 30);
@@ -3732,7 +3769,8 @@
     setTimeout(() => okBtn.focus(), 30);
   }
 
-  async function applyClientActivityDataEffect(act, revert) {
+  async function applyClientActivityDataEffect(act, revert, opts = {}) {
+    const force = Boolean(opts && opts.force);
     const monthKey = getMonthKeyById(act.month_id) || state.activeMonth;
     const md = state.months[monthKey] || getActiveMonthData();
     const b = act.before_data || {};
@@ -3741,8 +3779,13 @@
 
     if (act.action_type === 'sale_add' || act.action_type === 'sale_sub') {
       const pid = act.target_id || b.productId || a.productId;
-      const p = md?.products?.find((item) => item.id === pid);
-      if (!p) throw new Error('Produk terkait sudah tidak ditemukan.');
+      const p = md?.products?.find((item) => item.id === pid) || findProductAcrossState(pid, act.month_id);
+      if (!p) {
+        if (revert && force) return;
+        throw new Error(revert
+          ? 'Produk terkait sudah tidak ditemukan.'
+          : 'Produk terkait sudah tidak ditemukan. Pulihkan produknya terlebih dahulu.');
+      }
       const dq = Number(act.qty_delta) || 0;
       const curLocked = getProductLockedTotals(p);
       const dOmzet = Math.round(Number(
@@ -3758,6 +3801,9 @@
       let nextOmzet;
       let nextModal;
       if (revert) {
+        if (!force && (p.laku - dq) > p.stokAwal) {
+          throw new Error('Stok awal produk tidak mencukupi untuk membatalkan pengurangan ini.');
+        }
         nextLaku = Math.max(0, Math.min(p.stokAwal, p.laku - dq));
         nextOmzet = nextLaku === 0 ? 0 : Math.max(0, curLocked.totalOmzet - dOmzet);
         nextModal = nextLaku === 0 ? 0 : Math.max(0, curLocked.totalStor - dModal);
@@ -3788,10 +3834,15 @@
       p.lastAccessedAt = nowIso;
     } else if (act.action_type === 'restock') {
       const pid = act.target_id || b.productId || a.productId;
-      const p = md?.products?.find((item) => item.id === pid);
-      if (!p) throw new Error('Produk terkait sudah tidak ditemukan.');
+      const p = md?.products?.find((item) => item.id === pid) || findProductAcrossState(pid, act.month_id);
+      if (!p) {
+        if (revert && force) return;
+        throw new Error(revert
+          ? 'Produk terkait sudah tidak ditemukan.'
+          : 'Produk terkait sudah tidak ditemukan. Pulihkan produknya terlebih dahulu.');
+      }
       const qty = Math.abs(Number(act.qty_delta) || 0);
-      if (revert && (p.stokAwal - qty) < p.laku) {
+      if (revert && !force && (p.stokAwal - qty) < p.laku) {
         throw new Error('Restock tidak dapat dibatalkan karena stok tersebut sudah terjual.');
       }
       const nextAwal = revert ? Math.max(p.laku, p.stokAwal - qty) : (p.stokAwal + qty);
@@ -4049,7 +4100,7 @@
     }
   }
 
-  async function executeToggleCancelActivity(actId, shouldCancel) {
+  async function executeToggleCancelActivity(actId, shouldCancel, force = false) {
     const act = (state?.activities || []).find((a) => a.id === actId);
     if (!act || !sb || !activeTenant) return;
 
@@ -4057,10 +4108,10 @@
     setSyncBadge('syncing', shouldCancel ? 'Membatalkan...' : 'Memulihkan...');
 
     try {
-      const { data: rpcRow, error: rpcErr } = await sb.rpc('toggle_cancel_activity', {
-        p_activity_id: actId,
-        p_cancel: Boolean(shouldCancel)
-      });
+      const rpcParams = force
+        ? { p_activity_id: actId, p_cancel: Boolean(shouldCancel), p_force: true }
+        : { p_activity_id: actId, p_cancel: Boolean(shouldCancel) };
+      const { data: rpcRow, error: rpcErr } = await sb.rpc('toggle_cancel_activity', rpcParams);
 
       if (!rpcErr && rpcRow) {
         Object.assign(act, rpcRow);
@@ -4087,7 +4138,7 @@
       }
 
       // Client + Cloud Event-Sourced Persistence if SQL RPC has not been applied yet
-      await applyClientActivityDataEffect(act, Boolean(shouldCancel));
+      await applyClientActivityDataEffect(act, Boolean(shouldCancel), { force: Boolean(force) });
       const actor = getActorMeta();
       const roleVal = isOwnerRole() ? 'owner' : 'staff';
       const nowIso = new Date().toISOString();
@@ -4162,36 +4213,64 @@
       showToast(shouldCancel ? 'Aktivitas dibatalkan (dicoret).' : 'Aktivitas dikembalikan seperti semula.');
     } catch (err) {
       setSyncBadge('error', 'Gagal memproses');
-      showToast((shouldCancel ? 'Gagal membatalkan: ' : 'Gagal memulihkan: ') + (err?.message || 'Coba lagi.'));
+      const errMsg = err?.message || 'Coba lagi.';
+      if (shouldCancel && !force && /tidak ditemukan|sudah terjual|tidak mencukupi/i.test(errMsg)) {
+        pendingStepConfirm = null;
+        pendingCustomConfirm = () => executeToggleCancelActivity(actId, true, true);
+        $('#confirmStepTitle').textContent = 'Paksa Batalkan Aktivitas?';
+        $('#confirmStepBody').innerHTML = `
+          <div class="confirm-prod-name">${escHtml(act.title)}</div>
+          <p class="muted-text" style="margin:0;line-height:1.5">${escHtml(errMsg)} Tetap lanjutkan <strong>Paksa Batalkan (Coret)</strong> pada riwayat ini?</p>
+        `;
+        const okBtn = $('#btnConfirmStepOk');
+        okBtn.textContent = 'Paksa Batalkan (Coret)';
+        okBtn.className = 'btn-danger-solid';
+        openModal('confirmStepModal');
+        setTimeout(() => okBtn.focus(), 30);
+        return;
+      }
+      showToast((shouldCancel ? 'Gagal membatalkan: ' : 'Gagal memulihkan: ') + errMsg);
     }
   }
 
-  function openOwnerDeleteActivityModal(actId) {
+  async function openOwnerDeleteActivityModal(actId) {
     if (!isOwnerRole()) {
       showToast('Hanya Pemilik usaha yang dapat menghapus permanen riwayat aktivitas.');
       return;
     }
     const act = (state?.activities || []).find((a) => a.id === actId);
     if (!act) return;
+    if (String(act.id).startsWith('tmp_') && act._syncPromise) {
+      await act._syncPromise;
+    }
     if (String(act.id).startsWith('tmp_')) {
       showToast('Aktivitas sedang disimpan ke server. Tunggu sebentar lalu coba lagi.');
       return;
     }
 
+    const targetMissing = isActivityTargetMissing(act);
+    const okBtn = $('#btnDelActConfirmOk');
     $('#delActIdInput').value = act.id;
     $('#delActAckCheck').checked = false;
     $('#delActConfirmInput').value = '';
-    $('#btnDelActConfirmOk').disabled = true;
+    if (okBtn) {
+      okBtn.disabled = true;
+      okBtn.dataset.forceMode = targetMissing ? '1' : '0';
+      okBtn.textContent = targetMissing ? 'Paksa Hapus Permanen' : 'Hapus Permanen';
+    }
+
+    let statusNote = 'Efek angka aktivitas ini akan dikembalikan ke kondisi semula terlebih dahulu, lalu baris riwayat dihapus permanen.';
+    if (isActivityCancelled(act)) {
+      statusNote = 'Efek angka aktivitas ini sudah dibatalkan sebelumnya. Baris riwayat akan dihapus permanen dari database.';
+    } else if (targetMissing) {
+      statusNote = 'Produk atau data terkait sudah tidak ditemukan di daftar saat ini. Konfirmasi di bawah akan langsung menjalankan Paksa Hapus Permanen pada baris riwayat ini.';
+    }
 
     $('#delActWarningBox').innerHTML = `
-      Anda akan <strong>menghapus permanen</strong> riwayat salah input berikut:<br/>
+      Anda akan <strong>${targetMissing ? 'memaksa hapus permanen' : 'menghapus permanen'}</strong> riwayat salah input berikut:<br/>
       <strong style="display:block;margin-top:5px">${escHtml(act.title)}</strong>
       ${act.detail ? `<span style="display:block;font-size:0.78rem;opacity:0.86">${escHtml(act.detail)}</span>` : ''}
-      <span style="display:block;margin-top:7px;font-size:0.8rem">
-        ${isActivityCancelled(act)
-          ? 'Efek angka aktivitas ini sudah dibatalkan sebelumnya. Baris riwayat akan dihapus permanen dari database.'
-          : 'Efek angka aktivitas ini akan dikembalikan ke kondisi semula terlebih dahulu, lalu baris riwayat dihapus permanen.'}
-      </span>
+      <span style="display:block;margin-top:7px;font-size:0.8rem">${escHtml(statusNote)}</span>
     `;
 
     openModal('deleteActivityModal');
@@ -4246,9 +4325,13 @@
         throw rpcErr;
       }
 
-      // Client fallback if SQL RPC has not been applied yet
-      if (!isActivityCancelled(act)) {
-        await applyClientActivityDataEffect(act, true);
+      // Client fallback if SQL RPC has not been applied yet (Force Delete safe: never block deletion if target product/data is already missing)
+      if (!isActivityCancelled(act) && act.action_type !== 'product_delete' && act.action_type !== 'cashflow_delete') {
+        try {
+          await applyClientActivityDataEffect(act, true, { force: true });
+        } catch (effectErr) {
+          console.warn('Force delete skipped target revert:', effectErr?.message || effectErr);
+        }
       }
       const { error: delErr } = await sb
         .from('activity_logs')
@@ -4265,13 +4348,14 @@
       writeLocalActivityCancelState(activeTenant.id, actId, null);
 
       state.activities = (state.activities || []).filter((item) => item.id !== actId);
+      saveWorkspaceCache();
       closeModal('deleteActivityModal');
       okBtn.textContent = 'Hapus Permanen';
       renderAll(true);
       showToast('Riwayat salah input berhasil dihapus permanen.');
     } catch (err) {
       okBtn.disabled = false;
-      okBtn.textContent = 'Hapus Permanen';
+      okBtn.textContent = okBtn.dataset.forceMode === '1' ? 'Paksa Hapus Permanen' : 'Hapus Permanen';
       showToast('Gagal menghapus permanen: ' + (err?.message || 'Coba lagi.'));
     }
   }
