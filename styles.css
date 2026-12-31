@@ -4357,3 +4357,150 @@ body.dragging-sort * {
     font-size: clamp(0.73rem, 3.1vw, 0.82rem);
   }
 }
+
+/* ================= PLUS-ONLY STEPPER (NO MINUS BUTTON) ================= */
+.stepper.stepper-plus-only {
+  padding: 4px 4px 4px 11px;
+  gap: 8px;
+}
+
+/* ================= CANCELLED / STRIKETHROUGH ACTIVITY & RESTORE ICON ================= */
+.tx-item.is-cancelled {
+  background: color-mix(in srgb, var(--surface-2) 65%, var(--surface));
+  opacity: 0.78;
+}
+
+.tx-item.is-cancelled .tx-desc,
+.tx-item.is-cancelled .tx-amount {
+  text-decoration: line-through;
+  color: var(--text-muted);
+}
+
+.tx-item.is-cancelled .tx-icon {
+  background: var(--surface-3);
+  color: var(--text-muted);
+}
+
+.act-cancel-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  padding: 2px 8px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--accent-coral) 16%, transparent);
+  color: var(--accent-coral);
+  font-size: 0.7rem;
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+.mini-icon-btn.restore {
+  background: color-mix(in srgb, var(--accent-teal) 18%, var(--surface-2));
+  color: var(--accent-teal);
+}
+
+html[data-theme="light"] .mini-icon-btn.restore {
+  color: #0B8579;
+}
+
+.mini-icon-btn.restore:hover {
+  background: color-mix(in srgb, var(--accent-teal) 28%, var(--surface-2));
+}
+
+/* ================= 10-LOG ACTIVITY PAGINATION BAR ================= */
+.act-pagination {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 15px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.act-page-arrow {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background-color 0.14s ease, transform 0.1s ease;
+}
+
+.act-page-arrow:hover:not(:disabled) {
+  background: var(--surface-3);
+}
+
+.act-page-arrow:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.act-page-arrow:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.act-page-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+.act-page-nums {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.act-page-num {
+  min-width: 30px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.13s ease, color 0.13s ease;
+}
+
+.act-page-num:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.act-page-num.active {
+  background: var(--accent-lime);
+  color: var(--ink-on-accent);
+  font-weight: 800;
+}
+
+.act-page-ellipsis {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  padding: 0 2px;
+}
+
+.act-page-meta {
+  font-size: 0.73rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-align: center;
+}

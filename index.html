@@ -16,10 +16,10 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="preconnect" href="https://yerfedvcymqjhywrxcbc.supabase.co" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700;9..40,800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261231b" />
+  <link rel="stylesheet" href="styles.css?v=20261231c" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" defer></script>
-  <script src="config.js?v=20261231b" defer></script>
-  <script src="app.js?v=20261231b" defer></script>
+  <script src="config.js?v=20261231c" defer></script>
+  <script src="app.js?v=20261231c" defer></script>
 </head>
 <body>
   <!-- ================= SCREEN 0: FIRST-TIME 3-SLIDE APP PREVIEW ================= -->
@@ -495,7 +495,7 @@
           <div class="section-head wrap-mobile">
             <div>
               <h2 class="section-title">Riwayat Aktivitas</h2>
-              <p class="section-desc">Satu riwayat bersama antara Pemilik dan seluruh Staf pengelola usaha. Menghapus aktivitas akan mengembalikan data seperti sebelumnya.</p>
+              <p class="section-desc">Satu riwayat bersama antara Pemilik dan seluruh Staf pengelola usaha. Aktivitas yang dibatalkan akan dicoret dan masih dapat dipulihkan kembali.</p>
             </div>
             <div class="segmented" role="group" aria-label="Filter riwayat aktivitas">
               <button type="button" class="seg-btn active" data-cffilter="all">Semua</button>
@@ -506,6 +506,7 @@
           </div>
 
           <div id="cashflowList" class="tx-list"></div>
+          <div id="activityPagination" class="act-pagination hidden" aria-label="Navigasi halaman riwayat aktivitas"></div>
         </section>
 
         <!-- ================= TAB 4: REKAP ================= -->
@@ -918,6 +919,35 @@
         <div class="modal-actions">
           <button type="button" class="btn-secondary" data-close-modal="deleteMonthModal">Batal</button>
           <button type="submit" class="btn-danger-solid" id="btnDelMonthConfirmOk" disabled>Hapus Bulan Permanen</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Strict Owner Permanent Delete Activity Modal (Only for Deliberate Wrong-Input Removal) -->
+  <div class="modal-backdrop hidden" id="deleteActivityModal" role="dialog" aria-modal="true" aria-labelledby="deleteActivityTitle">
+    <div class="modal-sheet confirm-sheet">
+      <div class="modal-head" style="margin-bottom:10px">
+        <h2 id="deleteActivityTitle" style="color:var(--accent-coral)">Hapus Permanen Aktivitas</h2>
+        <button type="button" class="icon-close" data-close-modal="deleteActivityModal" aria-label="Tutup">&times;</button>
+      </div>
+      <form id="deleteActivityForm" class="modal-form" autocomplete="off">
+        <input type="hidden" id="delActIdInput" />
+        <div class="danger-box" id="delActWarningBox"></div>
+
+        <label class="checkbox-row del-month-check">
+          <input type="checkbox" id="delActAckCheck" />
+          <span>Saya Pemilik usaha dan sadar menghapus permanen transaksi salah input ini (data tidak dapat dipulihkan lagi).</span>
+        </label>
+
+        <div class="field">
+          <label for="delActConfirmInput">Ketik persis <strong class="del-expected-pill">HAPUS</strong> untuk membuka tombol hapus:</label>
+          <input type="text" id="delActConfirmInput" placeholder="Ketik: HAPUS" autocomplete="off" required />
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" data-close-modal="deleteActivityModal">Batal</button>
+          <button type="submit" class="btn-danger-solid" id="btnDelActConfirmOk" disabled>Hapus Permanen</button>
         </div>
       </form>
     </div>

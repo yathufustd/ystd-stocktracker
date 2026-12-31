@@ -33,6 +33,8 @@
   let dashboardCategory = 'all';
   let stockViewMode = 'cards';
   let cashFilter = 'all';
+  let activityPage = 1;
+  const ACTIVITY_PAGE_SIZE = 10;
   let recapMode = 'monthly';      // 'daily' | 'monthly' | 'yearly'
   let recapDate = todayISO();     // 'YYYY-MM-DD'
   let recapYear = String(new Date().getFullYear());
@@ -68,9 +70,15 @@
   let sharedSyncDebounceTimer = null;
   const soldSyncTimers = new Map();
   const pendingSoldUpdates = new Map();
-  const CACHE_PREFIX = 'stokar_ws_cache_v4_';
+  const CACHE_PREFIX = 'stokar_ws_cache_v5_';
   const NOTIF_DISMISS_PREFIX = 'stokar_notif_dismiss_v1_';
   let dragSuppressClickUntil = 0;
+
+  function eighteenMonthsAgoISO() {
+    const d = new Date();
+    d.setMonth(d.getMonth() - 18);
+    return d.toISOString();
+  }
 
   function capitalizeEachWord(str) {
     return String(str || '').replace(/(^|\s)([a-z\u00C0-\u024F])/g, (m, sp, ch) => sp + ch.toUpperCase());
@@ -177,11 +185,18 @@
       actor_email: actor.email,
       actor_name: actor.name,
       actor_role: roleVal,
+      is_cancelled: false,
+      cancelled_at: null,
+      cancelled_by_id: null,
+      cancelled_by_role: null,
+      cancelled_by_name: '',
+      cancelled_by_email: '',
       tx_date: txDate || todayISO(),
       created_at: nowIso
     };
 
     state.activities.unshift(entry);
+    activityPage = 1;
     if (state.activities.length > 500) state.activities.length = 500;
     saveWorkspaceCache();
 
@@ -213,8 +228,10 @@
             item.id = data.id;
             if (data.created_at) item.created_at = data.created_at;
             saveWorkspaceCache();
-            const btn = document.querySelector(`[data-revert-activity="${tempId}"]`);
-            if (btn) btn.dataset.revertActivity = data.id;
+            const btn = document.querySelector(`[data-cancel-activity="${tempId}"]`);
+            if (btn) btn.dataset.cancelActivity = data.id;
+            const delBtn = document.querySelector(`[data-hard-delete-activity="${tempId}"]`);
+            if (delBtn) delBtn.dataset.hardDeleteActivity = data.id;
           }
         }
       });
@@ -278,8 +295,9 @@
         sb.from('products').select('id, month_id, name, category, harga_stor, harga_jual, stok_awal, barang_laku, omzet_terkunci, modal_terkunci, sort_order, last_accessed_at, updated_at, created_at').eq('tenant_id', tid).order('sort_order', { ascending: true }).order('created_at', { ascending: true }),
         sb.from('cashflows').select('id, month_id, type, amount, description, tx_date').eq('tenant_id', tid).order('tx_date', { ascending: false }),
         sb.from('activity_logs')
-          .select('id, month_id, action_type, category, target_id, title, detail, amount_delta, qty_delta, before_data, after_data, actor_id, actor_email, actor_name, actor_role, tx_date, created_at')
+          .select('*')
           .eq('tenant_id', tid)
+          .gte('created_at', eighteenMonthsAgoISO())
           .order('created_at', { ascending: false })
           .limit(500)
       ]);
@@ -1201,8 +1219,9 @@
         sb.from('products').select('id, month_id, name, category, harga_stor, harga_jual, stok_awal, barang_laku, omzet_terkunci, modal_terkunci, sort_order, last_accessed_at, updated_at, created_at').eq('tenant_id', activeTenant.id).order('sort_order', { ascending: true }).order('created_at', { ascending: true }),
         sb.from('cashflows').select('id, month_id, type, amount, description, tx_date').eq('tenant_id', activeTenant.id).order('tx_date', { ascending: false }),
         sb.from('activity_logs')
-          .select('id, month_id, action_type, category, target_id, title, detail, amount_delta, qty_delta, before_data, after_data, actor_id, actor_email, actor_name, actor_role, tx_date, created_at')
+          .select('*')
           .eq('tenant_id', activeTenant.id)
+          .gte('created_at', eighteenMonthsAgoISO())
           .order('created_at', { ascending: false })
           .limit(500)
       ]);
@@ -1411,6 +1430,7 @@
       return;
     }
     dashboardCategory = 'all';
+    activityPage = 1;
     unsubscribeSharedRealtime();
     flushPendingSoldUpdates();
     clearWorkspaceCache();
@@ -1758,7 +1778,7 @@
     if (qtyToRemove >= curLaku) return { reduceOmzet: totalOmzet, reduceModal: totalStor };
 
     const prodActs = (state?.activities || []).filter(
-      (a) => a.month_id === monthId && a.target_id === p.id && (a.action_type === 'sale_add' || a.action_type === 'sale_sub')
+      (a) => !a.is_cancelled && a.month_id === monthId && a.target_id === p.id && (a.action_type === 'sale_add' || a.action_type === 'sale_sub')
     );
 
     // Replay chronological sale lots (oldest -> newest) so reducing laku unwinds the newest price lots first (LIFO)
@@ -2071,7 +2091,7 @@
 
       const todayStr = todayISO();
       const staffToday = (state.activities || []).filter(
-        (a) => a.actor_role === 'staff' && a.tx_date === todayStr
+        (a) => !a.is_cancelled && a.actor_role === 'staff' && a.tx_date === todayStr
       );
       if (staffToday.length > 0) {
         const sKey = `staff_${activeTenant.id}_${staffToday[0].id}`;
@@ -3470,174 +3490,277 @@
     showToast('Nama usaha diperbarui.');
   }
 
-  function describeActivityRevert(act) {
-    const qty = Math.abs(Number(act.qty_delta) || 0);
-    switch (act.action_type) {
-      case 'sale_add':
-        return `Barang laku akan dikurangi kembali ${qty} pcs dan sisa stok bertambah ${qty} pcs.`;
-      case 'sale_sub':
-        return `Barang laku akan ditambah kembali ${qty} pcs dan sisa stok berkurang ${qty} pcs.`;
-      case 'restock':
-        return `Stok awal produk akan dikurangi kembali ${qty} pcs seperti sebelum restock.`;
-      case 'product_create':
-        return 'Produk yang ditambahkan pada aktivitas ini akan dihapus kembali dari daftar produk.';
-      case 'product_update':
-        return 'Data produk (nama, kategori, harga, stok) akan dikembalikan ke kondisi sebelum diubah.';
-      case 'product_delete':
-        return 'Produk yang sebelumnya dihapus akan dimunculkan kembali ke daftar produk.';
-      case 'cashflow_create':
-        return 'Catatan transaksi kas ini akan dihapus dan saldo kembali seperti sebelumnya.';
-      case 'cashflow_update':
-        return 'Catatan transaksi kas akan dikembalikan ke nominal dan keterangan sebelumnya.';
-      case 'cashflow_delete':
-        return 'Catatan transaksi kas yang terhapus akan dikembalikan seperti semula.';
-      case 'stor_paid_toggle':
-        return 'Status setor modal akan dikembalikan ke status sebelumnya.';
-      case 'store_rename':
-        return `Nama usaha akan dikembalikan menjadi "${act.before_data?.name || ''}".`;
-      default:
-        return 'Data terkait aktivitas ini akan dikembalikan ke kondisi sebelumnya.';
-    }
+  function isActivityCancelled(act) {
+    return Boolean(act && act.is_cancelled);
   }
 
-  function requestRevertActivity(actId) {
-    if (!isOwnerRole()) {
-      showToast('Hanya Pemilik usaha yang dapat menghapus & mengembalikan aktivitas.');
-      return;
+  function canCancelActivity(act) {
+    if (!act || isActivityCancelled(act)) return false;
+    if (act.action_type === 'month_create' || act.action_type === 'month_delete') return false;
+    if (isOwnerRole()) return true;
+    return Boolean(currentUser && act.actor_id === currentUser.id && act.actor_role === 'staff');
+  }
+
+  function canRestoreActivity(act) {
+    if (!act || !isActivityCancelled(act)) return false;
+    if (isOwnerRole()) return true;
+    if (act.cancelled_by_role === 'owner') return false;
+    return Boolean(currentUser && act.actor_id === currentUser.id && act.actor_role === 'staff');
+  }
+
+  function describeActivityCancel(act) {
+    const qty = Math.abs(Number(act.qty_delta) || 0);
+    const statusLabel = isOwnerRole() ? 'Dibatalkan oleh Pemilik' : 'Dibatalkan oleh Staf';
+    let impact = 'Data terkait akan dikembalikan seperti sebelum aktivitas ini.';
+    switch (act.action_type) {
+      case 'sale_add':
+        impact = `Barang laku dikurangi kembali ${qty} pcs dan sisa stok bertambah ${qty} pcs.`;
+        break;
+      case 'sale_sub':
+        impact = `Barang laku ditambah kembali ${qty} pcs dan sisa stok berkurang ${qty} pcs.`;
+        break;
+      case 'restock':
+        impact = `Stok awal produk dikurangi kembali ${qty} pcs seperti sebelum restock.`;
+        break;
+      case 'product_create':
+        impact = 'Produk yang ditambahkan pada aktivitas ini akan dihapus sementara dari daftar.';
+        break;
+      case 'product_update':
+        impact = 'Data produk dikembalikan ke kondisi sebelum diubah.';
+        break;
+      case 'product_delete':
+        impact = 'Produk yang dihapus akan dimunculkan kembali.';
+        break;
+      case 'cashflow_create':
+        impact = 'Nominal catatan transaksi ini dibatalkan dari saldo kas.';
+        break;
+      case 'cashflow_update':
+        impact = 'Catatan transaksi kas dikembalikan ke nominal sebelumnya.';
+        break;
+      case 'cashflow_delete':
+        impact = 'Catatan transaksi kas yang terhapus dikembalikan semula.';
+        break;
+      case 'store_rename':
+        impact = `Nama usaha dikembalikan menjadi "${act.before_data?.name || ''}".`;
+        break;
+      default:
+        break;
     }
+    return `${impact} Baris riwayat tidak hilang, melainkan dicoret dengan status "${statusLabel}" dan tetap bisa dipulihkan kembali.`;
+  }
+
+  function requestCancelActivity(actId) {
     const act = (state?.activities || []).find((a) => a.id === actId);
     if (!act) return;
     if (String(act.id).startsWith('tmp_')) {
       showToast('Aktivitas sedang disimpan ke server. Tunggu sebentar lalu coba lagi.');
       return;
     }
+    if (!canCancelActivity(act)) {
+      showToast('Anda hanya dapat membatalkan aktivitas milik Anda sendiri.');
+      return;
+    }
 
     pendingStepConfirm = null;
-    pendingCustomConfirm = () => executeRevertActivity(actId);
-    $('#confirmStepTitle').textContent = 'Hapus & Kembalikan Aktivitas?';
+    pendingCustomConfirm = () => executeToggleCancelActivity(actId, true);
+    $('#confirmStepTitle').textContent = 'Batalkan Aktivitas?';
     $('#confirmStepBody').innerHTML = `
       <div class="confirm-prod-name">${escHtml(act.title)}</div>
-      <p class="muted-text" style="margin:0;line-height:1.5">${escHtml(describeActivityRevert(act))}</p>
+      <p class="muted-text" style="margin:0;line-height:1.5">${escHtml(describeActivityCancel(act))}</p>
     `;
     const okBtn = $('#btnConfirmStepOk');
-    okBtn.textContent = 'Ya, Hapus & Kembalikan';
+    okBtn.textContent = 'Ya, Batalkan (Coret)';
     okBtn.className = 'btn-danger-solid';
     openModal('confirmStepModal');
     setTimeout(() => okBtn.focus(), 30);
   }
 
-  async function executeRevertActivity(actId) {
+  function requestRestoreActivity(actId) {
     const act = (state?.activities || []).find((a) => a.id === actId);
-    if (!act || !sb || !activeTenant) return;
+    if (!act) return;
+    if (String(act.id).startsWith('tmp_')) return;
+    if (!canRestoreActivity(act)) {
+      showToast('Aktivitas ini hanya dapat dipulihkan oleh Pemilik usaha.');
+      return;
+    }
 
-    flushPendingSoldUpdates();
-    setSyncBadge('syncing', 'Mengembalikan data...');
+    pendingStepConfirm = null;
+    pendingCustomConfirm = () => executeToggleCancelActivity(actId, false);
+    $('#confirmStepTitle').textContent = 'Pulihkan Aktivitas?';
+    $('#confirmStepBody').innerHTML = `
+      <div class="confirm-prod-name">${escHtml(act.title)}</div>
+      <p class="muted-text" style="margin:0;line-height:1.5">Status batal/coret akan dihapus dan angka stok maupun transaksi akan dikembalikan seperti saat aktivitas ini berlaku.</p>
+    `;
+    const okBtn = $('#btnConfirmStepOk');
+    okBtn.textContent = 'Ya, Kembalikan';
+    okBtn.className = 'btn-primary';
+    openModal('confirmStepModal');
+    setTimeout(() => okBtn.focus(), 30);
+  }
 
+  async function applyClientActivityDataEffect(act, revert) {
     const monthKey = getMonthKeyById(act.month_id) || state.activeMonth;
     const md = state.months[monthKey] || getActiveMonthData();
+    const b = act.before_data || {};
+    const a = act.after_data || {};
+    const nowIso = new Date().toISOString();
 
-    try {
-      const b = act.before_data || {};
-      const a = act.after_data || {};
+    if (act.action_type === 'sale_add' || act.action_type === 'sale_sub') {
+      const pid = act.target_id || b.productId || a.productId;
+      const p = md?.products?.find((item) => item.id === pid);
+      if (!p) throw new Error('Produk terkait sudah tidak ditemukan.');
+      const dq = Number(act.qty_delta) || 0;
+      const curLocked = getProductLockedTotals(p);
+      const dOmzet = Math.round(Number(
+        a.deltaOmzet ?? (act.amount_delta !== undefined && act.amount_delta !== null && act.amount_delta !== 0
+          ? act.amount_delta
+          : dq * Number(a.snapUnitJual ?? a.jual ?? b.jual ?? p.jual ?? 0))
+      ) || 0);
+      const dModal = Math.round(Number(
+        a.deltaModal ?? (dq * Number(a.snapUnitStor ?? a.stor ?? b.stor ?? p.stor ?? 0))
+      ) || 0);
 
-      if (act.action_type === 'sale_add' || act.action_type === 'sale_sub') {
-        const pid = act.target_id || b.productId || a.productId;
-        const p = md?.products?.find((item) => item.id === pid);
-        if (p) {
-          const dq = Number(act.qty_delta) || 0;
-          const revertedLaku = Math.max(0, Math.min(p.stokAwal, p.laku - dq));
-          const curLocked = getProductLockedTotals(p);
-          const dOmzet = Math.round(Number(
-            a.deltaOmzet ?? (act.amount_delta !== undefined && act.amount_delta !== null && act.amount_delta !== 0
-              ? act.amount_delta
-              : dq * Number(a.snapUnitJual ?? a.jual ?? b.jual ?? p.jual ?? 0))
-          ) || 0);
-          const dModal = Math.round(Number(
-            a.deltaModal ?? (dq * Number(a.snapUnitStor ?? a.stor ?? b.stor ?? p.stor ?? 0))
-          ) || 0);
-          const revertedOmzet = revertedLaku === 0 ? 0 : Math.max(0, curLocked.totalOmzet - dOmzet);
-          const revertedModal = revertedLaku === 0 ? 0 : Math.max(0, curLocked.totalStor - dModal);
-          const { error } = await sb
-            .from('products')
-            .update({
-              barang_laku: revertedLaku,
-              omzet_terkunci: revertedOmzet,
-              modal_terkunci: revertedModal,
-              updated_at: new Date().toISOString()
-            })
-            .eq('id', p.id)
-            .eq('tenant_id', activeTenant.id);
-          if (error) throw error;
-          p.laku = revertedLaku;
-          p.omzetTerkunci = revertedOmzet;
-          p.modalTerkunci = revertedModal;
+      let nextLaku;
+      let nextOmzet;
+      let nextModal;
+      if (revert) {
+        nextLaku = Math.max(0, Math.min(p.stokAwal, p.laku - dq));
+        nextOmzet = nextLaku === 0 ? 0 : Math.max(0, curLocked.totalOmzet - dOmzet);
+        nextModal = nextLaku === 0 ? 0 : Math.max(0, curLocked.totalStor - dModal);
+      } else {
+        if (p.laku + dq > p.stokAwal) {
+          throw new Error(`Sisa stok produk tidak mencukupi (sisa ${Math.max(0, p.stokAwal - p.laku)} pcs).`);
         }
-      } else if (act.action_type === 'restock') {
-        const pid = act.target_id || b.productId || a.productId;
-        const p = md?.products?.find((item) => item.id === pid);
-        if (p) {
-          const qty = Math.abs(Number(act.qty_delta) || 0);
-          const revertedAwal = Math.max(p.laku, p.stokAwal - qty);
-          const { error } = await sb
-            .from('products')
-            .update({ stok_awal: revertedAwal, updated_at: new Date().toISOString() })
-            .eq('id', p.id)
-            .eq('tenant_id', activeTenant.id);
-          if (error) throw error;
-          p.stokAwal = revertedAwal;
-        }
-      } else if (act.action_type === 'product_create') {
-        const pid = act.target_id || a.id;
+        nextLaku = Math.max(0, p.laku + dq);
+        nextOmzet = nextLaku === 0 ? 0 : Math.max(0, curLocked.totalOmzet + dOmzet);
+        nextModal = nextLaku === 0 ? 0 : Math.max(0, curLocked.totalStor + dModal);
+      }
+
+      const { error } = await sb
+        .from('products')
+        .update({
+          barang_laku: nextLaku,
+          omzet_terkunci: nextOmzet,
+          modal_terkunci: nextModal,
+          last_accessed_at: nowIso,
+          updated_at: nowIso
+        })
+        .eq('id', p.id)
+        .eq('tenant_id', activeTenant.id);
+      if (error) throw error;
+      p.laku = nextLaku;
+      p.omzetTerkunci = nextOmzet;
+      p.modalTerkunci = nextModal;
+      p.lastAccessedAt = nowIso;
+    } else if (act.action_type === 'restock') {
+      const pid = act.target_id || b.productId || a.productId;
+      const p = md?.products?.find((item) => item.id === pid);
+      if (!p) throw new Error('Produk terkait sudah tidak ditemukan.');
+      const qty = Math.abs(Number(act.qty_delta) || 0);
+      if (revert && (p.stokAwal - qty) < p.laku) {
+        throw new Error('Restock tidak dapat dibatalkan karena stok tersebut sudah terjual.');
+      }
+      const nextAwal = revert ? Math.max(p.laku, p.stokAwal - qty) : (p.stokAwal + qty);
+      const { error } = await sb
+        .from('products')
+        .update({ stok_awal: nextAwal, last_accessed_at: nowIso, updated_at: nowIso })
+        .eq('id', p.id)
+        .eq('tenant_id', activeTenant.id);
+      if (error) throw error;
+      p.stokAwal = nextAwal;
+      p.lastAccessedAt = nowIso;
+    } else if (act.action_type === 'product_create') {
+      const pid = act.target_id || a.id;
+      if (revert) {
         if (pid) {
-          const { error } = await sb
-            .from('products')
-            .delete()
-            .eq('id', pid)
-            .eq('tenant_id', activeTenant.id);
+          const { error } = await sb.from('products').delete().eq('id', pid).eq('tenant_id', activeTenant.id);
           if (error) throw error;
           if (md) md.products = md.products.filter((item) => item.id !== pid);
         }
-      } else if (act.action_type === 'product_update') {
-        const pid = act.target_id || b.id;
-        const p = md?.products?.find((item) => item.id === pid);
-        if (pid && b && b.name) {
-          const bLaku = Math.max(0, Number(b.laku) || 0);
-          const bStor = Number(b.stor) || 0;
-          const bJual = Number(b.jual) || 0;
-          const bOmzet = bLaku === 0 ? 0 : Math.max(0, Math.round(Number(b.omzetTerkunci ?? (bLaku * bJual)) || 0));
-          const bModal = bLaku === 0 ? 0 : Math.max(0, Math.round(Number(b.modalTerkunci ?? (bLaku * bStor)) || 0));
-          const { error } = await sb
-            .from('products')
-            .update({
-              name: b.name,
-              category: b.category || 'Umum',
-              harga_stor: bStor,
-              harga_jual: bJual,
-              stok_awal: Math.max(0, Number(b.stokAwal) || 0),
-              barang_laku: bLaku,
-              omzet_terkunci: bOmzet,
-              modal_terkunci: bModal,
-              updated_at: new Date().toISOString()
-            })
-            .eq('id', pid)
-            .eq('tenant_id', activeTenant.id);
-          if (error) throw error;
-          if (p) {
-            Object.assign(p, {
-              name: b.name,
-              category: b.category || 'Umum',
-              stor: bStor,
-              jual: bJual,
-              stokAwal: Math.max(0, Number(b.stokAwal) || 0),
-              laku: bLaku,
-              omzetTerkunci: bOmzet,
-              modalTerkunci: bModal
-            });
-          }
+      } else if (md && a.name) {
+        const lakuVal = Math.max(0, Number(a.laku) || 0);
+        const storVal = Number(a.stor) || 0;
+        const jualVal = Number(a.jual) || 0;
+        const omzVal = lakuVal === 0 ? 0 : Math.max(0, Math.round(Number(a.omzetTerkunci ?? (lakuVal * jualVal)) || 0));
+        const modVal = lakuVal === 0 ? 0 : Math.max(0, Math.round(Number(a.modalTerkunci ?? (lakuVal * storVal)) || 0));
+        const payload = {
+          tenant_id: activeTenant.id,
+          month_id: act.month_id || md.id,
+          name: a.name,
+          category: a.category || 'Umum',
+          harga_stor: storVal,
+          harga_jual: jualVal,
+          stok_awal: Math.max(0, Number(a.stokAwal) || 0),
+          barang_laku: lakuVal,
+          omzet_terkunci: omzVal,
+          modal_terkunci: modVal,
+          sort_order: Number(a.sortOrder) || 0
+        };
+        if (pid && /^[0-9a-f-]{36}$/i.test(String(pid))) payload.id = pid;
+        const { data: restored, error } = await sb.from('products').insert(payload).select().single();
+        if (error) throw error;
+        if (restored) {
+          md.products.push({
+            id: restored.id,
+            name: restored.name,
+            category: restored.category || 'Umum',
+            stor: restored.harga_stor,
+            jual: restored.harga_jual,
+            stokAwal: restored.stok_awal,
+            laku: restored.barang_laku,
+            omzetTerkunci: restored.omzet_terkunci ?? omzVal,
+            modalTerkunci: restored.modal_terkunci ?? modVal,
+            sortOrder: restored.sort_order || 0,
+            lastAccessedAt: nowIso
+          });
         }
-      } else if (act.action_type === 'product_delete') {
+      }
+    } else if (act.action_type === 'product_update') {
+      const snap = revert ? b : a;
+      const pid = act.target_id || snap.id || b.id || a.id;
+      const p = md?.products?.find((item) => item.id === pid);
+      if (pid && snap && snap.name) {
+        const sLaku = Math.max(0, Number(snap.laku) || 0);
+        const sStor = Number(snap.stor) || 0;
+        const sJual = Number(snap.jual) || 0;
+        const sOmzet = sLaku === 0 ? 0 : Math.max(0, Math.round(Number(snap.omzetTerkunci ?? (sLaku * sJual)) || 0));
+        const sModal = sLaku === 0 ? 0 : Math.max(0, Math.round(Number(snap.modalTerkunci ?? (sLaku * sStor)) || 0));
+        const { error } = await sb
+          .from('products')
+          .update({
+            name: snap.name,
+            category: snap.category || 'Umum',
+            harga_stor: sStor,
+            harga_jual: sJual,
+            stok_awal: Math.max(0, Number(snap.stokAwal) || 0),
+            barang_laku: sLaku,
+            omzet_terkunci: sOmzet,
+            modal_terkunci: sModal,
+            last_accessed_at: nowIso,
+            updated_at: nowIso
+          })
+          .eq('id', pid)
+          .eq('tenant_id', activeTenant.id);
+        if (error) throw error;
+        if (p) {
+          Object.assign(p, {
+            name: snap.name,
+            category: snap.category || 'Umum',
+            stor: sStor,
+            jual: sJual,
+            stokAwal: Math.max(0, Number(snap.stokAwal) || 0),
+            laku: sLaku,
+            omzetTerkunci: sOmzet,
+            modalTerkunci: sModal,
+            lastAccessedAt: nowIso
+          });
+        }
+      }
+    } else if (act.action_type === 'product_delete') {
+      const pid = act.target_id || b.id;
+      if (revert) {
         const targetMonthId = b.monthId || act.month_id || md?.id;
-        const alreadyExists = md?.products?.some((item) => item.id === b.id);
+        const alreadyExists = md?.products?.some((item) => item.id === pid);
         if (!alreadyExists && targetMonthId && b.name) {
           const bLaku = Math.max(0, Number(b.laku) || 0);
           const bStor = Number(b.stor) || 0;
@@ -3657,7 +3780,7 @@
             modal_terkunci: bModal,
             sort_order: Number(b.sortOrder) || 0
           };
-          if (b.id && /^[0-9a-f-]{36}$/i.test(String(b.id))) insertPayload.id = b.id;
+          if (pid && /^[0-9a-f-]{36}$/i.test(String(pid))) insertPayload.id = pid;
           const { data: restored, error } = await sb.from('products').insert(insertPayload).select().single();
           if (error) throw error;
           if (md && restored) {
@@ -3671,52 +3794,81 @@
               laku: restored.barang_laku,
               omzetTerkunci: restored.omzet_terkunci ?? bOmzet,
               modalTerkunci: restored.modal_terkunci ?? bModal,
-              sortOrder: restored.sort_order || 0
+              sortOrder: restored.sort_order || 0,
+              lastAccessedAt: nowIso
             });
             md.products.sort((x, y) => (x.sortOrder || 0) - (y.sortOrder || 0));
           }
         }
-      } else if (act.action_type === 'cashflow_create') {
-        const cid = act.target_id || a.id;
+      } else if (pid) {
+        const { error } = await sb.from('products').delete().eq('id', pid).eq('tenant_id', activeTenant.id);
+        if (error) throw error;
+        if (md) md.products = md.products.filter((item) => item.id !== pid);
+      }
+    } else if (act.action_type === 'cashflow_create') {
+      const cid = act.target_id || a.id;
+      if (revert) {
         if (cid) {
-          const { error } = await sb
-            .from('cashflows')
-            .delete()
-            .eq('id', cid)
-            .eq('tenant_id', activeTenant.id);
+          const { error } = await sb.from('cashflows').delete().eq('id', cid).eq('tenant_id', activeTenant.id);
           if (error) throw error;
           if (md) md.cashflows = (md.cashflows || []).filter((t) => t.id !== cid);
         }
-      } else if (act.action_type === 'cashflow_update') {
-        const cid = act.target_id || b.id;
-        if (cid && b && b.desc) {
-          const { error } = await sb
-            .from('cashflows')
-            .update({
-              type: b.type || 'out',
-              amount: Math.max(0, Number(b.amount) || 0),
-              description: b.desc,
-              tx_date: b.date || todayISO()
-            })
-            .eq('id', cid)
-            .eq('tenant_id', activeTenant.id);
-          if (error) throw error;
-          const ex = md?.cashflows?.find((t) => t.id === cid);
-          if (ex) Object.assign(ex, { type: b.type, amount: b.amount, desc: b.desc, date: b.date });
+      } else if (md) {
+        const payload = {
+          tenant_id: activeTenant.id,
+          month_id: act.month_id || md.id,
+          type: a.type === 'in' ? 'in' : 'out',
+          amount: Math.max(1, Number(a.amount || Math.abs(act.amount_delta) || 1)),
+          description: a.desc || act.title,
+          tx_date: a.date || act.tx_date || todayISO()
+        };
+        if (cid && /^[0-9a-f-]{36}$/i.test(String(cid))) payload.id = cid;
+        const { data: restored, error } = await sb.from('cashflows').insert(payload).select().single();
+        if (error) throw error;
+        if (restored) {
+          if (!md.cashflows) md.cashflows = [];
+          md.cashflows.push({
+            id: restored.id,
+            type: restored.type,
+            amount: restored.amount,
+            desc: restored.description,
+            date: restored.tx_date
+          });
         }
-      } else if (act.action_type === 'cashflow_delete') {
+      }
+    } else if (act.action_type === 'cashflow_update') {
+      const snap = revert ? b : a;
+      const cid = act.target_id || snap.id || b.id || a.id;
+      if (cid && snap && snap.desc) {
+        const { error } = await sb
+          .from('cashflows')
+          .update({
+            type: snap.type || 'out',
+            amount: Math.max(1, Number(snap.amount) || 1),
+            description: snap.desc,
+            tx_date: snap.date || todayISO()
+          })
+          .eq('id', cid)
+          .eq('tenant_id', activeTenant.id);
+        if (error) throw error;
+        const ex = md?.cashflows?.find((t) => t.id === cid);
+        if (ex) Object.assign(ex, { type: snap.type, amount: snap.amount, desc: snap.desc, date: snap.date });
+      }
+    } else if (act.action_type === 'cashflow_delete') {
+      const cid = act.target_id || b.id;
+      if (revert) {
         const targetMonthId = b.monthId || act.month_id || md?.id;
-        const alreadyExists = md?.cashflows?.some((t) => t.id === b.id);
+        const alreadyExists = md?.cashflows?.some((t) => t.id === cid);
         if (!alreadyExists && targetMonthId && b.desc) {
           const insertPayload = {
             tenant_id: activeTenant.id,
             month_id: targetMonthId,
             type: b.type || 'out',
-            amount: Math.max(0, Number(b.amount) || 0),
+            amount: Math.max(1, Number(b.amount) || 1),
             description: b.desc,
             tx_date: b.date || act.tx_date || todayISO()
           };
-          if (b.id && /^[0-9a-f-]{36}$/i.test(String(b.id))) insertPayload.id = b.id;
+          if (cid && /^[0-9a-f-]{36}$/i.test(String(cid))) insertPayload.id = cid;
           const { data: restored, error } = await sb.from('cashflows').insert(insertPayload).select().single();
           if (error) throw error;
           if (md && restored) {
@@ -3730,50 +3882,185 @@
             });
           }
         }
-      } else if (act.action_type === 'stor_paid_toggle') {
-        const targetMd = (b.monthKey && state.months[b.monthKey]) || md;
-        if (targetMd) {
-          const restoredPaid = Boolean(b.storPaid);
-          const restoredAt = b.storPaidAt || null;
-          const { error } = await sb
-            .from('months')
-            .update({ stor_paid: restoredPaid, stor_paid_at: restoredAt })
-            .eq('id', targetMd.id)
-            .eq('tenant_id', activeTenant.id);
-          if (error) throw error;
-          targetMd.storPaid = restoredPaid;
-          targetMd.storPaidAt = restoredAt;
-        }
-      } else if (act.action_type === 'store_rename') {
-        const prevName = String(b.name || '').trim();
-        if (prevName) {
-          const { error } = await sb
-            .from('tenants')
-            .update({ name: prevName, updated_at: new Date().toISOString() })
-            .eq('id', activeTenant.id);
-          if (error) throw error;
-          activeTenant.name = prevName;
-          state.storeName = prevName;
-          const m = userMemberships.find((x) => x.tenant && x.tenant.id === activeTenant.id);
-          if (m) m.tenant.name = prevName;
-        }
+      } else if (cid) {
+        const { error } = await sb.from('cashflows').delete().eq('id', cid).eq('tenant_id', activeTenant.id);
+        if (error) throw error;
+        if (md) md.cashflows = (md.cashflows || []).filter((t) => t.id !== cid);
+      }
+    } else if (act.action_type === 'store_rename') {
+      const snap = revert ? b : a;
+      const targetName = String(snap?.name || '').trim();
+      if (targetName) {
+        const { error } = await sb
+          .from('tenants')
+          .update({ name: targetName, updated_at: nowIso })
+          .eq('id', activeTenant.id);
+        if (error) throw error;
+        activeTenant.name = targetName;
+        state.storeName = targetName;
+        const m = userMemberships.find((x) => x.tenant && x.tenant.id === activeTenant.id);
+        if (m) m.tenant.name = targetName;
+      }
+    }
+  }
+
+  async function executeToggleCancelActivity(actId, shouldCancel) {
+    const act = (state?.activities || []).find((a) => a.id === actId);
+    if (!act || !sb || !activeTenant) return;
+
+    flushPendingSoldUpdates();
+    setSyncBadge('syncing', shouldCancel ? 'Membatalkan...' : 'Memulihkan...');
+
+    try {
+      const { data: rpcRow, error: rpcErr } = await sb.rpc('toggle_cancel_activity', {
+        p_activity_id: actId,
+        p_cancel: Boolean(shouldCancel)
+      });
+
+      if (!rpcErr && rpcRow) {
+        Object.assign(act, rpcRow);
+        lastSharedSyncAt = 0;
+        await refreshSharedStoreData(true);
+        renderAll(true);
+        showToast(shouldCancel ? 'Aktivitas dibatalkan (dicoret).' : 'Aktivitas dikembalikan seperti semula.');
+        return;
       }
 
-      // Delete the activity log row itself after successful revert
-      const { error: delActErr } = await sb
+      if (rpcErr && !/toggle_cancel_activity|PGRST202/i.test(rpcErr.message || rpcErr.code || '')) {
+        throw rpcErr;
+      }
+
+      // Client fallback if SQL RPC has not been applied yet
+      await applyClientActivityDataEffect(act, Boolean(shouldCancel));
+      const actor = getActorMeta();
+      const roleVal = isOwnerRole() ? 'owner' : 'staff';
+      const nowIso = new Date().toISOString();
+      const cancelMeta = shouldCancel
+        ? {
+            is_cancelled: true,
+            cancelled_at: nowIso,
+            cancelled_by_id: actor.id,
+            cancelled_by_role: roleVal,
+            cancelled_by_name: actor.name,
+            cancelled_by_email: actor.email
+          }
+        : {
+            is_cancelled: false,
+            cancelled_at: null,
+            cancelled_by_id: null,
+            cancelled_by_role: null,
+            cancelled_by_name: '',
+            cancelled_by_email: ''
+          };
+      Object.assign(act, cancelMeta);
+      await sb.from('activity_logs').update(cancelMeta).eq('id', actId).eq('tenant_id', activeTenant.id);
+      setSyncBadge('', 'Tersinkronisasi ke cloud');
+      renderAll(true);
+      showToast(shouldCancel ? 'Aktivitas dibatalkan (dicoret).' : 'Aktivitas dikembalikan seperti semula.');
+    } catch (err) {
+      setSyncBadge('error', 'Gagal memproses');
+      showToast((shouldCancel ? 'Gagal membatalkan: ' : 'Gagal memulihkan: ') + (err?.message || 'Coba lagi.'));
+    }
+  }
+
+  function openOwnerDeleteActivityModal(actId) {
+    if (!isOwnerRole()) {
+      showToast('Hanya Pemilik usaha yang dapat menghapus permanen riwayat aktivitas.');
+      return;
+    }
+    const act = (state?.activities || []).find((a) => a.id === actId);
+    if (!act) return;
+    if (String(act.id).startsWith('tmp_')) {
+      showToast('Aktivitas sedang disimpan ke server. Tunggu sebentar lalu coba lagi.');
+      return;
+    }
+
+    $('#delActIdInput').value = act.id;
+    $('#delActAckCheck').checked = false;
+    $('#delActConfirmInput').value = '';
+    $('#btnDelActConfirmOk').disabled = true;
+
+    $('#delActWarningBox').innerHTML = `
+      Anda akan <strong>menghapus permanen</strong> riwayat salah input berikut:<br/>
+      <strong style="display:block;margin-top:5px">${escHtml(act.title)}</strong>
+      ${act.detail ? `<span style="display:block;font-size:0.78rem;opacity:0.86">${escHtml(act.detail)}</span>` : ''}
+      <span style="display:block;margin-top:7px;font-size:0.8rem">
+        ${isActivityCancelled(act)
+          ? 'Efek angka aktivitas ini sudah dibatalkan sebelumnya. Baris riwayat akan dihapus permanen dari database.'
+          : 'Efek angka aktivitas ini akan dikembalikan ke kondisi semula terlebih dahulu, lalu baris riwayat dihapus permanen.'}
+      </span>
+    `;
+
+    openModal('deleteActivityModal');
+    setTimeout(() => $('#delActConfirmInput').focus(), 40);
+  }
+
+  function evaluateDeleteActivityReady() {
+    const ack = Boolean($('#delActAckCheck')?.checked);
+    const typed = ($('#delActConfirmInput')?.value || '').trim().toUpperCase();
+    const okBtn = $('#btnDelActConfirmOk');
+    if (okBtn) {
+      okBtn.disabled = !(ack && typed === 'HAPUS');
+    }
+  }
+
+  async function executeOwnerPermanentDeleteActivity(e) {
+    e.preventDefault();
+    if (!isOwnerRole() || !sb || !activeTenant) return;
+    const actId = ($('#delActIdInput')?.value || '').trim();
+    const ack = Boolean($('#delActAckCheck')?.checked);
+    const typed = ($('#delActConfirmInput')?.value || '').trim().toUpperCase();
+    if (!actId || !ack || typed !== 'HAPUS') return;
+
+    const act = (state?.activities || []).find((a) => a.id === actId);
+    if (!act) return;
+
+    const okBtn = $('#btnDelActConfirmOk');
+    okBtn.disabled = true;
+    okBtn.textContent = 'Menghapus...';
+    flushPendingSoldUpdates();
+
+    try {
+      const { error: rpcErr } = await sb.rpc('owner_permanent_delete_activity', {
+        p_activity_id: actId,
+        p_confirm_word: 'HAPUS'
+      });
+
+      if (!rpcErr) {
+        state.activities = (state.activities || []).filter((item) => item.id !== actId);
+        closeModal('deleteActivityModal');
+        okBtn.textContent = 'Hapus Permanen';
+        lastSharedSyncAt = 0;
+        await refreshSharedStoreData(true);
+        renderAll(true);
+        showToast('Riwayat salah input berhasil dihapus permanen.');
+        return;
+      }
+
+      if (rpcErr && !/owner_permanent_delete_activity|PGRST202/i.test(rpcErr.message || rpcErr.code || '')) {
+        throw rpcErr;
+      }
+
+      // Client fallback if SQL RPC has not been applied yet
+      if (!isActivityCancelled(act)) {
+        await applyClientActivityDataEffect(act, true);
+      }
+      const { error: delErr } = await sb
         .from('activity_logs')
         .delete()
         .eq('id', actId)
         .eq('tenant_id', activeTenant.id);
-      if (delActErr) throw delActErr;
+      if (delErr) throw delErr;
 
       state.activities = (state.activities || []).filter((item) => item.id !== actId);
-      setSyncBadge('', 'Tersinkronisasi ke cloud');
+      closeModal('deleteActivityModal');
+      okBtn.textContent = 'Hapus Permanen';
       renderAll(true);
-      showToast('Aktivitas dihapus & data dikembalikan seperti sebelumnya.');
+      showToast('Riwayat salah input berhasil dihapus permanen.');
     } catch (err) {
-      setSyncBadge('error', 'Gagal mengembalikan');
-      showToast('Gagal mengembalikan aktivitas: ' + (err?.message || 'Coba lagi.'));
+      okBtn.disabled = false;
+      okBtn.textContent = 'Hapus Permanen';
+      showToast('Gagal menghapus permanen: ' + (err?.message || 'Coba lagi.'));
     }
   }
 
@@ -3996,9 +4283,8 @@
                 : `<span class="stock-pill ${pillClass}">${pillText}</span>${sisa === 0 ? `<button type="button" class="quick-restock-btn" data-restock="${p.id}">+Restock</button>` : ''}`}
             </div>
           </div>
-          <div class="stepper" aria-label="Atur barang laku ${escHtml(p.name)}">
-            <button type="button" class="step-btn minus" data-step="-1" data-id="${p.id}" ${(isLocked || p.laku <= 0) ? 'disabled' : ''} aria-label="Kurangi laku">&minus;</button>
-            <span class="step-val">${p.laku}</span>
+          <div class="stepper stepper-plus-only" aria-label="Tambah barang laku ${escHtml(p.name)}">
+            <span class="step-val" title="Barang Laku">${p.laku}</span>
             <button type="button" class="step-btn plus" data-step="1" data-id="${p.id}" ${(isLocked || sisa <= 0) ? 'disabled' : ''} aria-label="Tambah laku">+</button>
           </div>
         </div>
@@ -4098,10 +4384,9 @@
                 <small>Modal</small>
                 <strong>${totalStor > 0 ? formatRp(totalStor) : 'Rp -'}</strong>
               </div>
-              <div class="stepper">
-                <button type="button" class="step-btn minus" data-step="-1" data-id="${p.id}" ${(isLocked || p.laku <= 0) ? 'disabled' : ''}>&minus;</button>
+              <div class="stepper stepper-plus-only">
                 <span class="step-val" title="Barang Laku">${p.laku}</span>
-                <button type="button" class="step-btn plus" data-step="1" data-id="${p.id}" ${(isLocked || sisa <= 0) ? 'disabled' : ''}>+</button>
+                <button type="button" class="step-btn plus" data-step="1" data-id="${p.id}" ${(isLocked || sisa <= 0) ? 'disabled' : ''} aria-label="Tambah laku">+</button>
               </div>
             </div>
           </article>
@@ -4132,9 +4417,8 @@
             <td class="num">${p.stokAwal}</td>
             <td class="center">
               <div class="table-stepper">
-                <button type="button" class="table-step-btn" data-step="-1" data-id="${p.id}" ${(isLocked || p.laku <= 0) ? 'disabled' : ''}>&minus;</button>
                 <span style="min-width:22px;display:inline-block;font-weight:800">${p.laku}</span>
-                <button type="button" class="table-step-btn plus" data-step="1" data-id="${p.id}" ${(isLocked || sisa <= 0) ? 'disabled' : ''}>+</button>
+                <button type="button" class="table-step-btn plus" data-step="1" data-id="${p.id}" ${(isLocked || sisa <= 0) ? 'disabled' : ''} aria-label="Tambah laku">+</button>
               </div>
             </td>
             <td class="num"><span class="stock-pill ${sisa === 0 ? 'empty' : sisa === 1 ? 'low' : ''}">${sisa}</span></td>
@@ -4290,15 +4574,30 @@
     }
 
     const wrap = $('#cashflowList');
+    const pager = $('#activityPagination');
     if (feed.length === 0) {
       wrap.innerHTML = `<div class="empty-state">Belum ada riwayat aktivitas pada periode ini.<br/>Semua aktivitas barang laku, restock, produk, transaksi, dan perubahan penting akan tercatat otomatis di sini.</div>`;
+      if (pager) {
+        pager.innerHTML = '';
+        pager.classList.add('hidden');
+      }
       return;
     }
 
+    const totalLogs = feed.length;
+    const totalPages = Math.max(1, Math.ceil(totalLogs / ACTIVITY_PAGE_SIZE));
+    if (activityPage > totalPages) activityPage = totalPages;
+    if (activityPage < 1) activityPage = 1;
+    const startIdx = (activityPage - 1) * ACTIVITY_PAGE_SIZE;
+    const endIdx = Math.min(totalLogs, startIdx + ACTIVITY_PAGE_SIZE);
+    const pageFeed = feed.slice(startIdx, endIdx);
+
     const owner = isOwnerRole();
     const editSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>`;
+    const restoreSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>`;
+    const trashSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>`;
 
-    wrap.innerHTML = feed.map((item) => {
+    wrap.innerHTML = pageFeed.map((item) => {
       if (item.kind === 'legacy_cashflow') {
         const tx = item.data;
         const isIn = tx.type === 'in';
@@ -4323,35 +4622,79 @@
       }
 
       const act = item.data;
+      const cancelled = isActivityCancelled(act);
       const vis = getActivityVisual(act);
       const roleTag = act.actor_role === 'staff' ? 'Staf' : 'Pemilik';
       const actorText = act.actor_email || act.actor_name || 'Pengguna';
       const timeText = formatDateTimeShortID(act.created_at);
-      const canEditCashflow = owner && act.action_type === 'cashflow_create' && act.target_id && liveCashflowIds.has(act.target_id);
+      const canEditCashflow = !cancelled && owner && act.action_type === 'cashflow_create' && act.target_id && liveCashflowIds.has(act.target_id);
+      const allowCancel = canCancelActivity(act);
+      const allowRestore = canRestoreActivity(act);
+
+      let cancelBadgeHtml = '';
+      if (cancelled) {
+        const cancelRoleLabel = act.cancelled_by_role === 'owner' ? 'Dibatalkan oleh Pemilik' : 'Dibatalkan oleh Staf';
+        const cancelWho = act.cancelled_by_name || act.cancelled_by_email || '';
+        const cancelWhen = act.cancelled_at ? ` | ${formatDateTimeShortID(act.cancelled_at)}` : '';
+        cancelBadgeHtml = `<div class="act-cancel-badge">${escHtml(cancelRoleLabel)}${cancelWho ? ` (${escHtml(cancelWho)})` : ''}${escHtml(cancelWhen)}</div>`;
+      }
 
       return `
-        <div class="tx-item">
+        <div class="tx-item ${cancelled ? 'is-cancelled' : ''}">
           <div class="tx-left">
             <div class="tx-icon ${vis.iconCls}">${vis.iconHtml}</div>
             <div style="min-width:0">
               <div class="tx-desc">${escHtml(act.title)}</div>
               ${act.detail ? `<div class="tx-date">${escHtml(act.detail)}</div>` : ''}
               <div class="act-actor-meta">${roleTag} | ${escHtml(actorText)} | ${escHtml(timeText)}</div>
+              ${cancelBadgeHtml}
             </div>
           </div>
           <div class="tx-right">
             ${vis.badgeText ? `<span class="tx-amount ${vis.badgeCls}">${vis.badgeText}</span>` : ''}
             ${canEditCashflow ? `<button type="button" class="mini-icon-btn" data-edit-tx="${act.target_id}" title="Ubah transaksi" aria-label="Ubah transaksi">${editSvg}</button>` : ''}
-            ${owner ? `<button type="button" class="mini-icon-btn danger" data-revert-activity="${act.id}" title="Hapus & kembalikan kondisi sebelumnya" aria-label="Hapus & kembalikan aktivitas">&times;</button>` : ''}
+            ${allowCancel ? `<button type="button" class="mini-icon-btn danger" data-cancel-activity="${act.id}" title="Batalkan aktivitas (Coret)" aria-label="Batalkan aktivitas">&times;</button>` : ''}
+            ${allowRestore ? `<button type="button" class="mini-icon-btn restore" data-restore-activity="${act.id}" title="Kembalikan aktivitas seperti semula" aria-label="Kembalikan aktivitas">${restoreSvg}</button>` : ''}
+            ${owner && act.action_type !== 'month_create' && act.action_type !== 'month_delete' ? `<button type="button" class="mini-icon-btn danger" data-hard-delete-activity="${act.id}" title="Hapus permanen salah input (Khusus Pemilik)" aria-label="Hapus permanen aktivitas">${trashSvg}</button>` : ''}
           </div>
         </div>
       `;
     }).join('');
+
+    if (pager) {
+      const pageNums = [];
+      for (let pNum = 1; pNum <= totalPages; pNum++) {
+        if (pNum === 1 || pNum === totalPages || Math.abs(pNum - activityPage) <= 1) {
+          pageNums.push(pNum);
+        } else if (pageNums[pageNums.length - 1] !== '...') {
+          pageNums.push('...');
+        }
+      }
+      const numsHtml = pageNums.map((n) => (
+        n === '...'
+          ? `<span class="act-page-ellipsis">...</span>`
+          : `<button type="button" class="act-page-num ${n === activityPage ? 'active' : ''}" data-act-page="${n}" aria-label="Halaman ${n}">${n}</button>`
+      )).join('');
+
+      pager.classList.remove('hidden');
+      pager.innerHTML = `
+        <button type="button" class="act-page-arrow" data-act-page="${activityPage - 1}" ${activityPage <= 1 ? 'disabled' : ''} title="Halaman sebelumnya" aria-label="Halaman sebelumnya">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <div class="act-page-center">
+          <div class="act-page-nums">${numsHtml}</div>
+          <div class="act-page-meta">Halaman ${activityPage} / ${totalPages} (${startIdx + 1}-${endIdx} dari ${totalLogs} log)</div>
+        </div>
+        <button type="button" class="act-page-arrow" data-act-page="${activityPage + 1}" ${activityPage >= totalPages ? 'disabled' : ''} title="Halaman berikutnya" aria-label="Halaman berikutnya">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+      `;
+    }
   }
 
   function computeDailySnapshot(dateStr) {
     const acts = (state?.activities || []).filter(
-      (a) => (a.action_type === 'sale_add' || a.action_type === 'sale_sub') && a.tx_date === dateStr
+      (a) => !a.is_cancelled && (a.action_type === 'sale_add' || a.action_type === 'sale_sub') && a.tx_date === dateStr
     );
     const liveProductById = new Map();
     for (const m of Object.values(state?.months || {})) {
@@ -5913,8 +6256,24 @@
       const delTx = e.target.closest('[data-del-tx]');
       if (delTx) { requestDeleteCashflow(delTx.dataset.delTx); return; }
 
-      const revertAct = e.target.closest('[data-revert-activity]');
-      if (revertAct) { requestRevertActivity(revertAct.dataset.revertActivity); return; }
+      const cancelAct = e.target.closest('[data-cancel-activity]');
+      if (cancelAct) { requestCancelActivity(cancelAct.dataset.cancelActivity); return; }
+
+      const restoreAct = e.target.closest('[data-restore-activity]');
+      if (restoreAct) { requestRestoreActivity(restoreAct.dataset.restoreActivity); return; }
+
+      const hardDelAct = e.target.closest('[data-hard-delete-activity]');
+      if (hardDelAct) { openOwnerDeleteActivityModal(hardDelAct.dataset.hardDeleteActivity); return; }
+
+      const actPageBtn = e.target.closest('[data-act-page]');
+      if (actPageBtn && !actPageBtn.disabled) {
+        const nextP = parseInt(actPageBtn.dataset.actPage, 10);
+        if (!Number.isNaN(nextP) && nextP >= 1) {
+          activityPage = nextP;
+          renderCashflow();
+        }
+        return;
+      }
 
       const pickDate = e.target.closest('[data-pick-date]');
       if (pickDate) {
@@ -5927,6 +6286,7 @@
       const pickMonth = e.target.closest('[data-pick-month]');
       if (pickMonth) {
         state.activeMonth = pickMonth.dataset.pickMonth;
+        activityPage = 1;
         if (recapMode === 'yearly') recapMode = 'monthly';
         renderAll(true);
         return;
@@ -6125,6 +6485,7 @@
     // Month dropdown
     $('#monthSelect').addEventListener('change', (e) => {
       state.activeMonth = e.target.value;
+      activityPage = 1;
       renderAll();
     });
 
@@ -6162,6 +6523,7 @@
     $$('[data-cffilter]').forEach((btn) => {
       btn.addEventListener('click', () => {
         cashFilter = btn.dataset.cffilter;
+        activityPage = 1;
         $$('[data-cffilter]').forEach((b) => b.classList.toggle('active', b === btn));
         renderCashflow();
       });
@@ -6271,6 +6633,9 @@
     $('#delMonthAckCheck').addEventListener('change', evaluateDeleteMonthReady);
     $('#delMonthConfirmInput').addEventListener('input', evaluateDeleteMonthReady);
     $('#deleteMonthForm').addEventListener('submit', executeDeleteMonth);
+    $('#delActAckCheck').addEventListener('change', evaluateDeleteActivityReady);
+    $('#delActConfirmInput').addEventListener('input', evaluateDeleteActivityReady);
+    $('#deleteActivityForm').addEventListener('submit', executeOwnerPermanentDeleteActivity);
     $('#newMonthForm').addEventListener('submit', (e) => {
       e.preventDefault();
       const key = $('#newMonthInput').value;
